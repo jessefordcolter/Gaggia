@@ -38,6 +38,12 @@ const I2C_FREQUENCY: twim::Frequency = twim::Frequency::K400;
 const RAW_LOG_INTERVAL: u32 = 10;
 const USB_ENUMERATION_GRACE: Duration = Duration::from_secs(2);
 
+// Onboard LED, driven from ui_task: a brief heartbeat pulse during normal
+// operation (proof the executor is alive), solid on if the OLED failed to
+// init (the one failure mode the display itself can never report).
+const HEARTBEAT_PERIOD_MS: u64 = 3000;
+const HEARTBEAT_PULSE_MS: u64 = 80;
+
 bind_interrupts!(struct Irqs {
     TWISPI0 => twim::InterruptHandler<TWISPI0>;
     USBD => usb::InterruptHandler<USBD>;
@@ -54,6 +60,8 @@ type SharedI2c = Mutex<NoopRawMutex, Twim<'static>>;
 static I2C_BUS: StaticCell<SharedI2c> = StaticCell::new();
 static I2C_TX_RAM_BUFFER: ConstStaticCell<[u8; 16]> = ConstStaticCell::new([0; 16]);
 
+type LoadCellHx711 = Hx711<Input<'static>, Output<'static>, Delay>;
+
 #[embassy_executor::main]
 async fn main(spawner: Spawner) {
     let p: Peripherals = embassy_nrf::init(Default::default());
@@ -61,8 +69,7 @@ async fn main(spawner: Spawner) {
     let usb_driver = UsbDriver::new(p.USBD, Irqs, HardwareVbusDetect::new(Irqs));
     spawner.spawn(usb_log::logger_task(usb_driver).unwrap());
 
-    let led = Output::new(p.P0_15, Level::Low, OutputDrive::Standard); // for Testing firmware
-    spawner.spawn(blink_task(led).unwrap());                                //  for Testing firmware
+    let led = Output::new(p.P0_15, Level::Low, OutputDrive::Standard);
 
     let i2c = Twim::new(
         p.TWISPI0,
@@ -90,31 +97,14 @@ async fn main(spawner: Spawner) {
     let timer_button = input::DebouncedButton::new(Input::new(p.P0_11, Pull::Up));
     let power_switch = Input::new(p.P1_04, Pull::Up);
 
-    
     spawner.spawn(load_cell_task(adc).unwrap());
-    spawner.spawn(ui_task(I2cDevice::new(i2c_bus)).unwrap());
+    spawner.spawn(ui_task(I2cDevice::new(i2c_bus), led).unwrap());
     spawner.spawn(input_task(tare_button, timer_button).unwrap());
     spawner.spawn(power_task(power_switch).unwrap());
-
-}
-
-// For testing if firmware is loaded or not
-
-#[embassy_executor::task]
-async fn blink_task(mut led: Output<'static>) {
-    loop {
-        led.set_high();
-        Timer::after(Duration::from_millis(8000)).await;
-        led.set_low();
-        Timer::after(Duration::from_millis(200)).await;
-        led.set_low();
-        Timer::after(Duration::from_millis(200)).await;
-    }
 }
 
 #[embassy_executor::task]
-async fn load_cell_task(mut adc: Hx711<Input<'static>, Output<'static>, Delay>) {
-    type Adc = Hx711<Input<'static>, Output<'static>, Delay>;
+async fn load_cell_task(mut adc: LoadCellHx711) {
     let mut filter = Filter::new();
     let mut calibration = Calibration::new(COUNTS_PER_GRAM);
     let mut samples: u32 = 0;
@@ -122,7 +112,7 @@ async fn load_cell_task(mut adc: Hx711<Input<'static>, Output<'static>, Delay>) 
     Timer::after(USB_ENUMERATION_GRACE).await;
     info!("scale up; counts/gram = {}", COUNTS_PER_GRAM);
 
-    for _ in 0..<Adc as LoadCellAdc>::SETTLING_SAMPLES {
+    for _ in 0..<LoadCellHx711 as LoadCellAdc>::SETTLING_SAMPLES {
         let _ = adc.read_sample().await;
     }
 
@@ -171,13 +161,15 @@ async fn load_cell_task(mut adc: Hx711<Input<'static>, Output<'static>, Delay>) 
 }
 
 #[embassy_executor::task]
-async fn ui_task(i2c: I2cDevice<'static, NoopRawMutex, Twim<'static>>) {
+async fn ui_task(i2c: I2cDevice<'static, NoopRawMutex, Twim<'static>>, mut led: Output<'static>) {
     let interface = I2CDisplayInterface::new(i2c);
     let mut display = Ssd1306Async::new(interface, DisplaySize128x32, DisplayRotation::Rotate0)
         .into_buffered_graphics_mode();
 
-    if display.init().await.is_err() {
+    let oled_failed = display.init().await.is_err();
+    if oled_failed {
         warn!("oled init failed");
+        led.set_high(); // solid on: OLED failed to init, stays on permanently
     }
 
     let mut timer = ShotTimer::new();
@@ -186,6 +178,9 @@ async fn ui_task(i2c: I2cDevice<'static, NoopRawMutex, Twim<'static>>) {
     let mut reading = Reading::default();
     let mut ticker = Ticker::every(Duration::from_hz(UI_REFRESH_HZ as u64));
 
+    let mut heartbeat_lit = false;
+    let mut next_heartbeat = Instant::now() + Duration::from_millis(HEARTBEAT_PERIOD_MS);
+
     loop {
         match select3(READING.wait(), INPUT_EVENTS.receive(), ticker.next()).await {
             Either3::First(new_reading) => reading = new_reading,
@@ -193,6 +188,18 @@ async fn ui_task(i2c: I2cDevice<'static, NoopRawMutex, Twim<'static>>) {
                 handle_event(event, &mut mode, &mut timer, &mut wizard, &reading)
             }
             Either3::Third(()) => {}
+        }
+
+        if !oled_failed && Instant::now() >= next_heartbeat {
+            heartbeat_lit = !heartbeat_lit;
+            if heartbeat_lit {
+                led.set_high();
+                next_heartbeat = Instant::now() + Duration::from_millis(HEARTBEAT_PULSE_MS);
+            } else {
+                led.set_low();
+                next_heartbeat = Instant::now()
+                    + Duration::from_millis(HEARTBEAT_PERIOD_MS - HEARTBEAT_PULSE_MS);
+            }
         }
 
         display.clear_buffer();
@@ -261,4 +268,3 @@ async fn input_task(
 async fn power_task(switch: Input<'static>) {
     power::sleep_when_switch_opens(switch).await
 }
-

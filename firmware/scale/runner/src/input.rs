@@ -1,7 +1,6 @@
 use embassy_futures::select::{select, Either};
 use embassy_nrf::gpio::Input;
 use embassy_time::{Duration, Timer};
-use embedded_hal_async::digital::Wait;
 
 pub const DEBOUNCE: Duration = Duration::from_millis(20);
 pub const LONG_PRESS: Duration = Duration::from_millis(1_200);
