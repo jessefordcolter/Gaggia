@@ -32,6 +32,19 @@ pub const RUNNING_MARKER: &str = ".";
 pub const UNSETTLED_MARKER: &str = "~";
 pub const CAPTURING_MESSAGE: &str = "CAPTURING...";
 
+pub const GOODBYE_TEXT: &str = "GOODBYE";
+/// Delay between one letter starting to fall and the next.
+const GOODBYE_STAGGER_MS: u64 = 110;
+/// Drop follows `t^2 / divisor`, so letters accelerate like they're falling
+/// rather than sliding at a constant rate.
+const GOODBYE_FALL_DIVISOR: u64 = 4_000;
+/// Milliseconds for one letter to clear the panel once it starts falling.
+const GOODBYE_FALL_MS: u64 = 400;
+/// Total animation length: the last letter's start plus its own fall, plus a
+/// beat of blank screen before the lights go out.
+pub const GOODBYE_DURATION_MS: u64 =
+    GOODBYE_STAGGER_MS * (GOODBYE_TEXT.len() as u64 - 1) + GOODBYE_FALL_MS + 250;
+
 /// Formats elapsed shot time, widening precision as it shrinks in relevance:
 /// `SS.DD` under a minute, `M:SS.D` under 10 minutes, `MM:SS` under an hour,
 /// `HH:MM` beyond that.
@@ -136,6 +149,43 @@ where
     Ok(())
 }
 
+/// How far the letter at `index` has fallen, in pixels, `elapsed_ms` into the
+/// animation. Zero until that letter's turn comes round.
+const fn goodbye_drop(index: usize, elapsed_ms: u64) -> i32 {
+    let falling_ms = elapsed_ms.saturating_sub(index as u64 * GOODBYE_STAGGER_MS);
+    (falling_ms * falling_ms / GOODBYE_FALL_DIVISOR) as i32
+}
+
+/// Farewell animation: the word holds, then each letter drops off the bottom
+/// in turn, left to right. `elapsed_ms` is measured from the start of the
+/// animation; past [`GOODBYE_DURATION_MS`] the panel is empty.
+pub fn draw_goodbye<D>(target: &mut D, elapsed_ms: u64) -> Result<(), D::Error>
+where
+    D: DrawTarget<Color = BinaryColor>,
+{
+    let style = MonoTextStyle::new(&FONT_10X20, BinaryColor::On);
+    const GLYPH_WIDTH: i32 = 10;
+    let origin_x = (DISPLAY_WIDTH - GOODBYE_TEXT.len() as i32 * GLYPH_WIDTH) / 2;
+
+    for index in 0..GOODBYE_TEXT.len() {
+        let y = VALUE_ORIGIN_Y + goodbye_drop(index, elapsed_ms);
+        if y >= DISPLAY_HEIGHT {
+            continue; // already off the bottom
+        }
+
+        // ASCII throughout, so a byte index is also a character boundary.
+        let glyph = &GOODBYE_TEXT[index..index + 1];
+        Text::with_baseline(
+            glyph,
+            Point::new(origin_x + index as i32 * GLYPH_WIDTH, y),
+            style,
+            Baseline::Top,
+        )
+        .draw(target)?;
+    }
+    Ok(())
+}
+
 pub fn draw_calibration<D>(
     target: &mut D,
     reading: &Reading,
@@ -192,4 +242,53 @@ where
         .draw(target)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn goodbye_holds_every_letter_at_rest_initially() {
+        for index in 0..GOODBYE_TEXT.len() {
+            assert_eq!(goodbye_drop(index, 0), 0);
+        }
+    }
+
+    #[test]
+    fn goodbye_releases_letters_left_to_right() {
+        // Partway in, earlier letters have fallen further than later ones.
+        let midway = GOODBYE_DURATION_MS / 2;
+        for index in 1..GOODBYE_TEXT.len() {
+            assert!(
+                goodbye_drop(index - 1, midway) >= goodbye_drop(index, midway),
+                "letter {index} overtook the one before it"
+            );
+        }
+        assert!(goodbye_drop(0, midway) > 0, "the G never started falling");
+    }
+
+    #[test]
+    fn goodbye_clears_the_panel_before_it_ends() {
+        let last = GOODBYE_TEXT.len() - 1;
+        assert!(
+            VALUE_ORIGIN_Y + goodbye_drop(last, GOODBYE_DURATION_MS) >= DISPLAY_HEIGHT,
+            "animation ends while the last letter is still on screen"
+        );
+    }
+
+    #[test]
+    fn shot_time_widens_units_as_it_grows() {
+        let cases = [
+            (4_320_u64, "04.32"),
+            (65_300, "1:05.3"),
+            (605_000, "10:05"),
+            (3_661_000, "01:01"),
+        ];
+        for (elapsed_ms, expected) in cases {
+            let mut buf: String<MAX_FIELD_CHARS> = String::new();
+            write_shot_time(&mut buf, elapsed_ms);
+            assert_eq!(buf.as_str(), expected, "at {elapsed_ms} ms");
+        }
+    }
 }

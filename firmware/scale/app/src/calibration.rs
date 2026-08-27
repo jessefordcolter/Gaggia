@@ -9,8 +9,10 @@ pub const ZERO_DEADBAND_G: f32 = 0.05;
 /// espresso doses the middle of this list is usually the better trade.
 pub const REFERENCE_MASSES_G: [f32; 6] = [1.0, 5.0, 10.0, 50.0, 100.0, 500.0];
 
-/// Index into [`REFERENCE_MASSES_G`] a fresh wizard starts on.
-pub const DEFAULT_REFERENCE: usize = 0;
+/// Index into [`REFERENCE_MASSES_G`] a fresh wizard starts on. The heaviest,
+/// because this scale's working load is a ~425 g portafilter — calibrating
+/// near the load in use beats calibrating near zero and extrapolating.
+pub const DEFAULT_REFERENCE: usize = REFERENCE_MASSES_G.len() - 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CalibrationError {
@@ -215,8 +217,11 @@ mod tests {
     fn timer_cycles_references_and_wraps() {
         let mut wizard = CalibrationWizard::new();
         wizard.advance(0);
-        for expected in 1..REFERENCE_MASSES_G.len() {
+        // Each press advances exactly one entry, and a full lap returns to
+        // where it started — whichever entry that happens to be.
+        for step in 1..=REFERENCE_MASSES_G.len() {
             wizard.cycle_reference();
+            let expected = (DEFAULT_REFERENCE + step) % REFERENCE_MASSES_G.len();
             assert_eq!(
                 wizard.step(),
                 WizardStep::AwaitingLoad {
@@ -225,14 +230,6 @@ mod tests {
                 }
             );
         }
-        wizard.cycle_reference();
-        assert_eq!(
-            wizard.step(),
-            WizardStep::AwaitingLoad {
-                zero: 0,
-                reference: DEFAULT_REFERENCE
-            }
-        );
     }
 
     #[test]
@@ -242,23 +239,33 @@ mod tests {
         assert_eq!(wizard.step(), WizardStep::AwaitingZero);
     }
 
+    /// Runs the wizard against `reference`, returning the resulting slope.
+    fn slope_for(reference: usize, span: RawCounts) -> f32 {
+        let mut wizard = CalibrationWizard::new();
+        wizard.advance(0);
+        while !matches!(wizard.step(), WizardStep::AwaitingLoad { reference: r, .. } if r == reference)
+        {
+            wizard.cycle_reference();
+        }
+        wizard.advance(span);
+        wizard.result().expect("calibration succeeded").0
+    }
+
     #[test]
-    fn slope_follows_the_selected_reference() {
-        // Same captured span against 5 g instead of 1 g must give a fifth the
-        // counts-per-gram.
-        let span = 100_000;
-        let mut light = CalibrationWizard::new();
-        light.advance(0);
-        light.advance(span);
-        let (light_slope, _) = light.result().expect("1 g calibration");
-
-        let mut heavy = CalibrationWizard::new();
-        heavy.advance(0);
-        heavy.cycle_reference(); // 5 g
-        heavy.advance(span);
-        let (heavy_slope, _) = heavy.result().expect("5 g calibration");
-
-        assert!((light_slope / heavy_slope - 5.0).abs() < 1e-3);
+    fn slope_scales_inversely_with_the_selected_reference() {
+        // The same captured span attributed to a heavier mass must yield
+        // proportionally fewer counts per gram.
+        let span = 1_000_000;
+        for pair in REFERENCE_MASSES_G.windows(2) {
+            let (light, heavy) = (pair[0], pair[1]);
+            let light_index = REFERENCE_MASSES_G.iter().position(|&m| m == light).unwrap();
+            let heavy_index = REFERENCE_MASSES_G.iter().position(|&m| m == heavy).unwrap();
+            let ratio = slope_for(light_index, span) / slope_for(heavy_index, span);
+            assert!(
+                (ratio - heavy / light).abs() < 1e-3,
+                "{light} g vs {heavy} g gave ratio {ratio}"
+            );
+        }
     }
 
     #[test]

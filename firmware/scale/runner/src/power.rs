@@ -1,25 +1,32 @@
-use embassy_nrf::gpio::Input;
+//! Power-down and wake configuration.
+//!
+//! Sequencing lives in `main`'s `power_task`; this module only owns the raw
+//! register work, which the typed GPIO API can't express.
 
-pub async fn sleep_when_switch_opens(mut switch: Input<'static>) -> ! {
+use embassy_nrf::pac;
+use embassy_nrf::pac::gpio::vals::Sense;
+
+/// The power toggle, named again here because System OFF is configured
+/// through the raw PAC and has no view of `main`'s typed `Input`. Must match
+/// the pin handed to `power_task`.
+const SWITCH_PORT: pac::gpio::Gpio = pac::P1;
+const SWITCH_PIN: usize = 4;
+
+/// Arms the switch to wake the chip when it closes, then powers down.
+///
+/// Never returns: waking from System OFF is a full reset on this part, so the
+/// scale comes back through `main` rather than resuming here.
+pub fn shut_down() -> ! {
+    // DETECT on a low level — the switch pulls to ground when closed.
+    SWITCH_PORT
+        .pin_cnf(SWITCH_PIN)
+        .modify(|w| w.set_sense(Sense::Low));
+
+    pac::POWER.systemoff().write(|w| w.set_systemoff(true));
+
+    // Reached only if System OFF was refused, which USB VBUS or an attached
+    // debugger will both do. Idle low-power instead of spinning.
     loop {
-        if switch.is_low() {
-            switch.wait_for_high().await;
-        }
-        log::info!("power switch open; entering System OFF");
-        arm_wake_on_low(&switch);
-        enter_system_off();
-        log::warn!("System OFF did not take effect; debugger attached?");
-        switch.wait_for_low().await;
+        cortex_m::asm::wfe();
     }
-}
-
-// TODO: needs raw PAC access for your embassy-nrf version. Shape, for P1.04:
-//   use embassy_nrf::pac;
-//   pac::P1.pin_cnf(4).write(|w| { w.set_sense(pac::gpio::vals::Sense::LOW); });
-fn arm_wake_on_low(_switch: &Input<'static>) {}
-
-// TODO: needs raw PAC access. Shape:
-//   embassy_nrf::pac::POWER.systemoff().write(|w| w.set_systemoff(true));
-fn enter_system_off() {
-    cortex_m::asm::nop();
 }

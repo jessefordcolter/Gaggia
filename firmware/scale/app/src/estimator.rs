@@ -88,6 +88,11 @@ impl WeightEstimator {
         *self = Self::new();
     }
 
+    /// Current estimate, in counts.
+    pub const fn value(&self) -> f32 {
+        self.estimate
+    }
+
     /// True while the weight is considered to be changing.
     pub const fn is_moving(&self) -> bool {
         self.moving

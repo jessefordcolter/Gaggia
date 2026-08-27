@@ -434,6 +434,67 @@ Two subtleties in the input path this exposed:
   _critical_section_1_0_acquire`), not a compile-time error that points at
   the real cause.
 
+## Soft shutdown
+
+Opening the power switch plays a farewell on the OLED, then enters System OFF
+with the switch armed as a wake source (`SENSE = Low`, since the switch pulls
+to ground when closed). `power.rs` owns only the raw register work; `main`'s
+`power_task` does the sequencing.
+
+Three details worth keeping:
+
+- **Edge-triggered, never level-triggered.** `power_task` waits on a rising
+  edge rather than testing the level at boot. Acting on the level would shut
+  the scale down instantly if the switch were miswired or left floating high,
+  which presents as a dead board with no way to diagnose it.
+- **The UI can't veto power-off.** `power_task` waits on `SHUTDOWN_DONE` or
+  `SHUTDOWN_GRACE` (2.5 s), whichever lands first, so a wedged display can't
+  keep the scale switched on.
+- **Waking from System OFF is a full reset on this part**, not a resume. The
+  scale comes back through `main` with fresh state, which is why the farewell
+  needs no corresponding "hello" path. It also means the power switch already
+  doubles as a reset for anything that isn't a hard hang.
+
+If System OFF is refused — USB VBUS or an attached debugger both do this —
+`shut_down` falls through to a `wfe` idle loop rather than spinning.
+
+**The animation** (`ui::draw_goodbye`) holds "GOODBYE", then drops each letter
+off the bottom in turn, left to right, staggered 110 ms apart. The drop is
+`t^2 / divisor` so letters accelerate under something resembling gravity
+rather than sliding at constant speed. `goodbye_drop()` is split out as a pure
+function purely so the timing is host-testable: tests assert every letter
+starts at rest, that they release strictly left to right, and that the last
+one has cleared the panel before `GOODBYE_DURATION_MS` expires.
+
+## Tare accuracy: prefer the settled estimate
+
+Tare *replaces* the calibrated zero rather than working from it, and that's
+correct: the calibration zero exists only to compute the slope
+(`(loaded - zero) / mass`), and once that division is done nothing references
+it again. The display zero is a separate quantity — whatever the pan holds
+when you tare.
+
+What was wrong was the accuracy. A 1 s trimmed-mean capture lands at
+~±0.0083 g, which is *worse* than the live reading it anchors and nearly a
+whole 0.01 g display digit:
+
+| | uncertainty |
+|---|---|
+| Tare, 1 s capture | ±0.0083 g |
+| Calibration, 3 s capture | ±0.0048 g |
+| Estimator, settled | ±0.0044 g |
+
+So tare now snapshots the estimator when it reports itself trusted. That is
+tighter than *any* fixed capture window (it has been averaging for seconds),
+instant, and — because only the zero moves while the estimate stays valid in
+counts — it skips the estimator reset a blocking capture forces. Previously
+every tare cost ~4 s of two-decimal precision while the filter re-converged.
+
+The blocking capture remains the fallback when the estimator isn't settled,
+which is common: taring within a few seconds of setting the portafilter down
+won't find a converged filter. Zero-tracking then refines that looser zero at
+0.05 g/s, so the two paths converge anyway.
+
 ## TODO: v2 — 200 g cell, cup-and-espresso only
 
 **Change the workflow so the portafilter never goes on the scale.** Dose
@@ -466,6 +527,47 @@ persisted `counts_per_gram` would be out by 5x).
 Firmware-side this is nearly free: `LoadCellAdc` already abstracts the ADC,
 and the only tuned constant tied to the cell is `MEASUREMENT_NOISE` in
 `estimator.rs`, which would drop by roughly the same 5x.
+
+## TODO: planned hardware
+
+- **Hard-wired reset button.** Currently the only reset is a double-tap on RST
+  shorted to ground, or the two-button bootloader gesture — neither of which
+  helps if firmware hangs before the input task runs. Candidate: wire it to
+  the soft power switch so cycling the switch also drives a hardware reset.
+  Note the switch *already* resets the board in the normal case, since waking
+  from System OFF restarts the chip; the hard-wired version is specifically
+  for recovering from a hang, where no firmware is running to notice the
+  switch at all.
+- **Transistor cut-off for the HX711 and load cell during sleep.** System OFF
+  stops the nRF52840, but the HX711 keeps drawing its ~1.5 mA and the load
+  cell keeps burning excitation current through the bridge — together far more
+  than the sleeping MCU. A high-side FET on their supply, driven from a GPIO,
+  would cut both. Needs care on sequencing: the HX711 wants a settling period
+  after power-up, and `SETTLING_SAMPLES` already exists for exactly this.
+  `LoadCellAdc::power_down`/`power_up` are implemented but uncalled, and would
+  become the software half of this.
+
+## TODO: espresso machine integration
+
+Two features, sharing a transport that isn't decided yet.
+
+**Auto-stop at a target weight.** The machine cuts the pump early by
+`lead_time x current_flow`, landing on target instead of overshooting — espresso
+keeps dripping for 1-2 g after the pump stops. This is why flow rate is
+computed at all; the display is secondary. Needs three things beyond what
+exists: a target-weight setting in the UI, a **measured lead-time constant**
+(how much drips after pump-off, itself a calibration), and the transport.
+
+**Grinder dose calibration.** Start grinder and timer together, auto-stop the
+timer at a target weight (30 g to begin with), read the elapsed seconds, dial
+that into the Eureka's timer. Needs no machine connection at all — just the
+timer, the weight, and a threshold — so it's the easier of the two and worth
+building first.
+
+**Transport is the open question.** The project is named `ble-scale` but
+carries no BLE yet. Machine control might be BLE, or might be far simpler as a
+relay or opto-isolated GPIO into the brew switch, depending on what the
+machine exposes. Recorded as undecided rather than assumed.
 
 ## Known limitations / open items (as of this writing)
 

@@ -32,6 +32,7 @@ use embassy_time::{Delay, Duration, Instant, Ticker, Timer};
 use hx711::{Channel as Hx711Channel, Hx711};
 use load_cell::{LoadCellAdc, RawCounts};
 use log::{info, warn};
+use ssd1306::mode::BufferedGraphicsModeAsync;
 use ssd1306::{prelude::*, I2CDisplayInterface, Ssd1306Async};
 use static_cell::{ConstStaticCell, StaticCell};
 
@@ -58,6 +59,13 @@ const DEADBAND_FINE_G: f32 = 0.005;
 /// Written to the retained `GPREGRET` register before a reset to ask the
 /// Adafruit bootloader to stay in UF2 mode instead of chaining to the app.
 const BOOTLOADER_MAGIC: u8 = 0x57;
+
+/// Longest the farewell animation may hold up power-down. A wedged display
+/// must never keep the scale switched on.
+const SHUTDOWN_GRACE: Duration = Duration::from_millis(2_500);
+/// Frame interval for the farewell. Faster than the UI tick because a full
+/// panel flush is only a few milliseconds and the motion should look smooth.
+const GOODBYE_FRAME: Duration = Duration::from_millis(30);
 
 // Zero-tracking: creep and thermal drift walk the zero point by tenths of a
 // gram over minutes, which is far more than the scale's own resolution. While
@@ -117,6 +125,11 @@ static READING: Signal<CriticalSectionRawMutex, Reading> = Signal::new();
 // ui_task asks load_cell_task (which owns the ADC) to run a capture; the
 // averaged counts come back on CAPTURE_RESULT, or None if too few reads
 // succeeded to trust the batch.
+/// Raised when the power switch opens, so the UI can say goodbye before the
+/// chip powers down; answered by `SHUTDOWN_DONE`.
+static SHUTDOWN: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+static SHUTDOWN_DONE: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+
 static CAPTURE_REQUEST: Signal<CriticalSectionRawMutex, CaptureKind> = Signal::new();
 static CAPTURE_RESULT: Signal<CriticalSectionRawMutex, Option<RawCounts>> = Signal::new();
 // (counts_per_gram, zero_counts) — bundled so a finished calibration is
@@ -131,6 +144,14 @@ static I2C_BUS: StaticCell<SharedI2c> = StaticCell::new();
 static I2C_TX_RAM_BUFFER: ConstStaticCell<[u8; 16]> = ConstStaticCell::new([0; 16]);
 
 type LoadCellHx711 = Hx711<Input<'static>, Output<'static>, Delay>;
+
+/// The panel, spelled out once so functions can borrow it without a pile of
+/// generic bounds.
+type Panel = Ssd1306Async<
+    I2CInterface<I2cDevice<'static, NoopRawMutex, Twim<'static>>>,
+    DisplaySize128x32,
+    BufferedGraphicsModeAsync<DisplaySize128x32>,
+>;
 
 #[embassy_executor::main]
 async fn main(spawner: Spawner) {
@@ -218,6 +239,20 @@ async fn load_cell_task(
         // live value stale first so the UI can say so instead of appearing
         // frozen for the length of the batch.
         if let Some(kind) = CAPTURE_REQUEST.try_take() {
+            // A settled estimate is already tighter than any fresh capture
+            // window — it has been averaging for seconds — so taring from it
+            // is both instant and more accurate. It also keeps the filter's
+            // convergence, since only the zero moves and the estimate itself
+            // stays valid; a blocking capture would throw that away.
+            let tolerance = calibration.counts_for(TRUSTED_UNCERTAINTY_G);
+            if kind == CaptureKind::Tare && estimator.is_trusted_to(tolerance) {
+                let counts = estimator.value();
+                calibration.tare(counts);
+                info!("tare from settled estimate at {} counts", counts);
+                CAPTURE_RESULT.signal(Some(counts as RawCounts));
+                continue;
+            }
+
             last.settled = false;
             READING.signal(last);
 
@@ -398,16 +433,23 @@ async fn ui_task(i2c: I2cDevice<'static, NoopRawMutex, Twim<'static>>, mut led: 
             Either4::Fourth(()) => {}
         }
 
+        if SHUTDOWN.try_take().is_some() {
+            say_goodbye(&mut display, &mut led).await;
+            SHUTDOWN_DONE.signal(());
+            // Power is about to go; stop touching the panel either way.
+            core::future::pending::<()>().await;
+        }
+
+        // Solid-on already means "OLED failed", so don't pulse over it.
         if !oled_failed && Instant::now() >= next_heartbeat {
             heartbeat_lit = !heartbeat_lit;
-            if heartbeat_lit {
-                led.set_high();
-                next_heartbeat = Instant::now() + Duration::from_millis(HEARTBEAT_PULSE_MS);
+            led.set_level(heartbeat_lit.into());
+            let hold = if heartbeat_lit {
+                HEARTBEAT_PULSE_MS
             } else {
-                led.set_low();
-                next_heartbeat = Instant::now()
-                    + Duration::from_millis(HEARTBEAT_PERIOD_MS - HEARTBEAT_PULSE_MS);
-            }
+                HEARTBEAT_PERIOD_MS - HEARTBEAT_PULSE_MS
+            };
+            next_heartbeat = Instant::now() + Duration::from_millis(hold);
         }
 
         // Flow is only meaningful against a running shot; if the timer is
@@ -449,6 +491,26 @@ async fn ui_task(i2c: I2cDevice<'static, NoopRawMutex, Twim<'static>>, mut led: 
             let _ = display.flush().await;
         }
     }
+}
+
+/// Plays the farewell, then blanks the panel and the status LED.
+async fn say_goodbye(display: &mut Panel, led: &mut Output<'static>) {
+    let started = Instant::now();
+    loop {
+        let elapsed = (Instant::now() - started).as_millis();
+        if elapsed > ui::GOODBYE_DURATION_MS {
+            break;
+        }
+        display.clear_buffer();
+        if ui::draw_goodbye(display, elapsed).is_ok() {
+            let _ = display.flush().await;
+        }
+        Timer::after(GOODBYE_FRAME).await;
+    }
+
+    display.clear_buffer();
+    let _ = display.flush().await;
+    led.set_low();
 }
 
 fn handle_event(
@@ -566,6 +628,20 @@ fn reboot_to_bootloader() -> ! {
 }
 
 #[embassy_executor::task]
-async fn power_task(switch: Input<'static>) {
-    power::sleep_when_switch_opens(switch).await
+async fn power_task(mut switch: Input<'static>) {
+    loop {
+        // Deliberately edge-triggered, not level-triggered: acting on the
+        // level at boot would shut the scale down instantly if the switch
+        // were miswired or left floating, which reads as a dead board.
+        switch.wait_for_rising_edge().await;
+        Timer::after(input::DEBOUNCE).await;
+        if switch.is_low() {
+            continue;
+        }
+
+        info!("power switch opened; shutting down");
+        SHUTDOWN.signal(());
+        let _ = select(SHUTDOWN_DONE.wait(), Timer::after(SHUTDOWN_GRACE)).await;
+        power::shut_down();
+    }
 }

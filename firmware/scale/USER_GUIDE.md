@@ -1,5 +1,15 @@
 # BLE Precision Scale — User Guide
 
+## How this scale gets used
+
+Two workflows, both of which start by taring:
+
+**1. Dosing grounds into the portafilter.** Set the portafilter on the scale, tare it, then grind until you hit your dose (30 g).
+
+**2. Weighing the shot during extraction.** Put the cup on the scale, tare it, then start extraction.
+
+In both cases the tare cancels out whatever's already sitting there, so what you read is only what you've added since.
+
 ## Layout
 
 | Control | Silkscreen | Function |
@@ -7,7 +17,7 @@
 | Tare button | D6 | Zero the scale / show flow rate mid-shot / advance calibration / hold to enter & exit calibration |
 | Timer button | D7 | Tap: start / stop / resume shot timer. Hold: reset to zero. In calibration: pick reference weight |
 | Both buttons | — | Hold ~2 s for firmware update mode |
-| Power switch | D8 | Intended sleep switch (see note below — not yet functional) |
+| Power switch | D8 | Off: says goodbye and powers down. On: wakes the scale |
 | OLED | — | Weight + timer display |
 | Red LED | — | Status heartbeat (see below) |
 
@@ -79,11 +89,26 @@ Inside the wizard the buttons swap roles: **Tare moves to the next step, Timer c
 
 **A tip worth knowing:** step 1 captures a zero, but it doesn't have to be an empty pan. Putting the **portafilter** on for step 1 and then adding the 500 g weight for step 2 calibrates across the exact range you actually use, instead of extrapolating up from empty. Just make sure nothing else is on the pan — the two together are close to the scale's limit.
 
+### Getting the most accurate calibration
+
+**Calibrate near the weight you actually use.** The scale is most accurate close to the load it was calibrated at. Since this one normally carries a portafilter at around 425 g, the 500 g setting is the right default.
+
+**The zero step doesn't have to be an empty pan.** This is the useful trick: put the **portafilter** on for step 1 and capture that as the zero, then add a weight for step 2. That measures the scale across the exact narrow band you actually work in, instead of measuring from empty and extrapolating up to it. Pairing the portafilter with the **100 g** weight is a good combination — it brackets your working range and stays comfortably clear of the scale's limit. (Portafilter plus 500 g is close to the maximum; don't add anything else to the pan.)
+
+**Your reference weight is the accuracy ceiling.** No amount of clever averaging can correct for a weight that isn't what it claims to be — if it's off by 1%, everything you weigh is off by 1%, permanently. A cheap weight set is usually the largest single source of error in the whole scale. One accurate calibration weight (look for "OIML class M1") costs about the same as a couple of bags of beans and improves accuracy more than any other change you can make.
+
 Calibration is saved permanently — it survives a reset, a power cycle, even the battery being fully disconnected. You only need to run this wizard again if something actually changes mechanically (new load cell, different mounting, etc.), not after every restart.
 
-## Power switch
+## Turning it off
 
-The physical switch is wired and read by the firmware, but the actual low-power sleep behavior behind it **is not implemented yet** — flipping it currently has no effect on power consumption. This is a known, intentional gap (stubbed out in `power.rs`), not a hardware fault.
+**Flip the power switch off.** The screen says `GOODBYE` and the letters drop away one by one, then the scale powers down.
+
+**Flip it back on to wake it.** The scale restarts fresh — the timer is cleared and you'll need to re-tare, but your calibration is remembered.
+
+Two things worth knowing:
+
+- If the scale is plugged into USB, it may refuse to fully power down — USB power keeps the chip awake. Unplug it for a genuine shutdown.
+- The load cell and its amplifier still draw a small current when the scale is off. Cutting that is a planned improvement; for now, unplug the battery if you're storing it for a long time.
 
 ## Status LED (onboard red LED)
 
@@ -96,6 +121,15 @@ The physical switch is wired and read by the firmware, but the actual low-power 
 **Hold both buttons together for about two seconds.** The scale reboots into firmware-update mode and appears on your computer as a USB drive named `NICENANO`; copy a new `.uf2` file onto it to flash. The scale restarts into the new firmware on its own.
 
 Releasing early cancels cleanly and does nothing — no tare, no timer change.
+
+## Planned features
+
+Not built yet, noted here so you know where this is heading:
+
+- **Talking to the espresso machine.** The scale would share live flow-rate data so the machine can stop the pump automatically at a target weight — cutting slightly early to account for the espresso that keeps dripping after the pump stops.
+- **Grinder dose calibration.** Start the grinder and the timer together and let the scale stop the timer the moment it reaches your target dose (30 g to begin with). The elapsed time is then the number to set on the Eureka's timer, so it delivers that dose consistently without weighing every time.
+- **Lower standby power**, by cutting power to the load cell entirely while the scale is off.
+- **A dedicated reset button**, for recovering if the firmware ever locks up.
 
 ## Serial log (optional, for development)
 
