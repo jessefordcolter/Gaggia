@@ -1,0 +1,504 @@
+# BLE Precision Scale — Technical Reference
+
+Personal build log: hardware/toolchain specs, exact build process, and every
+real snag hit along the way with root cause and fix. Written for future-me
+(next project, blog post), not for firmware users — see `USER_GUIDE.md` for
+that.
+
+## Hardware
+
+- **MCU:** nice!nano v2.0 (nRF52840), Adafruit UF2 bootloader, no debug probe
+- **Load cell:** 1 kg, wired Red=E+, Black=E−, Green=A+, White=A−
+- **ADC:** HX711 breakout, excitation measured 2.705 V regulated. `RATE`
+  (pin 15) lifted from its factory ground bond and tied high → 80 SPS.
+  **Read "HX711 RATE pin" below before touching this** — tying it high
+  without breaking the ground bond first is a dead short.
+- **Display:** SSD1306 OLED, 0.91", 128×32, I²C addr `0x3C`
+- **Inputs:** tare button, timer button, power toggle switch
+
+| Function | Silkscreen | nRF pin |
+|---|---|---|
+| HX711 DOUT | D2 | P0.17 |
+| HX711 PD_SCK | D3 | P0.20 |
+| I²C SDA | D4 | P0.22 |
+| I²C SCL | D5 | P0.24 |
+| Tare button | D6 | P1.00 |
+| Timer button | D7 | P0.11 |
+| Power switch | D8 | P1.04 |
+| Onboard red LED | — | P0.15 |
+
+## Toolchain
+
+- macOS (Apple Silicon), `rustc 1.98.0`, target `thumbv7em-none-eabihf`
+- No debug probe — UF2 drag-and-drop flashing only, all bring-up diagnosis
+  had to happen through the onboard LED (USB serial never confirmed working
+  until the root-cause fix below)
+- Key crate versions: `embassy-executor 0.10` (macros `0.8`), `embassy-nrf
+  0.11` (features: `nrf52840`, `time-driver-rtc1`, `gpiote`, `unstable-pac`),
+  `embassy-time 0.5`, `ssd1306 0.10`, `cortex-m 0.7` w/
+  `critical-section-single-core`, `panic-reset 0.1`
+
+## Build & flash
+
+```bash
+cargo build --release --bin runner
+cargo objcopy --release --bin runner -- -O binary target/runner.bin
+uf2conv target/runner.bin --base 0x1000 --family 0xADA52840 --output target/runner.uf2
+cp target/runner.uf2 /Volumes/NICENANO/
+```
+
+- Bootloader entry: double-tap RST within ~750 ms
+- `cp` frequently reports `fcopyfile failed: Input/output error` on a
+  **successful** flash — the bootloader reboots into the new app mid-copy,
+  racing `cp`'s own file-close bookkeeping. The only authoritative check is
+  whether `NICENANO` disappears from `/Volumes` within ~1–2 s of the copy,
+  not the shell's reported exit status.
+
+## `memory.x` (the eventual root cause)
+
+```
+MEMORY
+{
+  FLASH : ORIGIN = 0x00001000, LENGTH = 0xDF000
+  RAM   : ORIGIN = 0x20000008, LENGTH = 255K
+}
+```
+
+`RAM` deliberately does **not** start at `0x20000000` or claim the full 256K.
+See "The reset-loop bug" below.
+
+## The reset-loop bug — full timeline
+
+**Symptom:** onboard LED never blinked; USB CDC never enumerated with the
+app running. No debug probe, no working serial — diagnosis had to happen
+entirely through the LED and static analysis of vendored crate source
+(`~/.cargo/registry/src/...`), since nothing could be printed off the board.
+
+**Dead ends ruled out, with how:**
+
+- **GPIOTE interrupt binding.** Leading suspicion going in was that async
+  GPIO edge-wait (`wait_for_low`/`wait_for_high`/etc.) needed a manual
+  `GPIOTE => ...` entry in `bind_interrupts!`, the way `TWISPI0`/`USBD` do.
+  Checked `embassy-nrf-0.11.0/src/gpiote.rs` directly: there's no
+  `InterruptHandler` type for GPIOTE at all — it self-registers its own
+  `#[interrupt] fn GPIOTE()` and is initialized automatically inside
+  `embassy_nrf::init()` (`gpiote::init(...)` at `lib.rs:1307`). Nothing to
+  bind, nothing wrong here.
+
+- **`HfclkSource::ExternalXtal`.** Earlier in the project, setting this had
+  made the whole board go dark (no LED, nothing). Confirmed why from source
+  (`embassy-nrf-0.11.0/src/lib.rs:~1160`): `embassy_nrf::init()` does
+  `while r.events_hfclkstarted().read() == 0 {}` — a busy-spin with **no
+  timeout** — before `init()` even returns. If the crystal doesn't
+  stabilize (e.g. wrong `internal_capacitors` load-cap config for this
+  board), execution never reaches a single line of app code. Confirmed
+  real, left reverted to `Default::default()` (`HfclkSource::Internal`).
+
+- **`spawner.spawn(x.unwrap())` looking backwards.** In
+  `embassy-executor-macros 0.8.0`, `#[task]`-annotated functions return
+  `Result<SpawnToken<_>, SpawnError>`, and `Spawner::spawn()` takes a bare
+  `SpawnToken` and returns `()`. So `.unwrap()` belongs on the task call,
+  not on `.spawn()` — correct as originally written, just easy to misread
+  if used to older Embassy versions where `.spawn()` itself returned the
+  `Result`.
+
+**Diagnostic technique used (no serial, no probe):** stripped `main()` down
+to the absolute minimum (clock init + one GPIO + one blink task, nothing
+else spawned) to isolate whether the executor/timer itself worked at all —
+it did. Then, to find out *why* the chip kept resetting, read
+`pac::POWER.resetreas()` (`unstable-pac` feature) at boot, and encoded the
+answer as a **countable LED blink burst** (4 flashes = CPU lockup, 3 =
+watchdog, 2 = software reset (`sreq`), 1 = pin reset), since there was no
+other channel off the board. This is a genuinely reusable pattern for any
+future bring-up with no serial/probe available.
+
+That confirmed a real `sreq` (software reset) on every single boot, even
+with almost nothing running. Two more tests narrowed down *what* was
+issuing it:
+
+1. Swapped `panic-reset` for a custom `#[panic_handler]` that halts and
+   freezes GPIO state instead of resetting. The reset loop **persisted** —
+   ruling out an actual Rust `panic!()` as the cause.
+2. Checked `cortex-m-rt-0.7.6/src/lib.rs`: its default `HardFault`/
+   `DefaultHandler` are both plain `loop {}` — never reset either. Ruled
+   out an unhandled CPU exception too.
+
+**Actual root cause:** `memory.x` claimed the *entire* 256 K of RAM
+(`ORIGIN = 0x20000000`). The Adafruit nRF52 bootloader's own linker script
+reserves a small region just below `0x20008000` — `DBL_RESET` (4-byte
+double-reset magic value) and `NOINIT` (128 bytes of settings) — plus the
+first few bytes of RAM per Nordic's MBR convention. Nothing in the app's
+linker script excluded that space, so the linker was free to place
+`.bss`/`.data` on top of it, and that corruption was what forced the
+chip to keep issuing a software reset — through a path that bypasses both
+`panic!()` and the normal exception handlers, which is why the two tests
+above came back clean without pointing at it directly.
+
+Confirmed the correct convention by diffing against a known-working
+nRF52840 + Adafruit-bootloader Rust project
+([RMK's `memory.x`](https://github.com/HaoboGu/rmk/blob/main/examples/use_rust/nrf52840_ble/memory.x)):
+`RAM : ORIGIN = 0x20000008, LENGTH = 255K`. Applied the same values here —
+chip stopped resetting immediately, confirmed stable across many reset
+cycles before moving on.
+
+## Calibration persistence (survives reset *and* power loss)
+
+`runner/src/persist.rs` reads/writes one raw 4 KB flash page directly via
+`embassy_nrf::nvmc::Nvmc` (the `embedded-storage` `NorFlash`/`ReadNorFlash`
+traits), at a fixed address chosen deliberately **outside** this app's own
+`memory.x` `FLASH` region:
+
+- App's own FLASH: `0x1000`–`0xE0000` (`ORIGIN + LENGTH`)
+- Settings page: `0xE0000` (first byte past that end)
+- Bootloader's own reserved flash starts at `0xF4000` — plenty of headroom
+  either side, and the linker never touches `0xE0000` since nothing in
+  `memory.x` claims it.
+
+Record format is a plain 12-byte struct (magic `u32` + `counts_per_gram`
+`f32` + `zero_counts` `i32`), packed/unpacked by hand with
+`to_le_bytes`/`from_le_bytes` — no `unsafe`, no `MaybeUninit` needed. The
+magic number distinguishes "a real saved calibration" from blank/erased
+flash (reads as all `0xFF`) on a genuine first boot.
+
+Two things worth remembering for next time:
+- **Flash erase blocks the whole chip.** Erasing a page means the CPU
+  can't fetch code from flash at all until it's done (tens of ms,
+  hardware-level, not something software can hide) — a total non-issue
+  for something that only happens when a user finishes a deliberate
+  calibration action, but not something to do on any kind of hot path.
+- **Erase-cycle endurance is finite** (~10,000 cycles/page on nRF52840) —
+  irrelevant at "recalibrate occasionally" frequency, but would matter if
+  this pattern got reused somewhere with frequent writes.
+
+This mechanism replaced an earlier plan to use `cortex-m-rt`'s `.uninit`
+linker section (`MaybeUninit` + `#[unsafe(link_section = ".uninit...")]`) —
+that only survives *resets*, not power loss, and flash covers both with one
+mechanism, so the RAM-only approach was dropped before being built.
+
+## Three-tier sampling (live / tare / calibration)
+
+One ADC, three jobs with opposite requirements — so `load_cell_task` picks a
+strategy from what it's currently being asked to do, rather than running one
+compromise filter for everything.
+
+| Tier | Window | Method |
+|---|---|---|
+| Live | adaptive | scalar Kalman, motion-scheduled (`app/src/estimator.rs`) |
+| Tare | 1 s | 20% trimmed mean (`app/src/statistics.rs`) |
+| Calibration (both capture points) | 3 s | 20% trimmed mean |
+
+**Captures are bounded by wall-clock time, not sample count.** What they
+defend against is a gust or a knock, and those last a duration regardless of
+how fast the ADC is clocked — a 10-sample batch is ~1 s of protection at
+10 SPS but only ~125 ms at 80 SPS, which is no protection at all. Duration
+bounds also make the feel identical at either `RATE` setting, so the firmware
+doesn't need to know which one is strapped. Buffer is sized for the fastest
+rate over the longest window (80 SPS x 3 s = 240, rounded to 256); a slower
+rate just fills less of it. Each read races the deadline, so a wedged ADC
+ends the capture rather than hanging the task.
+
+**Trimmed mean:** sort the batch, discard `TRIM_PERCENT/2` from each end,
+average the rest — the dial between a plain mean (one gust drags the result
+by 1/N of its error) and a median (outlier-proof, but discards every other
+sample's information instead of averaging it). Worked example, one
+gust-corrupted sample in ten: plain mean off by +163 counts (~0.4 g), median
++3.5, trimmed mean +5.6 — near-median rejection while still averaging 8 of
+10 samples.
+
+### Live tier: motion-scheduled Kalman
+
+The Kalman gain `K = P/(P+R)` *is* the `alpha` of an EMA, so this is a
+single-pole EMA whose smoothing is scheduled rather than fixed. Only the
+process noise `Q` switches; everything else falls out of the recursion.
+
+Measured on this build: **2,416 counts/g** (span 1,208,000 counts over 500 g),
+and ~160 counts RMS single-sample noise at 80 SPS. From those two numbers:
+
+| Mode | Q | gain | 1-sigma | time constant |
+|---|---|---|---|---|
+| Moving | 3,600 | 0.311 | 0.037 g | 0.04 s |
+| Still | 0.5 | 0.0044 | 0.0044 g | 2.8 s |
+
+So a pour is tracked with a 40 ms time constant, and roughly three seconds of
+stillness drives uncertainty to ~0.004 g. End to end at 2 g/s: ~99 ms for the
+innovation to cross the wake threshold, then a 40 ms time constant and ~0.08 g
+of steady-state tracking lag. The wake delay is spent at the very start of the
+pour, not near the target weight, so it doesn't affect where the pour stops. The 0.037 g of noise while moving is
+invisible behind a 0.1 g display.
+
+**The variance `P` is the feature, not a byproduct.** It's a live estimate of
+how wrong the reading might be, which is what gates the second decimal place:
+hundredths appear only when `P <= (0.005 g x counts/g)^2`. That replaces a
+"has it been quiet for N seconds?" heuristic with an actual confidence
+measure. `core` has no `f32::sqrt`, so the comparison is done on variance
+rather than standard deviation.
+
+**Motion detection is deliberately asymmetric** — instant to wake, slow to
+settle. Waking uses the raw innovation against a 3-sigma threshold (~0.2 g),
+which works precisely *because* a settled filter barely tracks: the estimate
+sits still while the measurement walks away, so the residual grows fast.
+Settling requires the smoothed residual to stay quiet for a full second.
+Getting this backwards would smother a slow pour; erring this way only costs
+a little precision.
+
+A step larger than ~1 g re-seeds the filter outright rather than letting it
+crawl across the gap, so placing a cup registers immediately.
+
+**Display deadband.** The panel holds its value until the weight moves by
+more than the precision on screen can express (0.05 g coarse, 0.005 g fine).
+Without it the last digit flickers on changes below the display's own
+resolution. The calibration screen is deliberately *not* deadbanded — it
+shows raw counts so the operator can watch them stop moving, and a held
+number looks identical to a steady one.
+
+**Constants are bench-tunable.** `MEASUREMENT_NOISE` is the one to re-derive
+if the hardware changes; everything else is expressed against it.
+
+### Zero tracking
+
+Creep and thermal drift walk the zero point by tenths of a gram over minutes —
+far more than the scale's own resolution, and the reason a freshly-tared scale
+reads 0.5 g a few minutes later. Firmware can't stop the physics, so it cancels
+it: while the pan is settled, reading within ±0.5 g, and no shot is being
+timed, the zero point is crept toward the current estimate at up to 0.05 g/s.
+
+Three interlocks keep it from eating a real measurement:
+
+- **Window** (±0.5 g): a 2 g/s pour leaves it in ~250 ms.
+- **Rate limit** (0.05 g/s): 40x slower than a slow pour, so even inside the
+  window it can only nibble.
+- **Shot interlock**: suspended outright while the timer runs, via
+  `SHOT_RUNNING`. That flag is re-derived from the timer on every UI tick
+  rather than latched on the button press — a latch sticks if the mode changes
+  mid-shot.
+
+Rate and window follow the usual convention of roughly half a display division
+per second. This also required `Calibration::zero_counts` to become `f32`:
+each nudge is ~1.5 counts at 80 SPS, and rounding that to a whole count would
+quantise most of the correction away.
+
+**Creep is also why a fresh calibration doesn't read zero.** The cell sits
+under the reference mass for the whole capture, and recovers slowly once it's
+lifted — so the first reading afterwards is offset by a few tenths. Tracking
+walks that out within ~15 s; a lighter reference mass reduces it at source.
+
+### Flow rate
+
+`app/src/flow.rs`: a finite difference over a ~0.9 s baseline of the filtered
+weight, lightly smoothed. Long baselines beat clever fits here — the weight
+signal carries ~0.02 g of noise, so differencing adjacent samples is nearly
+pure noise, while a second of separation buries it under the 1-2 g/s a real
+pour produces. Savitzky-Golay was considered and rejected: its zero-lag ramp
+tracking is attractive mid-pour, but it overshoots exactly when a pour stops.
+
+Gated behind **Tare pressed while the timer runs**, which also fixes a latent
+footgun: a tare mid-shot would have triggered a 1 s blocking capture and
+blanked the reading at the worst possible moment. Flow replaces the timer in
+the right-hand column — at 128 px there is no room for a third field.
+
+### Calibration: selectable reference mass
+
+The wizard offers 1/5/10/50/100/500 g, cycled with the **timer** button while
+**tare** advances the step — inverted from normal mode, where tare is the
+destructive action and timer is incidental.
+
+Pick the mass closest to the working load: a cell is most accurate near where
+it was calibrated, and a heavier reference also pins the slope more precisely
+since span-to-noise scales with mass. **For this build that means 500 g** —
+the scale carries a 425 g portafilter, so the light entries would extrapolate
+the slope upward across most of the cell's range. The 1 g entry exists mainly
+to probe linearity at the bottom, where its span is only ~2,400 counts and the
+slope estimate is correspondingly loose.
+
+Better still, step 1 needn't capture an empty pan. Capturing the **portafilter**
+as the zero and then adding 500 g measures the slope across 425-925 g, spanning
+the working region instead of extrapolating into it — no code change needed,
+since the wizard only ever records two raw captures.
+
+Both filters and the flow meter are host-tested
+
+### HX711 `RATE` pin: 10 → 80 SPS
+
+`RATE` selects output decimation, not an analog bias state — datasheet
+current (<1.5 mA) isn't split by rate, so it's a pure latency/noise trade
+with no power cost. No firmware change was needed: the driver waits on
+DOUT's own ready signal instead of assuming fixed timing.
+
+- **8× more live updates** (~12.5 ms vs ~100 ms). The live tier is a thin
+  filter over this, so it's the hardware floor everything else rides on —
+  a bigger lever than any software change.
+- **The trade: each raw sample is noisier.** Less internal decimation per
+  reported sample. The datasheet's 50 nV RMS figure is quoted only at
+  10 SPS/gain 128; community sources
+  ([olkal/HX711_ADC](https://github.com/olkal/HX711_ADC)) confirm 80 SPS is
+  the noisier setting. Handled by the live moving average above.
+
+**The gotcha that cost an hour: `RATE` is bonded to GND on the module.**
+Nearly every HX711 breakout hardwires pin 15 to ground with no exposed
+control. Measuring 0 V there reads like a floating/idle pin — it isn't, it's
+a short to ground. Jumpering VCC onto it is therefore a **direct VCC→GND
+short**: the 3.3 V rail collapsed and the OLED went dark, which initially
+looked like an I²C or display fault. The rail's current limiting is
+presumably the only reason nothing was damaged. The real modification is to
+*break the ground connection first* (cut the trace/jumper, remove the
+pulldown, or lift pin 15), then tie the isolated pin high — and confirm with
+a continuity check that the pad is no longer connected to GND before
+applying power.
+
+**Gain stays at 128** (the maximum). Full-scale differential input is
+`+/-0.5 x (AVDD/gain)` = ~+/-10.6 mV at this excitation, and a full 1 kg swing
+is only ~3.05 mV — about 29% of range, nowhere near clipping. Dropping to 64
+would halve counts/gram while the noise floor stayed put, making noise *in
+grams* worse. Filed under examined-and-correct, not overlooked.
+
+**Excitation is the bigger untaken lever.** AVDD tracks the module's supply,
+so running at 5 V instead of 3.3 V would give ~4.3 V excitation and scale the
+signal ~1.6x for free. Not done: DOUT would then swing to 5 V into a 3.3 V
+nRF52840 pin (3.6 V absolute max) and it fights the battery plan, since LiPo
+can't reach 5 V without a boost converter.
+
+**Plumbing.** The ADC lives in `load_cell_task` but the buttons live in
+`ui_task`, so captures go through a `CAPTURE_REQUEST`/`CAPTURE_RESULT`
+signal pair. The result is an `Option` — a batch with too few successful
+reads fails honestly rather than averaging whatever landed, and the wizard
+stays on its step so it can be retried. During a capture the live value is
+republished once with `settled: false`, which drives the `~` marker and the
+`CAPTURING...` line instead of the display just appearing frozen.
+
+**UI redraws are ticker-driven only** (`UI_REFRESH_HZ`, 20 Hz). Readings and
+input events update state and loop straight back without redrawing. A full
+128×32 flush is ~11 ms of I²C at 400 kHz, so redrawing per reading would
+have left the bus and CPU saturated at 80 SPS for no visible benefit —
+the ADC rate and the display rate are deliberately decoupled.
+
+## Long-press detection: fires on elapsed time, not on release
+
+`DebouncedButton::wait_for_press_kind()` (`runner/src/input.rs`) originally
+raced release-vs-timeout correctly, but then explicitly waited for the
+physical release before returning `PressKind::Long` — so entering
+calibration mode only happened when you let go, not when the hold threshold
+was reached. Fix was a one-line removal: return `Long` the instant the
+`LONG_PRESS` timer fires, button still down or not. Safe to do because the
+next iteration's `wait_for_press()` re-arms on a *falling edge*, and the pin
+is already low from the still-held button — no spurious re-fire, no need to
+explicitly track the eventual release at all.
+
+## Shot timer: stop/resume, hold to reset
+
+`TimerState::Running` carries a `carried_ms` bank alongside its start instant,
+so stopping banks the elapsed total and pressing again resumes into it rather
+than restarting. Cutting the pump and restarting it is one shot, not two.
+Clearing moved to a long press, which meant the timer button needed
+`wait_for_press_kind()` like the tare button already had.
+
+That in turn shifted the bootloader combo: both buttons now resolve their
+press kind *before* the combo is considered, so `LONG_PRESS` of the gesture
+has already elapsed by the time `held_together` starts polling.
+`BOTH_HELD_REMAINDER` is derived as `BOTH_HELD - LONG_PRESS` rather than
+hard-coded, so the two can't drift apart.
+
+## Two-button bootloader entry
+
+Holding both buttons for 2 s writes `0x57` (`DFU_MAGIC_UF2_RESET`) to
+`POWER.GPREGRET` and calls `SCB::sys_reset()`. `GPREGRET` is a retention
+register that survives a soft reset, so the
+[Adafruit bootloader](https://github.com/adafruit/Adafruit_nRF52_Bootloader)
+reads the magic on the way back up and stays in UF2 mode instead of chaining
+to the app — a software substitute for the reset button this board doesn't
+physically have.
+
+Two subtleties in the input path this exposed:
+
+- **An abandoned combo is swallowed.** The gesture is checked *before*
+  dispatching either button's own action, and releasing early sends nothing.
+  Otherwise letting go at 1.9 s would fire `TareLong` and drop you into
+  calibration mode.
+- **`wait_for_release` had to stop waiting on an edge.** It waited
+  unconditionally for a rising edge, so a button released while the task was
+  busy elsewhere (during the 2 s combo poll) had no edge left to deliver and
+  the next press was swallowed. It now checks the level first. This was
+  latent before the combo made it reachable.
+
+## Other real gotchas hit along the way
+
+- **`ssd1306` 0.9 → 0.10.** 0.9 had a genuine internal bug — the
+  `maybe-async-cfg` macro generated conflicting duplicate `DisplaySize`
+  trait impls (`E0119`). Bumping to 0.10 fixed it outright. Its `async`
+  feature is `dep:`-optional and only shows up in crates.io's `features2`
+  field, not the primary `features` list — easy to go looking for a
+  wrong/nonexistent feature name first.
+- **`critical-section-single-core`.** Required (`cortex-m` feature) on bare
+  Cortex-M with no RTOS — `embassy-sync` primitives (`Signal`, `Mutex`)
+  need exactly one `critical-section` implementation registered somewhere.
+  Omitting it gives a linker error (`undefined symbol:
+  _critical_section_1_0_acquire`), not a compile-time error that points at
+  the real cause.
+
+## TODO: v2 — 200 g cell, cup-and-espresso only
+
+**Change the workflow so the portafilter never goes on the scale.** Dose
+grounds into a glass cup on the scale, then tip that into the portafilter;
+weigh the shot into a cup as usual. Nothing then exceeds ~150 g, which allows
+a **200 g load cell** instead of the current 1 kg.
+
+That single swap improves nearly every error term by ~5x, because a cell's
+noise, creep and thermal coefficients all scale with *full scale*, not with
+the load actually applied:
+
+| | 1 kg (now) | 200 g (v2) |
+|---|---|---|
+| Sensitivity | ~2,416 counts/g | ~12,000 counts/g |
+| Single-sample noise | ~0.066 g | ~0.013 g |
+| Settled uncertainty | ~0.004 g | ~0.001 g |
+| Thermal drift | ~0.2 g/degC | ~0.04 g/degC |
+
+It also sidesteps the drift problem at source rather than compensating for it:
+a room-temperature glass cup doesn't conduct group-head heat into the cell the
+way a hot portafilter does, and the sustained load drops from 425 g to
+something nearer 100 g.
+
+**Hard constraint: a 425 g portafilter would destroy a 200 g cell** — roughly
+2x its rating, past the usual 150% safe-overload margin. If this version gets
+built, the enclosure needs a physical overload stop, and the current 1 kg
+firmware must not be flashed onto it without re-running calibration (the
+persisted `counts_per_gram` would be out by 5x).
+
+Firmware-side this is nearly free: `LoadCellAdc` already abstracts the ADC,
+and the only tuned constant tied to the cell is `MEASUREMENT_NOISE` in
+`estimator.rs`, which would drop by roughly the same 5x.
+
+## Known limitations / open items (as of this writing)
+
+- **USB CDC logging is still unconfirmed.** It was impossible to tell
+  "doesn't enumerate" apart from "stuck in a reset loop" until the RAM fix
+  above. Needs a fresh dedicated test; `LOG_INTERVAL` throttles the live
+  log to ~1/s so it's readable when it does work.
+- **Working range is 425-500 g** (portafilter at 425 g plus dose), not the
+  0-50 g a typical espresso scale sees. That makes 500 g the right calibration
+  reference — near the working load — and makes the 1 kg cell correctly sized
+  at 42-50% of capacity. It also means multi-point calibration buys very
+  little: the tare cancels absolute error, so only linearity across the
+  425-500 g *span* matters, and that span is 7.5% of range.
+- **Reference weights are uncalibrated.** A cheap set at ~1% puts ~0.2 g of
+  permanent scale error into a 20 g dose, which no amount of filtering fixes.
+  One OIML class M1 500 g weight (~$25, +/-25 mg) is the highest-value
+  purchase available and cheaper than any electronics upgrade.
+- **Batteries are not fitted yet.** The nice!nano has an onboard LiPo charger
+  and battery pads, so this is assembly rather than design work — but it
+  pairs with the sleep stub below, which matters far more once the scale
+  isn't USB-powered. Worth doing together.
+- **Power switch → sleep is a stub.** `power.rs`'s `arm_wake_on_low` and
+  `enter_system_off` are no-ops pending raw PAC access
+  (`POWER.systemoff()`, GPIO `SENSE` for wake). The switch is wired and read
+  correctly; it just does nothing. `LoadCellAdc::power_down`/`power_up` are
+  implemented but uncalled, waiting on this.
+- **~5x excess noise over the datasheet floor.** The HX711 spec predicts
+  ~0.15 g peak-to-peak at 80 SPS with light filtering; the bench shows ~0.4 g.
+  The gap is mechanical/environmental, not the ADC. Worth trying: battery
+  instead of USB power (ground noise), a more rigid cell mount, and an
+  8-sample window if 50 Hz hum is present. Possibly the largest real-world
+  improvement still available, and cheaper than any part swap.
+- **Unverified on hardware:** every constant in `estimator.rs`, the flow
+  meter's feel mid-pour, button debounce/long-press thresholds, and the
+  bootloader gesture. All build and unit-test clean; only bench use will show
+  whether the tuning is right.s

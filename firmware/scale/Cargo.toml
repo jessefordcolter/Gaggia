@@ -23,6 +23,7 @@ embassy-usb-logger = { version = "0.6" }
 embedded-hal = "1.0"
 embedded-hal-async = "1.0"
 embedded-graphics = "0.8"
+embedded-storage = "0.3"
 ssd1306 = { version = "0.10", features = ["async"] }
 
 cortex-m = { version = "0.7", features = [

@@ -19,6 +19,7 @@ embassy-usb-logger = { workspace = true }
 
 embedded-hal-async = { workspace = true }
 embedded-graphics = { workspace = true }
+embedded-storage = { workspace = true }
 ssd1306 = { workspace = true }
 
 cortex-m = { workspace = true }

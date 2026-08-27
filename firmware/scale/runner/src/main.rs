@@ -1,31 +1,36 @@
 #![no_std]
 #![no_main]
 
-mod board;
 mod input;
+mod persist;
 mod power;
 mod usb_log;
 
-use app::calibration::{Calibration, CalibrationWizard};
-use app::filter::Filter;
+use core::sync::atomic::{AtomicBool, Ordering};
+
+use app::calibration::{Calibration, CalibrationWizard, WizardStep};
+use app::estimator::WeightEstimator;
+use app::flow::FlowMeter;
+use app::statistics::trimmed_mean;
 use app::timer::ShotTimer;
-use app::{ui, AppMode, InputEvent, Reading, UI_REFRESH_HZ};
+use app::{ui, AppMode, InputEvent, Reading, TRUSTED_UNCERTAINTY_G, UI_REFRESH_HZ};
 use embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice;
 use embassy_executor::Spawner;
-use embassy_futures::select::{select, select3, Either, Either3};
+use embassy_futures::select::{select, select4, Either, Either4};
 use embassy_nrf::gpio::{Input, Level, Output, OutputDrive, Pull};
+use embassy_nrf::nvmc::Nvmc;
 use embassy_nrf::peripherals::{TWISPI0, USBD};
 use embassy_nrf::twim::{self, Twim};
 use embassy_nrf::usb::vbus_detect::HardwareVbusDetect;
 use embassy_nrf::usb::{self, Driver as UsbDriver};
-use embassy_nrf::{bind_interrupts, Peripherals};
+use embassy_nrf::{bind_interrupts, pac, Peripherals};
 use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex};
 use embassy_sync::channel::Channel;
 use embassy_sync::mutex::Mutex;
 use embassy_sync::signal::Signal;
 use embassy_time::{Delay, Duration, Instant, Ticker, Timer};
 use hx711::{Channel as Hx711Channel, Hx711};
-use load_cell::LoadCellAdc;
+use load_cell::{LoadCellAdc, RawCounts};
 use log::{info, warn};
 use ssd1306::{prelude::*, I2CDisplayInterface, Ssd1306Async};
 use static_cell::{ConstStaticCell, StaticCell};
@@ -35,14 +40,72 @@ use panic_reset as _;
 const COUNTS_PER_GRAM: f32 = 420.0; // placeholder — replace after calibration wizard
 const INPUT_QUEUE_DEPTH: usize = 4;
 const I2C_FREQUENCY: twim::Frequency = twim::Frequency::K400;
-const RAW_LOG_INTERVAL: u32 = 10;
 const USB_ENUMERATION_GRACE: Duration = Duration::from_secs(2);
+const LOG_INTERVAL: Duration = Duration::from_secs(1);
 
 // Onboard LED, driven from ui_task: a brief heartbeat pulse during normal
 // operation (proof the executor is alive), solid on if the OLED failed to
 // init (the one failure mode the display itself can never report).
 const HEARTBEAT_PERIOD_MS: u64 = 3000;
 const HEARTBEAT_PULSE_MS: u64 = 80;
+
+// Smallest change that repaints the weight. Without it the last digit
+// flickers on noise that is genuinely below the display's resolution; the
+// band tracks the precision actually being shown.
+const DEADBAND_COARSE_G: f32 = 0.05;
+const DEADBAND_FINE_G: f32 = 0.005;
+
+/// Written to the retained `GPREGRET` register before a reset to ask the
+/// Adafruit bootloader to stay in UF2 mode instead of chaining to the app.
+const BOOTLOADER_MAGIC: u8 = 0x57;
+
+// Zero-tracking: creep and thermal drift walk the zero point by tenths of a
+// gram over minutes, which is far more than the scale's own resolution. While
+// the pan is settled and reading near zero, the zero point is crept toward the
+// current estimate so the display stays honest without re-taring.
+//
+// Rate-limited and window-limited so it can only ever cancel drift, never a
+// real pour: a pour leaves the window within a fraction of a second, and even
+// inside it the correction is ~40x slower than the slowest useful pour.
+const ZERO_TRACK_WINDOW_G: f32 = 0.5;
+const ZERO_TRACK_RATE_G_S: f32 = 0.05;
+/// Nominal ADC rate, used only to convert the per-second tracking limit into a
+/// per-sample one. Being wrong here just scales the tracking speed slightly;
+/// it can't break correctness.
+const SAMPLE_RATE_HZ_ESTIMATE: f32 = 80.0;
+/// Tracking is suspended outright while a shot is timed — the one situation
+/// where slowly eating weight would corrupt the measurement that matters.
+static SHOT_RUNNING: AtomicBool = AtomicBool::new(false);
+
+// Captures are bounded by wall-clock time, not sample count: what they're
+// defending against is a gust or a knock, and those last for a duration
+// regardless of how fast the ADC happens to be clocked. This also keeps the
+// feel identical whether the HX711's RATE pin selects 10 or 80 SPS.
+const TARE_WINDOW: Duration = Duration::from_millis(1_000);
+const CALIBRATION_WINDOW: Duration = Duration::from_millis(3_000);
+/// Sized for the fastest rate over the longest window (80 SPS × 3 s), rounded
+/// up. A slower rate simply fills less of it.
+const CAPTURE_BUFFER: usize = 256;
+/// Below this a batch is reported as failed rather than averaged from
+/// whatever few reads landed. Comfortably met even at 10 SPS in a 1 s window.
+const MIN_CAPTURE_SAMPLES: usize = 5;
+
+/// Which one-shot capture a request is for. Both take the same trimmed-mean
+/// batch; they differ in how long they sample and what's done with the result.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CaptureKind {
+    Tare,
+    Calibration,
+}
+
+impl CaptureKind {
+    const fn window(self) -> Duration {
+        match self {
+            Self::Tare => TARE_WINDOW,
+            Self::Calibration => CALIBRATION_WINDOW,
+        }
+    }
+}
 
 bind_interrupts!(struct Irqs {
     TWISPI0 => twim::InterruptHandler<TWISPI0>;
@@ -51,8 +114,15 @@ bind_interrupts!(struct Irqs {
 });
 
 static READING: Signal<CriticalSectionRawMutex, Reading> = Signal::new();
-static TARE_REQUEST: Signal<CriticalSectionRawMutex, ()> = Signal::new();
-static SLOPE_UPDATE: Signal<CriticalSectionRawMutex, f32> = Signal::new();
+// ui_task asks load_cell_task (which owns the ADC) to run a capture; the
+// averaged counts come back on CAPTURE_RESULT, or None if too few reads
+// succeeded to trust the batch.
+static CAPTURE_REQUEST: Signal<CriticalSectionRawMutex, CaptureKind> = Signal::new();
+static CAPTURE_RESULT: Signal<CriticalSectionRawMutex, Option<RawCounts>> = Signal::new();
+// (counts_per_gram, zero_counts) — bundled so a finished calibration is
+// applied to the live scale atomically, never with one field updated and
+// not the other.
+static CALIBRATION_UPDATE: Signal<CriticalSectionRawMutex, (f32, RawCounts)> = Signal::new();
 static INPUT_EVENTS: Channel<CriticalSectionRawMutex, InputEvent, INPUT_QUEUE_DEPTH> =
     Channel::new();
 
@@ -97,26 +167,87 @@ async fn main(spawner: Spawner) {
     let timer_button = input::DebouncedButton::new(Input::new(p.P0_11, Pull::Up));
     let power_switch = Input::new(p.P1_04, Pull::Up);
 
-    spawner.spawn(load_cell_task(adc).unwrap());
+    let mut nvmc = Nvmc::new(p.NVMC);
+    let (initial_counts_per_gram, initial_zero_counts) = match persist::load(&mut nvmc) {
+        Some((counts_per_gram, zero_counts)) => {
+            info!(
+                "loaded saved calibration: {} counts/gram, zero={}",
+                counts_per_gram, zero_counts
+            );
+            (counts_per_gram, zero_counts)
+        }
+        None => {
+            info!("no saved calibration; using placeholder {}", COUNTS_PER_GRAM);
+            (COUNTS_PER_GRAM, 0)
+        }
+    };
+
+    spawner.spawn(
+        load_cell_task(adc, nvmc, initial_counts_per_gram, initial_zero_counts).unwrap(),
+    );
     spawner.spawn(ui_task(I2cDevice::new(i2c_bus), led).unwrap());
     spawner.spawn(input_task(tare_button, timer_button).unwrap());
     spawner.spawn(power_task(power_switch).unwrap());
 }
 
 #[embassy_executor::task]
-async fn load_cell_task(mut adc: LoadCellHx711) {
-    let mut filter = Filter::new();
-    let mut calibration = Calibration::new(COUNTS_PER_GRAM);
-    let mut samples: u32 = 0;
+async fn load_cell_task(
+    mut adc: LoadCellHx711,
+    mut nvmc: Nvmc<'static>,
+    initial_counts_per_gram: f32,
+    initial_zero_counts: RawCounts,
+) {
+    let mut calibration = Calibration::new(initial_counts_per_gram);
+    calibration.tare(initial_zero_counts as f32);
+    let mut estimator = WeightEstimator::new();
+    let mut flow = FlowMeter::new();
+    let mut batch = [0 as RawCounts; CAPTURE_BUFFER];
+    let mut last = Reading::default();
+    let mut next_log = Instant::now();
 
     Timer::after(USB_ENUMERATION_GRACE).await;
-    info!("scale up; counts/gram = {}", COUNTS_PER_GRAM);
+    info!("scale up; counts/gram = {}", initial_counts_per_gram);
 
     for _ in 0..<LoadCellHx711 as LoadCellAdc>::SETTLING_SAMPLES {
         let _ = adc.read_sample().await;
     }
 
     loop {
+        // A capture preempts live sampling: the ADC can only do one at a
+        // time, and a capture wants a clean dedicated batch anyway. Mark the
+        // live value stale first so the UI can say so instead of appearing
+        // frozen for the length of the batch.
+        if let Some(kind) = CAPTURE_REQUEST.try_take() {
+            last.settled = false;
+            READING.signal(last);
+
+            let counts = capture(&mut adc, &mut batch, kind.window()).await;
+            if let (CaptureKind::Tare, Some(counts)) = (kind, counts) {
+                calibration.tare(counts as f32);
+                info!("tare at {} counts", counts);
+            }
+            // Counts from before the capture are seconds stale by now, and a
+            // tare has just moved the zero underneath them.
+            estimator.reset();
+            flow.reset();
+            CAPTURE_RESULT.signal(counts);
+            continue;
+        }
+
+        if let Some((slope, zero)) = CALIBRATION_UPDATE.try_take() {
+            calibration.set_counts_per_gram(slope);
+            calibration.tare(zero as f32);
+            persist::store(&mut nvmc, slope, zero);
+            // The counts-to-grams mapping just moved; anything the estimator
+            // and flow meter hold predates it.
+            estimator.reset();
+            flow.reset();
+            info!("calibration saved: {} counts/gram, zero={}", slope, zero);
+        }
+
+        // Live tier: the adaptive estimator smooths hard while the pan is
+        // still and loosens the moment weight starts moving, so precision
+        // when parked costs nothing mid-pour.
         let raw = match adc.read_sample().await {
             Ok(raw) => raw,
             Err(e) => {
@@ -125,39 +256,80 @@ async fn load_cell_task(mut adc: LoadCellHx711) {
             }
         };
 
-        let filtered = filter.push(raw) as i32;
+        let estimate = estimator.update(raw);
+        let grams = calibration.to_grams(estimate);
 
-        if let Some(slope) = SLOPE_UPDATE.try_take() {
-            calibration.set_counts_per_gram(slope);
-            info!("slope updated to {}", slope);
+        // Creep back toward zero only when the pan is genuinely idle: settled,
+        // near zero, and not mid-shot.
+        if !estimator.is_moving()
+            && !SHOT_RUNNING.load(Ordering::Relaxed)
+            && grams.abs() < ZERO_TRACK_WINDOW_G
+        {
+            let step = calibration.counts_for(ZERO_TRACK_RATE_G_S) / SAMPLE_RATE_HZ_ESTIMATE;
+            let error = estimate - calibration.zero_counts();
+            calibration.nudge_zero(error.clamp(-step, step));
         }
 
-        if TARE_REQUEST.signaled() && filter.is_settled() {
-            TARE_REQUEST.reset();
-            calibration.tare(filtered);
-            info!("tare at {} counts", calibration.zero_counts());
-        }
-
-        let reading = Reading {
+        let now_ms = Instant::now().as_millis();
+        // Re-derive after any zero nudge so the displayed value matches the
+        // zero point actually in force this sample.
+        let grams = calibration.to_grams(estimate);
+        last = Reading {
             raw,
-            filtered,
-            grams: calibration.to_grams(filtered),
-            settled: filter.is_settled(),
+            grams,
+            flow_g_s: flow.update(grams, now_ms),
+            // The uncertainty threshold is in grams; the estimator works in
+            // counts, so convert rather than comparing across units.
+            precise: estimator.is_trusted_to(calibration.counts_for(TRUSTED_UNCERTAINTY_G)),
+            settled: true,
         };
 
-        samples = samples.wrapping_add(1);
-        if samples % RAW_LOG_INTERVAL == 0 {
+        // Rate-independent, so switching the HX711's RATE pin doesn't turn
+        // this into a firehose.
+        if Instant::now() >= next_log {
+            next_log = Instant::now() + LOG_INTERVAL;
             info!(
-                "raw={} filt={} g={:.2} zero={}",
-                reading.raw,
-                reading.filtered,
-                reading.grams,
+                "raw={} g={:.2} zero={}",
+                last.raw,
+                last.grams,
                 calibration.zero_counts()
             );
         }
 
-        READING.signal(reading);
+        READING.signal(last);
     }
+}
+
+/// Samples for `window` (or until `batch` is full) and reduces the result to
+/// one outlier-resistant value. Returns `None` if too few reads landed for the
+/// result to be trustworthy.
+///
+/// Each read races the deadline, so a wedged ADC ends the capture instead of
+/// hanging the task forever.
+async fn capture(
+    adc: &mut LoadCellHx711,
+    batch: &mut [RawCounts],
+    window: Duration,
+) -> Option<RawCounts> {
+    let deadline = Instant::now() + window;
+    let mut filled = 0;
+
+    while filled < batch.len() {
+        match select(adc.read_sample(), Timer::at(deadline)).await {
+            Either::First(Ok(raw)) => {
+                batch[filled] = raw;
+                filled += 1;
+            }
+            Either::First(Err(e)) => warn!("adc read failed during capture: {:?}", e),
+            Either::Second(()) => break,
+        }
+    }
+
+    if filled < MIN_CAPTURE_SAMPLES {
+        warn!("capture aborted: only {} samples", filled);
+        return None;
+    }
+    trimmed_mean(&mut batch[..filled])
 }
 
 #[embassy_executor::task]
@@ -180,14 +352,50 @@ async fn ui_task(i2c: I2cDevice<'static, NoopRawMutex, Twim<'static>>, mut led: 
 
     let mut heartbeat_lit = false;
     let mut next_heartbeat = Instant::now() + Duration::from_millis(HEARTBEAT_PERIOD_MS);
+    let mut pending_capture: Option<CaptureKind> = None;
+    let mut show_flow = false;
+    // What the panel is actually displaying, held against the deadband so
+    // sub-resolution wobble doesn't repaint the digits.
+    let mut shown = Reading::default();
 
     loop {
-        match select3(READING.wait(), INPUT_EVENTS.receive(), ticker.next()).await {
-            Either3::First(new_reading) => reading = new_reading,
-            Either3::Second(event) => {
-                handle_event(event, &mut mode, &mut timer, &mut wizard, &reading)
+        // Only the ticker triggers a redraw. Readings and input events update
+        // state and loop straight back: a full 128x32 flush is milliseconds of
+        // I2C, so redrawing per reading would leave the bus (and the CPU)
+        // saturated at the higher ADC rates for no visible benefit.
+        match select4(
+            READING.wait(),
+            INPUT_EVENTS.receive(),
+            CAPTURE_RESULT.wait(),
+            ticker.next(),
+        )
+        .await
+        {
+            Either4::First(new_reading) => {
+                reading = new_reading;
+                continue;
             }
-            Either3::Third(()) => {}
+            Either4::Second(event) => {
+                handle_event(
+                    event,
+                    &mut mode,
+                    &mut timer,
+                    &mut wizard,
+                    &mut pending_capture,
+                    &mut show_flow,
+                );
+                continue;
+            }
+            Either4::Third(result) => {
+                // A failed capture just clears the pending state — the wizard
+                // stays put so the same step can be retried.
+                if let (Some(CaptureKind::Calibration), Some(counts)) = (pending_capture, result) {
+                    wizard.advance(counts);
+                }
+                pending_capture = None;
+                continue;
+            }
+            Either4::Fourth(()) => {}
         }
 
         if !oled_failed && Instant::now() >= next_heartbeat {
@@ -202,10 +410,39 @@ async fn ui_task(i2c: I2cDevice<'static, NoopRawMutex, Twim<'static>>, mut led: 
             }
         }
 
+        // Flow is only meaningful against a running shot; if the timer is
+        // stopped there is nothing to pour against, so fall back to the clock.
+        show_flow &= timer.is_running();
+
+        // Derived every tick rather than latched on the press that started the
+        // shot: a latch would stick if the mode changed mid-shot.
+        SHOT_RUNNING.store(timer.is_running(), Ordering::Relaxed);
+
+        // Hold the displayed weight until it moves by more than the precision
+        // currently on screen is able to express.
+        let deadband = if shown.precise {
+            DEADBAND_FINE_G
+        } else {
+            DEADBAND_COARSE_G
+        };
+        if (reading.grams - shown.grams).abs() >= deadband
+            || reading.precise != shown.precise
+            || reading.settled != shown.settled
+        {
+            shown = reading;
+        } else {
+            // Flow and weight repaint on different cadences; keep the flow
+            // figure current even while the weight is held.
+            shown.flow_g_s = reading.flow_g_s;
+        }
+
         display.clear_buffer();
         let now_ms = Instant::now().as_millis();
         let drawn = match mode {
-            AppMode::Normal => ui::draw_normal(&mut display, &reading, &timer, now_ms),
+            AppMode::Normal => ui::draw_normal(&mut display, &shown, &timer, now_ms, show_flow),
+            // The wizard shows raw counts so the operator can watch them
+            // stop moving before capturing — deliberately not deadbanded,
+            // since a held number looks identical to a steady one.
             AppMode::Calibration => ui::draw_calibration(&mut display, &reading, wizard.step()),
         };
         if drawn.is_ok() {
@@ -219,8 +456,18 @@ fn handle_event(
     mode: &mut AppMode,
     timer: &mut ShotTimer,
     wizard: &mut CalibrationWizard,
-    reading: &Reading,
+    pending_capture: &mut Option<CaptureKind>,
+    show_flow: &mut bool,
 ) {
+    // Ignore new capture requests while one is already running; the ADC is
+    // busy and the button press would otherwise queue up behind it.
+    let mut request = |kind: CaptureKind| {
+        if pending_capture.is_none() {
+            *pending_capture = Some(kind);
+            CAPTURE_REQUEST.signal(kind);
+        }
+    };
+
     match (*mode, event) {
         (_, InputEvent::TareLong) => {
             *mode = match *mode {
@@ -229,17 +476,39 @@ fn handle_event(
                     AppMode::Calibration
                 }
                 AppMode::Calibration => {
-                    if let Some(slope) = wizard.result() {
-                        SLOPE_UPDATE.signal(slope);
+                    if let Some((slope, zero)) = wizard.result() {
+                        CALIBRATION_UPDATE.signal((slope, zero));
                     }
                     AppMode::Normal
                 }
             };
         }
-        (AppMode::Normal, InputEvent::TareShort) => TARE_REQUEST.signal(()),
+        // Tare means two different things depending on whether a shot is
+        // running. Mid-shot it toggles the flow readout — a tare there would
+        // blank the reading for a second at the worst possible moment.
+        (AppMode::Normal, InputEvent::TareShort) => {
+            if timer.is_running() {
+                *show_flow = !*show_flow;
+            } else {
+                request(CaptureKind::Tare);
+            }
+        }
         (AppMode::Normal, InputEvent::TimerPress) => timer.press(Instant::now().as_millis()),
-        (AppMode::Calibration, InputEvent::TimerPress) => wizard.advance(reading.filtered),
-        (AppMode::Calibration, InputEvent::TareShort) => {}
+        (AppMode::Normal, InputEvent::TimerLong) => timer.reset(),
+        // In the wizard, tare advances and timer picks the reference mass —
+        // the opposite of normal mode, where tare is the destructive action.
+        (AppMode::Calibration, InputEvent::TareShort) => match wizard.step() {
+            // The two capture steps sample the cell; on the terminal steps
+            // the button just restarts the wizard, with nothing to measure.
+            WizardStep::AwaitingZero | WizardStep::AwaitingLoad { .. } => {
+                request(CaptureKind::Calibration)
+            }
+            WizardStep::Done { .. } | WizardStep::Failed(_) => wizard.reset(),
+        },
+        (AppMode::Calibration, InputEvent::TimerPress) => wizard.cycle_reference(),
+        // Nothing to reset in the wizard; tare drives it and long-press tare
+        // is the way out.
+        (AppMode::Calibration, InputEvent::TimerLong) => {}
     }
 }
 
@@ -249,19 +518,51 @@ async fn input_task(
     mut shot: input::DebouncedButton<'static>,
 ) {
     loop {
-        match select(tare.wait_for_press_kind(), shot.wait_for_press()).await {
-            Either::First(input::PressKind::Short) => {
-                let _ = INPUT_EVENTS.try_send(InputEvent::TareShort);
+        match select(tare.wait_for_press_kind(), shot.wait_for_press_kind()).await {
+            Either::First(kind) => {
+                // Both down is its own gesture, not a tare that happens to
+                // overlap a timer press. An abandoned attempt is swallowed
+                // rather than falling through to either button's action.
+                if shot.is_pressed() {
+                    if input::held_together(&tare, &shot).await {
+                        reboot_to_bootloader();
+                    }
+                    continue;
+                }
+                let event = match kind {
+                    input::PressKind::Short => InputEvent::TareShort,
+                    input::PressKind::Long => InputEvent::TareLong,
+                };
+                let _ = INPUT_EVENTS.try_send(event);
             }
-            Either::First(input::PressKind::Long) => {
-                let _ = INPUT_EVENTS.try_send(InputEvent::TareLong);
-            }
-            Either::Second(()) => {
-                let _ = INPUT_EVENTS.try_send(InputEvent::TimerPress);
-                shot.wait_for_release().await;
+            Either::Second(kind) => {
+                if tare.is_pressed() {
+                    if input::held_together(&tare, &shot).await {
+                        reboot_to_bootloader();
+                    }
+                    continue;
+                }
+                let event = match kind {
+                    input::PressKind::Short => InputEvent::TimerPress,
+                    input::PressKind::Long => InputEvent::TimerLong,
+                };
+                let _ = INPUT_EVENTS.try_send(event);
             }
         }
     }
+}
+
+/// Reboots into the UF2 bootloader instead of the application.
+///
+/// `GPREGRET` survives a soft reset, so the bootloader reads the magic on the
+/// way back up and stops there rather than chaining onward — the software
+/// equivalent of double-tapping a reset button this board doesn't have.
+fn reboot_to_bootloader() -> ! {
+    info!("rebooting to bootloader");
+    pac::POWER
+        .gpregret()
+        .write(|w| w.set_gpregret(BOOTLOADER_MAGIC));
+    cortex_m::peripheral::SCB::sys_reset()
 }
 
 #[embassy_executor::task]

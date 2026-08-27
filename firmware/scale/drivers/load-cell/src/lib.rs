@@ -1,5 +1,9 @@
 //! Hardware-agnostic contract for a bridge-input ADC driving a load cell.
 #![no_std]
+// The lint warns that `async fn` in a trait can't carry a `Send` bound. That
+// only matters for work-stealing executors; Embassy's is single-core and
+// single-threaded, and these futures never cross threads.
+#![allow(async_fn_in_trait)]
 
 pub type RawCounts = i32;
 pub const SAMPLE_BITS: u32 = 24;

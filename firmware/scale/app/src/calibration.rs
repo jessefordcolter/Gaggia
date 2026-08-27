@@ -2,7 +2,15 @@ use load_cell::RawCounts;
 
 pub const MIN_CALIBRATION_SPAN_COUNTS: i32 = 1_000;
 pub const ZERO_DEADBAND_G: f32 = 0.05;
-pub const REFERENCE_MASS_G: f32 = 500.0;
+
+/// Selectable reference masses, ascending. A larger mass pins the slope more
+/// precisely, but a load cell is most accurate near the load it was
+/// calibrated at — and creeps more after a heavy one is lifted off. For
+/// espresso doses the middle of this list is usually the better trade.
+pub const REFERENCE_MASSES_G: [f32; 6] = [1.0, 5.0, 10.0, 50.0, 100.0, 500.0];
+
+/// Index into [`REFERENCE_MASSES_G`] a fresh wizard starts on.
+pub const DEFAULT_REFERENCE: usize = 0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CalibrationError {
@@ -21,14 +29,17 @@ impl CalibrationError {
 
 #[derive(Debug, Clone, Copy)]
 pub struct Calibration {
-    zero_counts: RawCounts,
+    /// Sub-count precision so zero-tracking can nudge by fractions per
+    /// sample; rounding each nudge to a whole count would quantise the
+    /// correction away entirely.
+    zero_counts: f32,
     counts_per_gram: f32,
 }
 
 impl Calibration {
     pub const fn new(counts_per_gram: f32) -> Self {
         Self {
-            zero_counts: 0,
+            zero_counts: 0.0,
             counts_per_gram,
         }
     }
@@ -46,17 +57,23 @@ impl Calibration {
             return Err(CalibrationError::SpanTooSmall);
         }
         Ok(Self {
-            zero_counts,
+            zero_counts: zero_counts as f32,
             counts_per_gram: span as f32 / reference_mass_g,
         })
     }
 
-    pub fn tare(&mut self, counts: RawCounts) {
+    pub fn tare(&mut self, counts: f32) {
         self.zero_counts = counts;
     }
 
-    pub const fn zero_counts(&self) -> RawCounts {
+    pub const fn zero_counts(&self) -> f32 {
         self.zero_counts
+    }
+
+    /// Shifts the zero point by `delta` counts. Used by zero-tracking to walk
+    /// out slow drift (thermal, creep) without the user re-taring.
+    pub fn nudge_zero(&mut self, delta: f32) {
+        self.zero_counts += delta;
     }
 
     pub const fn counts_per_gram(&self) -> f32 {
@@ -67,13 +84,22 @@ impl Calibration {
         self.counts_per_gram = counts_per_gram;
     }
 
-    pub fn to_grams(&self, counts: RawCounts) -> f32 {
-        let grams = (counts - self.zero_counts) as f32 / self.counts_per_gram;
+    /// Converts counts to grams. Takes `f32` because the live estimate is
+    /// sub-count precise once settled, and rounding it to a whole count first
+    /// would throw away resolution the second decimal place depends on.
+    pub fn to_grams(&self, counts: f32) -> f32 {
+        let grams = (counts - self.zero_counts) / self.counts_per_gram;
         if grams.abs() < ZERO_DEADBAND_G {
             0.0
         } else {
             grams
         }
+    }
+
+    /// Counts corresponding to a difference of `grams`, for turning a
+    /// tolerance in grams into one the estimator can test against.
+    pub fn counts_for(&self, grams: f32) -> f32 {
+        grams * self.counts_per_gram
     }
 
     pub fn resolution_g(&self) -> f32 {
@@ -86,10 +112,13 @@ pub enum WizardStep {
     AwaitingZero,
     AwaitingLoad {
         zero: RawCounts,
+        /// Index into [`REFERENCE_MASSES_G`], cycled by the timer button.
+        reference: usize,
     },
     Done {
         counts_per_gram: f32,
         resolution_g: f32,
+        zero_counts: RawCounts,
     },
     Failed(CalibrationError),
 }
@@ -110,14 +139,26 @@ impl CalibrationWizard {
         self.step
     }
 
+    /// Selects the next reference mass. Only meaningful while the wizard is
+    /// waiting for the loaded capture; ignored elsewhere.
+    pub fn cycle_reference(&mut self) {
+        if let WizardStep::AwaitingLoad { reference, .. } = &mut self.step {
+            *reference = (*reference + 1) % REFERENCE_MASSES_G.len();
+        }
+    }
+
     pub fn advance(&mut self, filtered: RawCounts) {
         self.step = match self.step {
-            WizardStep::AwaitingZero => WizardStep::AwaitingLoad { zero: filtered },
-            WizardStep::AwaitingLoad { zero } => {
-                match Calibration::from_two_points(zero, filtered, REFERENCE_MASS_G) {
+            WizardStep::AwaitingZero => WizardStep::AwaitingLoad {
+                zero: filtered,
+                reference: DEFAULT_REFERENCE,
+            },
+            WizardStep::AwaitingLoad { zero, reference } => {
+                match Calibration::from_two_points(zero, filtered, REFERENCE_MASSES_G[reference]) {
                     Ok(cal) => WizardStep::Done {
                         counts_per_gram: cal.counts_per_gram(),
                         resolution_g: cal.resolution_g(),
+                        zero_counts: zero,
                     },
                     Err(e) => WizardStep::Failed(e),
                 }
@@ -126,11 +167,18 @@ impl CalibrationWizard {
         };
     }
 
-    pub const fn result(&self) -> Option<f32> {
+    /// Returns `(counts_per_gram, zero_counts)` once the wizard has finished
+    /// successfully. Both are applied together so the scale is immediately
+    /// correct — zeroed at the same empty-pan reading the wizard captured in
+    /// step 1, not whatever the zero point happened to be before entering
+    /// calibration.
+    pub const fn result(&self) -> Option<(f32, RawCounts)> {
         match self.step {
             WizardStep::Done {
-                counts_per_gram, ..
-            } => Some(counts_per_gram),
+                counts_per_gram,
+                zero_counts,
+                ..
+            } => Some((counts_per_gram, zero_counts)),
             _ => None,
         }
     }
@@ -143,5 +191,84 @@ impl CalibrationWizard {
 impl Default for CalibrationWizard {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wizard_starts_on_the_lightest_reference() {
+        let mut wizard = CalibrationWizard::new();
+        wizard.advance(0);
+        assert_eq!(
+            wizard.step(),
+            WizardStep::AwaitingLoad {
+                zero: 0,
+                reference: DEFAULT_REFERENCE
+            }
+        );
+    }
+
+    #[test]
+    fn timer_cycles_references_and_wraps() {
+        let mut wizard = CalibrationWizard::new();
+        wizard.advance(0);
+        for expected in 1..REFERENCE_MASSES_G.len() {
+            wizard.cycle_reference();
+            assert_eq!(
+                wizard.step(),
+                WizardStep::AwaitingLoad {
+                    zero: 0,
+                    reference: expected
+                }
+            );
+        }
+        wizard.cycle_reference();
+        assert_eq!(
+            wizard.step(),
+            WizardStep::AwaitingLoad {
+                zero: 0,
+                reference: DEFAULT_REFERENCE
+            }
+        );
+    }
+
+    #[test]
+    fn cycling_is_ignored_outside_the_load_step() {
+        let mut wizard = CalibrationWizard::new();
+        wizard.cycle_reference();
+        assert_eq!(wizard.step(), WizardStep::AwaitingZero);
+    }
+
+    #[test]
+    fn slope_follows_the_selected_reference() {
+        // Same captured span against 5 g instead of 1 g must give a fifth the
+        // counts-per-gram.
+        let span = 100_000;
+        let mut light = CalibrationWizard::new();
+        light.advance(0);
+        light.advance(span);
+        let (light_slope, _) = light.result().expect("1 g calibration");
+
+        let mut heavy = CalibrationWizard::new();
+        heavy.advance(0);
+        heavy.cycle_reference(); // 5 g
+        heavy.advance(span);
+        let (heavy_slope, _) = heavy.result().expect("5 g calibration");
+
+        assert!((light_slope / heavy_slope - 5.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn zero_nudging_moves_the_reported_weight() {
+        let mut calibration = Calibration::new(2_416.0);
+        calibration.tare(0.0);
+        // A tenth of a gram of drift, then track it out.
+        let drift = 241.6;
+        assert!((calibration.to_grams(drift) - 0.1).abs() < 1e-3);
+        calibration.nudge_zero(drift);
+        assert_eq!(calibration.to_grams(drift), 0.0);
     }
 }
