@@ -4,7 +4,7 @@
 //! the sequencing (farewell, grace period) lives in `main`'s `power_task`.
 
 use embassy_nrf::pac;
-use embassy_nrf::pac::gpio::vals::Sense;
+use embassy_nrf::pac::gpio::vals::{Detectmode, Sense};
 
 /// Pin counts per port on this part. P0 is a full 32; P1 is half-width.
 const P0_PINS: usize = 32;
@@ -46,6 +46,19 @@ pub fn shut_down(wake_port: pac::gpio::Gpio, wake_pin: usize) {
     // disarm above is only half the job.
     pac::P0.latch().write_value(pac::gpio::regs::Latch(LATCH_CLEAR_ALL));
     pac::P1.latch().write_value(pac::gpio::regs::Latch(LATCH_CLEAR_ALL));
+
+    // ...and hand DETECT back to the pins. System OFF wakes on the plain
+    // DETECT signal, which in LDETECT mode is routed through the latch rather
+    // than "directly connected to PIN DETECT signals" — so with LDETECT left
+    // on, closing the switch sets a latch bit that nothing is watching and the
+    // scale never wakes. Embassy only needs LDETECT for its async GPIO waits,
+    // and none of those survive a power-down.
+    pac::P0
+        .detectmode()
+        .write(|w| w.set_detectmode(Detectmode::Default));
+    pac::P1
+        .detectmode()
+        .write(|w| w.set_detectmode(Detectmode::Default));
 
     // Now the only pin that can assert DETECT is the switch, sensing the low
     // it will be driven to when closed again.
