@@ -24,9 +24,9 @@ In both cases the tare cancels out whatever's already sitting there, so what you
 ## Normal screen
 
 - **Left side:** current weight in grams.
-  - Normally one decimal place (`24.4`). Once the scale has been undisturbed for about three seconds it becomes confident enough to show **two** (`24.38`) — the extra digit appears only when it can be trusted, and disappears again as soon as the weight moves.
+  - Normally one decimal place (`24.4`). Once the scale has been undisturbed for about three seconds it becomes confident enough to show **two** (`24.38`) — the extra digit appears only when it can be trusted, and disappears again as soon as the weight moves. The decimal point stays in the same place on screen throughout, so the number never jumps sideways as digits come and go.
   - Unit shows **`g`** when the reading is live.
-  - Unit shows **`~`** when it isn't: for a couple of seconds at startup, and while a tare or calibration capture is running. Both are normal.
+  - Unit shows **`~`** when it isn't: briefly at startup, and while a tare or calibration capture is running. Both are normal.
 - **Right side:** shot timer. A small dot appears above it while the timer is running. It shows seconds and hundredths (e.g. `24.38`) for any shot under a minute, which covers essentially every real pour. If it's ever left running past a minute, it switches to minutes and seconds instead, dropping precision as the time grows — see the Shot Timer section below.
 - A vertical line divides the two.
 
@@ -34,9 +34,11 @@ In both cases the tare cancels out whatever's already sitting there, so what you
 
 **Short-press the Tare button** while the timer is stopped. This sets the current weight as the new zero point. (While a shot *is* running, the Tare button does something else — see Flow rate below.)
 
-- Taring takes about a second, during which the scale measures repeatedly and averages the result so a stray gust or bump can't throw the zero off. The unit shows `~` instead of `g` while it works — leave the scale alone until it returns to `g`.
+- Taring **waits for the reading to stop moving** before it commits, rather than averaging for a fixed time. The unit shows `~` while it waits and the weight keeps updating so you can watch it settle; when it returns to `g` the tare is done. Expect a few seconds if you've just set something down, and almost instant if the scale has been sitting still.
+- **The fastest, most accurate tare** is to wait until the weight shows two decimals (e.g. `0.00`), then press Tare — at that point the scale is already confident and the tare is immediate.
+- A load cell relaxes for a few seconds after weight is placed on it, so taring the instant you set the portafilter down is always less accurate than waiting a moment, no matter how long the scale averages for.
 - The scale also **corrects its own zero automatically.** Load cells drift by a few tenths of a gram over minutes as they warm up and relax, so with an empty, undisturbed pan the scale quietly walks the zero back to `0.0` over about ten seconds. This is suspended while a shot is being timed, so it can never eat into a pour.
-- The tare is **not saved across a power cycle or reset** — the scale zeroes to whatever was on it at boot, and you'll need to re-tare after every restart. (Calibration, unlike tare, *is* saved permanently.)
+- The tare isn't stored anywhere, but you rarely need to redo it by hand: switching the scale on tares it automatically. (Calibration, unlike tare, *is* saved permanently.)
 
 ## Shot timer
 
@@ -73,17 +75,20 @@ Tare deliberately does nothing to the zero point while the timer runs; zeroing m
 
 Use this if the weight readings don't match reality (e.g. after a placeholder calibration or a mechanical change to the load cell mount). You'll need one known reference weight — the firmware currently expects **500 g**.
 
-Inside the wizard the buttons swap roles: **Tare moves to the next step, Timer changes the reference weight.**
+Inside the wizard the buttons swap roles: **Tare moves forward, Timer changes things.** The bottom line of every screen spells out what each does, laid out to match the buttons — Tare on the left, Timer on the right.
 
 1. **Hold the Tare button down for about 1.2 seconds** from the normal screen to enter calibration — it switches over the moment you've held it that long, no need to let go first.
 2. **Step 1/2 — zero point:** clear the pan completely, then press **Tare** to capture it. The screen shows the live raw reading while you do this.
-3. **Step 2/2 — reference point:** the screen shows a target weight, starting at `1g`. Press **Timer** to cycle through 1 → 5 → 10 → 50 → 100 → 500 g until it matches the weight you have. Place that weight on the pan, then press **Tare** to capture.
+3. **Step 2/2 — reference point:** the screen shows a target weight, starting at `500g` — the right choice for this scale. If you want a different one, press **Timer** to cycle through 1 → 5 → 10 → 50 → 100 → 500 g. Place that weight on the pan, then press **Tare** to capture.
 
    Each capture takes about three seconds, shown as `CAPTURING...` on screen, while the scale measures repeatedly and averages so a draft or knock can't skew the calibration — **don't touch or lean on it until the message clears.** If a capture fails, the step stays put and you can press Tare to try again.
-4. **Result:**
-   - **Success** — screen shows the new counts/gram value and the resulting resolution in grams.
-   - **Failure** — screen shows `FAILED` with a reason: `NO WEIGHT?` (the two readings were too close together — check the weight actually got placed, and that the selected target matches it) or `BAD REF`. Press **Tare** to retry from step 1.
-5. **Hold the Tare button down again (about 1.2 seconds)** to exit. If the wizard finished successfully, the new calibration is applied immediately — including re-zeroing the scale to that empty-pan reading, so if the reference weight is still on the pan it already reads correctly (e.g. `500.0`), and lifting it off reads `0.0` with no extra tare needed. If you exit mid-wizard or after a failure, nothing changes.
+4. **Result** — the bottom line tells you which button does what, as it does on every step:
+   - **Success** — screen shows the new counts/gram figure and the resulting resolution. Press **Tare** to accept and leave, or **Timer** to run the whole thing again.
+   - **Failure** — screen shows `FAILED` with a reason: `NO WEIGHT?` (the two readings were too close together — check the weight actually got placed, and that the selected target matches it) or `BAD REF`. Press **Tare** to leave without changing anything, or **Timer** to try again.
+
+   On success, the new calibration applies the moment you leave — including re-zeroing to the reading captured in step 1, so with the reference weight still on the pan it already reads correctly (e.g. `500.0`), and lifting it off reads `0.0` with no extra tare needed.
+
+**Holding Tare for about 1.2 seconds leaves the wizard from any step**, in case you want out partway through. Leaving before the wizard finishes changes nothing.
 
 **Which weight should you use?** The one closest to the load you actually weigh — the scale is most accurate near the load it was calibrated at. Since this scale carries a portafilter at around 425 g, **use the 500 g weight.** The lighter settings are there for checking accuracy at the bottom of the range, or if you later change to weighing something much lighter.
 
@@ -103,11 +108,11 @@ Calibration is saved permanently — it survives a reset, a power cycle, even th
 
 **Flip the power switch off.** The screen says `GOODBYE` and the letters drop away one by one, then the scale powers down.
 
-**Flip it back on to wake it.** The scale restarts fresh — the timer is cleared and you'll need to re-tare, but your calibration is remembered.
+**Flip it back on to wake it.** The scale restarts fresh and **tares itself automatically** — whatever is on the pan when you switch on becomes the new zero, so you can set the portafilter down first and skip the tare. The timer is cleared; your calibration is remembered.
 
 Two things worth knowing:
 
-- If the scale is plugged into USB, it may refuse to fully power down — USB power keeps the chip awake. Unplug it for a genuine shutdown.
+- If the scale is plugged into USB, it can't fully power down — USB power keeps the chip awake. It will restart instead of switching off. Unplug it for a genuine shutdown.
 - The load cell and its amplifier still draw a small current when the scale is off. Cutting that is a planned improvement; for now, unplug the battery if you're storing it for a long time.
 
 ## Status LED (onboard red LED)
@@ -115,6 +120,8 @@ Two things worth knowing:
 - **Brief pulse every ~3 seconds** — normal. Confirms the firmware is running.
 - **Solid on, no pulsing** — the OLED display failed to initialize (the screen will also be blank). Check the display's wiring/power; this isn't something you fix from the buttons.
 - **No LED activity at all** — not expected in normal operation; worth flagging if you see it.
+
+There is no USB serial output. Diagnostics come from the screen and this LED.
 
 ## Firmware update mode
 
@@ -130,13 +137,3 @@ Not built yet, noted here so you know where this is heading:
 - **Grinder dose calibration.** Start the grinder and the timer together and let the scale stop the timer the moment it reaches your target dose (30 g to begin with). The elapsed time is then the number to set on the Eureka's timer, so it delivers that dose consistently without weighing every time.
 - **Lower standby power**, by cutting power to the load cell entirely while the scale is off.
 - **A dedicated reset button**, for recovering if the firmware ever locks up.
-
-## Serial log (optional, for development)
-
-If you have a USB cable connected and the OS enumerates the device, connect with:
-
-```bash
-screen /dev/tty.usbmodemXXXX 115200
-```
-
-This streams a reading roughly once a second, plus tare and calibration events. Whether it enumerates reliably is still unverified — treat it as untested rather than confirmed-working.

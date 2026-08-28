@@ -1,3 +1,10 @@
+//! Everything drawn on the 128x32 panel, and the formatting behind it.
+//!
+//! Knows about pixels, glyphs and layout; knows nothing about hardware. Every
+//! function takes a generic `DrawTarget`, so the same code renders to the real
+//! OLED or to a test buffer. Layout constants at the top are expressed in
+//! terms of the two fonts' glyph metrics rather than bare pixel counts, so the
+//! arithmetic reads as geometry.
 use core::fmt::Write as _;
 use embedded_graphics::{
     mono_font::{ascii::FONT_10X20, ascii::FONT_6X10, MonoTextStyle},
@@ -14,18 +21,47 @@ use crate::Reading;
 
 pub const DISPLAY_WIDTH: i32 = 128;
 pub const DISPLAY_HEIGHT: i32 = 32;
+
+/// Glyph metrics of the two fonts used here. Named so the layout below reads
+/// as geometry rather than as arbitrary pixel counts.
+pub const VALUE_GLYPH_WIDTH: i32 = 10; // FONT_10X20
+pub const VALUE_GLYPH_HEIGHT: i32 = 20;
+pub const LABEL_GLYPH_HEIGHT: i32 = 10; // FONT_6X10
+/// One pixel of leading between wizard rows.
+const ROW_LEADING: i32 = 1;
+
 pub const DIVIDER_X: i32 = DISPLAY_WIDTH / 2;
 pub const WEIGHT_ORIGIN_X: i32 = 0;
-pub const TIME_ORIGIN_X: i32 = DIVIDER_X + 6;
-pub const VALUE_ORIGIN_Y: i32 = (DISPLAY_HEIGHT - 20) / 2;
+/// Column the weight's decimal point is pinned to. Digits grow outward from
+/// it, so the number doesn't slide sideways when the integer part gains a
+/// digit (99.9 -> 100.0) or when precision switches between one and two
+/// decimals. Three leaves room for the largest integer part the cell can
+/// report without the fraction running past the divider.
+pub const WEIGHT_POINT_COLUMN: i32 = 3;
+/// Gap between the divider rule and the right-hand column's first glyph.
+const COLUMN_GAP: i32 = 6;
+pub const TIME_ORIGIN_X: i32 = DIVIDER_X + COLUMN_GAP;
+/// Vertically centres a value glyph in the panel.
+pub const VALUE_ORIGIN_Y: i32 = (DISPLAY_HEIGHT - VALUE_GLYPH_HEIGHT) / 2;
 pub const UNIT_LABEL_ORIGIN: Point = Point::new(0, 0);
-pub const ROW_PITCH: i32 = 11;
+pub const ROW_PITCH: i32 = LABEL_GLYPH_HEIGHT + ROW_LEADING;
 pub const MAX_FIELD_CHARS: usize = 8;
+/// Wizard rows are FONT_6X10, so 21 characters is the most that fits across
+/// 128 px. The buffer is a little larger to leave formatting headroom; the
+/// hint strings are written to stay inside the visible width.
 pub const MAX_ROW_CHARS: usize = 24;
+/// Characters of a wizard row that actually fit on the panel.
+pub const VISIBLE_ROW_CHARS: usize = (DISPLAY_WIDTH / 6) as usize;
 /// Two decimals only below this weight: `FONT_10X20` is 10 px per character
 /// and the divider sits at 64 px, so six characters is the hard ceiling for
 /// the weight column. "999.99" fits; "1000.00" would run through the divider.
 pub const TWO_DECIMAL_CEILING_G: f32 = 1_000.0;
+
+/// Smallest increment each precision mode can show. The repaint deadband is
+/// derived from these, so they are the single definition of "how finely the
+/// weight is currently displayed".
+pub const COARSE_STEP_G: f32 = 0.1;
+pub const FINE_STEP_G: f32 = 0.01;
 
 pub const FLOW_LABEL: &str = "g/s";
 pub const RUNNING_MARKER: &str = ".";
@@ -40,10 +76,12 @@ const GOODBYE_STAGGER_MS: u64 = 110;
 const GOODBYE_FALL_DIVISOR: u64 = 4_000;
 /// Milliseconds for one letter to clear the panel once it starts falling.
 const GOODBYE_FALL_MS: u64 = 400;
-/// Total animation length: the last letter's start plus its own fall, plus a
-/// beat of blank screen before the lights go out.
+/// Blank screen held after the last letter lands, before the lights go out.
+const GOODBYE_BLANK_MS: u64 = 250;
+/// Total animation length: the last letter's start, plus its own fall, plus
+/// the closing beat.
 pub const GOODBYE_DURATION_MS: u64 =
-    GOODBYE_STAGGER_MS * (GOODBYE_TEXT.len() as u64 - 1) + GOODBYE_FALL_MS + 250;
+    GOODBYE_STAGGER_MS * (GOODBYE_TEXT.len() as u64 - 1) + GOODBYE_FALL_MS + GOODBYE_BLANK_MS;
 
 /// Formats elapsed shot time, widening precision as it shrinks in relevance:
 /// `SS.DD` under a minute, `M:SS.D` under 10 minutes, `MM:SS` under an hour,
@@ -69,6 +107,16 @@ fn write_shot_time(buf: &mut String<MAX_FIELD_CHARS>, elapsed_ms: u64) {
         let minutes = (total_seconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE;
         let _ = write!(buf, "{hours:02}:{minutes:02}");
     }
+}
+
+/// X origin that lands `text`'s decimal point on [`WEIGHT_POINT_COLUMN`].
+///
+/// Clamped at zero so a value wide enough to overflow the column — only
+/// reachable near the cell's rated capacity — is truncated on the right rather
+/// than drawn off the left edge.
+fn weight_origin_x(text: &str) -> i32 {
+    let point = text.find('.').unwrap_or(text.len()) as i32;
+    (WEIGHT_ORIGIN_X + (WEIGHT_POINT_COLUMN - point) * VALUE_GLYPH_WIDTH).max(0)
 }
 
 pub fn draw_normal<D>(
@@ -100,7 +148,7 @@ where
     }
     Text::with_baseline(
         &weight_text,
-        Point::new(WEIGHT_ORIGIN_X, VALUE_ORIGIN_Y),
+        Point::new(weight_origin_x(&weight_text), VALUE_ORIGIN_Y),
         value_style,
         Baseline::Top,
     )
@@ -164,8 +212,7 @@ where
     D: DrawTarget<Color = BinaryColor>,
 {
     let style = MonoTextStyle::new(&FONT_10X20, BinaryColor::On);
-    const GLYPH_WIDTH: i32 = 10;
-    let origin_x = (DISPLAY_WIDTH - GOODBYE_TEXT.len() as i32 * GLYPH_WIDTH) / 2;
+    let origin_x = (DISPLAY_WIDTH - GOODBYE_TEXT.len() as i32 * VALUE_GLYPH_WIDTH) / 2;
 
     for index in 0..GOODBYE_TEXT.len() {
         let y = VALUE_ORIGIN_Y + goodbye_drop(index, elapsed_ms);
@@ -177,7 +224,7 @@ where
         let glyph = &GOODBYE_TEXT[index..index + 1];
         Text::with_baseline(
             glyph,
-            Point::new(origin_x + index as i32 * GLYPH_WIDTH, y),
+            Point::new(origin_x + index as i32 * VALUE_GLYPH_WIDTH, y),
             style,
             Baseline::Top,
         )
@@ -207,21 +254,23 @@ where
             let mass = REFERENCE_MASSES_G[reference];
             let _ = write!(rows[0], "2/2 ADD {}g", mass as i32);
             let _ = write!(rows[1], "RAW {} D{}", reading.raw, reading.raw - zero);
-            let _ = write!(rows[2], "TIMER=MASS TARE=NEXT");
+            let _ = write!(rows[2], "TARE=NEXT TIMER=MASS");
         }
+        // Both results are read-only, so the hint row is free for the two
+        // ways out and the values move up a line.
         WizardStep::Done {
             counts_per_gram,
             resolution_g,
             ..
         } => {
-            let _ = write!(rows[0], "COUNTS/GRAM");
-            let _ = write!(rows[1], "{:.3}", counts_per_gram);
-            let _ = write!(rows[2], "RES {:.4}g", resolution_g);
+            let _ = write!(rows[0], "COUNTS/GRAM {:.1}", counts_per_gram);
+            let _ = write!(rows[1], "RES {:.4}g", resolution_g);
+            let _ = write!(rows[2], "TARE=DONE TIMER=AGAIN");
         }
         WizardStep::Failed(err) => {
             let _ = write!(rows[0], "FAILED");
             let _ = write!(rows[1], "{}", err.as_str());
-            let _ = write!(rows[2], "TARE=RETRY");
+            let _ = write!(rows[2], "TARE=EXIT TIMER=AGAIN");
         }
     }
 
@@ -275,6 +324,41 @@ mod tests {
             VALUE_ORIGIN_Y + goodbye_drop(last, GOODBYE_DURATION_MS) >= DISPLAY_HEIGHT,
             "animation ends while the last letter is still on screen"
         );
+    }
+
+    #[test]
+    fn wizard_hints_fit_the_panel() {
+        // Hint rows are the widest text drawn; a row wider than the panel is
+        // silently truncated, which would hide half a button label.
+        for hint in [
+            "TARE=NEXT",
+            "TARE=NEXT TIMER=MASS",
+            "TARE=DONE TIMER=AGAIN",
+            "TARE=EXIT TIMER=AGAIN",
+        ] {
+            assert!(
+                hint.len() <= VISIBLE_ROW_CHARS,
+                "{hint} is {} chars, panel fits {VISIBLE_ROW_CHARS}",
+                hint.len()
+            );
+        }
+    }
+
+    #[test]
+    fn the_decimal_point_never_moves() {
+        // Crossing into another integer digit, and switching precision, must
+        // both leave the point on the same pixel column.
+        let anchored = WEIGHT_POINT_COLUMN * VALUE_GLYPH_WIDTH;
+        for text in ["9.9", "99.9", "100.0", "99.99", "100.00", "0.00"] {
+            let point = text.find('.').unwrap() as i32;
+            let drawn = weight_origin_x(text) + point * VALUE_GLYPH_WIDTH;
+            assert_eq!(drawn, anchored, "{text} put its point at {drawn}");
+        }
+    }
+
+    #[test]
+    fn an_overwide_weight_stays_on_screen() {
+        assert_eq!(weight_origin_x("1000.00"), 0);
     }
 
     #[test]

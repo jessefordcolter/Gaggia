@@ -1,3 +1,8 @@
+//! Shot timer: start, stop, resume into the same total, and reset.
+//!
+//! Time is passed in from outside rather than read here, so the whole thing is
+//! pure and testable. `carried_ms` is what makes resume work — stopping banks
+//! the elapsed total, and starting again adds to it rather than restarting.
 pub const MILLIS_PER_SECOND: u64 = 1_000;
 pub const SECONDS_PER_MINUTE: u64 = 60;
 pub const SECONDS_PER_HOUR: u64 = 60 * SECONDS_PER_MINUTE;

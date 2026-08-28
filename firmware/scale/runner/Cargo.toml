@@ -14,8 +14,6 @@ embassy-time = { workspace = true }
 embassy-sync = { workspace = true }
 embassy-futures = { workspace = true }
 embassy-embedded-hal = { workspace = true }
-embassy-usb = { workspace = true }
-embassy-usb-logger = { workspace = true }
 
 embedded-hal-async = { workspace = true }
 embedded-graphics = { workspace = true }

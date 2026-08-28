@@ -1,3 +1,8 @@
+//! Buttons: debouncing, press-kind classification, and the two-button gesture.
+//!
+//! A press resolves to [`PressKind`] the instant its outcome is known — short
+//! on release, long the moment the threshold elapses, without waiting for the
+//! button to come back up. [`held_together`] backs the bootloader gesture.
 use embassy_futures::select::{select, Either};
 use embassy_nrf::gpio::Input;
 use embassy_time::{Duration, Instant, Timer};

@@ -26,15 +26,6 @@ impl Channel {
             Self::AGain64 => 3,
         }
     }
-
-    #[inline]
-    pub const fn full_scale_uv(self) -> u32 {
-        match self {
-            Self::AGain128 => 20_000,
-            Self::AGain64 => 40_000,
-            Self::BGain32 => 80_000,
-        }
-    }
 }
 
 #[derive(Debug)]

@@ -31,8 +31,19 @@ that.
 
 - macOS (Apple Silicon), `rustc 1.98.0`, target `thumbv7em-none-eabihf`
 - No debug probe — UF2 drag-and-drop flashing only, all bring-up diagnosis
-  had to happen through the onboard LED (USB serial never confirmed working
-  until the root-cause fix below)
+  had to happen through the onboard LED
+- **USB CDC logging has been removed.** It never once enumerated while the app
+  ran, and it cost real things: a 2 s dead scale on every boot waiting for
+  enumeration, the USBD peripheral and CLOCK_POWER interrupt, ~36 KB of image,
+  and — worst — VBUS presence is exactly what makes System OFF refuse, so USB
+  logging and a sleeping battery-powered scale are mutually exclusive. The
+  `log::` calls remain; only the sink is gone.
+- **TODO: build a debug probe from a Raspberry Pi Pico.** Flashing a spare Pico
+  with `debugprobe` firmware gives SWD plus RTT logging through `probe-rs`, for
+  the price of a Pico and four jumper wires. Nearly every diagnostic detour in
+  this document — the blink-coded RESETREAS burst, bisecting by reflashing —
+  existed only because there was no probe. This is the single highest-value
+  tooling change available.
 - Key crate versions: `embassy-executor 0.10` (macros `0.8`), `embassy-nrf
   0.11` (features: `nrf52840`, `time-driver-rtc1`, `gpiote`, `unstable-pac`),
   `embassy-time 0.5`, `ssd1306 0.10`, `cortex-m 0.7` w/
@@ -466,7 +477,88 @@ function purely so the timing is host-testable: tests assert every letter
 starts at rest, that they release strictly left to right, and that the last
 one has cleared the panel before `GOODBYE_DURATION_MS` expires.
 
-## Tare accuracy: prefer the settled estimate
+## The shutdown-then-reboot bug (DETECT)
+
+**Symptom:** the farewell played, the panel blanked, and the scale came back a
+second later.
+
+**Cause.** Wake-from-System-OFF is driven by DETECT, which is the OR of *every*
+pin whose `SENSE` is enabled and currently matches. `shut_down` armed the
+switch but disarmed nothing else — and Embassy's async GPIO waits leave `SENSE`
+set on whatever pin they're parked on. At shutdown `load_cell_task` sits in
+`dout.wait_for_low()`, so P0.17 is sensing low, and the HX711 is **still
+powered**, pulsing DOUT ~80 times a second. DETECT fired within milliseconds,
+and waking from System OFF is a full reset, so the scale rebooted.
+
+**Fix**, in `shut_down`, in this order:
+
+1. Set `SENSE = Disabled` on all 32 P0 pins and all 16 P1 pins.
+2. Clear both `LATCH` registers — the ports run in LDETECT mode, where detect
+   events latch, so a stale bit holds DETECT asserted regardless of pin state.
+3. Only then arm the switch and write `SYSTEMOFF`.
+
+**The HX711 is now parked before power-down.** `load_cell_task` races its
+sample read against `SHUTDOWN_ADC` and calls `power_down()`, which removes both
+the current draw and the DOUT pulsing. The blanket `SENSE` disarm remains as
+the actual fix — a capture in flight can delay the park past its grace period,
+and the disarm holds regardless.
+
+**Shutdown fans out through two signals.** A `Signal` wakes exactly one waiter,
+so `SHUTDOWN_UI` and `SHUTDOWN_ADC` are separate, and each task acknowledges
+(`SHUTDOWN_DONE`, `ADC_PARKED`) so power-down waits for real completion rather
+than a guessed delay.
+
+**A refused System OFF now resets rather than resuming.** Both tasks are parked
+for a power-down that isn't coming, and the pin disarm has already left their
+GPIO waits spuriously complete, so there is no coherent state to resume into.
+`SCB::sys_reset()` gives a clean boot instead. The switch is edge-triggered, so
+this cannot loop.
+
+**Consequence worth knowing.** `PortInputFuture::poll` reports readiness by
+checking whether `SENSE` has been cleared — that's how the interrupt hands off
+to the future. Disarming every pin therefore makes every parked GPIO wait
+complete at once, as if all their events had fired. If System OFF succeeds this
+is irrelevant (the chip resets). If it is *refused* — USB VBUS does this — the
+button waits all return spuriously and look like presses, so the abort path
+drains `INPUT_EVENTS` before handing control back.
+
+**TODO: revisit once the HX711 and OLED sit on a switched rail.** Cutting their
+power removes the pin doing the waking, and the blanket disarm may then reduce
+to just clearing the latch.
+
+## UI state: one `Screen`, not four flags
+
+`ui_task` previously carried `mode`, `pending_capture`, `show_flow` and an
+inline shutdown branch — four independent variables whose combinations included
+states with no meaning: flow rate displayed inside the calibration wizard, or a
+tare capture in flight while calibrating. One of those was patched at runtime
+(`show_flow &= timer.is_running()`), which is the smell that gave it away: the
+type should have made it unrepresentable.
+
+They are now one enum, with each variant carrying exactly what that state
+needs:
+
+```rust
+enum Screen {
+    Weighing { show_flow: bool },  // show_flow is meaningless elsewhere
+    Taring,                        // returns to Weighing
+    Calibrating,
+    CalibrationCapture,            // returns to Calibrating
+}
+```
+
+`handle_event` became a single transition table, so the whole control scheme
+reads top to bottom in one place, and `Screen::is_capturing()` replaces the
+scattered "is a capture already pending?" guards. `AppMode` disappeared
+entirely — it existed only for this.
+
+A deliberate non-change: the **four tasks stay**. Async/await already encodes
+sequential state at the await points, and collapsing that into a global state
+machine would mean hand-rolling what the compiler generates. The win was
+tightening the one place with genuinely loose state, not rearchitecting around
+an FSM.
+
+## Tare accuracy: wait for settle, don't average a window
 
 Tare *replaces* the calibrated zero rather than working from it, and that's
 correct: the calibration zero exists only to compute the slope
@@ -480,20 +572,37 @@ whole 0.01 g display digit:
 
 | | uncertainty |
 |---|---|
-| Tare, 1 s capture | ±0.0083 g |
-| Calibration, 3 s capture | ±0.0048 g |
-| Estimator, settled | ±0.0044 g |
+| 1 s capture (old) | ±0.0083 g |
+| 3 s capture | ±0.0048 g |
+| Settled estimate | ±0.0044 g |
 
-So tare now snapshots the estimator when it reports itself trusted. That is
-tighter than *any* fixed capture window (it has been averaging for seconds),
-instant, and — because only the zero moves while the estimate stays valid in
-counts — it skips the estimator reset a blocking capture forces. Previously
-every tare cost ~4 s of two-decimal precision while the filter re-converged.
+**Chosen: wait for the estimator to report itself confident, then snapshot it**
+(`settle_for_tare`). Readings keep flowing while it waits, marked unsettled, so
+the panel shows the value converging rather than freezing. It gives up after
+`TARE_SETTLE_TIMEOUT` and tares from whatever it has — a slightly loose zero
+beats a tare button that appears not to work, and zero-tracking tidies the rest.
 
-The blocking capture remains the fallback when the estimator isn't settled,
-which is common: taring within a few seconds of setting the portafilter down
-won't find a converged filter. Zero-tracking then refines that looser zero at
-0.05 g/s, so the two paths converge anyway.
+The reasoning behind picking this over a longer fixed window: **when a capture
+would have been needed, averaging isn't the limit — creep is.** The fallback
+fires when you tare seconds after setting the portafilter down, which is
+exactly when the cell is creeping fastest. Averaging longer there measures a
+moving target more precisely without making it more correct. Waiting removes
+the creep instead of averaging through it.
+
+Snapshotting also keeps the filter converged: only the zero moves, the estimate
+stays valid in counts, so two-decimal precision survives the tare. A blocking
+capture forced a reset and cost ~4 s of precision afterwards.
+
+**Waking from the power switch tares automatically.** `RESETREAS.off()` is set
+only by a wake from System OFF via DETECT — i.e. the switch was closed again —
+which distinguishes "the user just turned it on" from every other reset cause.
+Whatever is sitting on the pan at that moment is what they'd have pressed tare
+for anyway. Resets from other causes keep the saved zero.
+
+**The user-facing shortcut**, documented in the user guide: wait until the
+weight shows two decimals, *then* press tare. At that point the estimator is
+already confident and the tare is instant. This is faster and no less accurate
+than pressing early and waiting.
 
 ## TODO: v2 — 200 g cell, cup-and-espresso only
 
@@ -538,6 +647,41 @@ and the only tuned constant tied to the cell is `MEASUREMENT_NOISE` in
   from System OFF restarts the chip; the hard-wired version is specifically
   for recovering from a hang, where no firmware is running to notice the
   switch at all.
+- **Adjustable overload stop, before a fixed one.** A servo was considered and
+  rejected: 100-200 ms of travel against an impact that peaks in single-digit
+  milliseconds, hobby holding torque that a 425 g static load back-drives, and
+  worst, it would be software-triggered — protection that fails exactly when
+  firmware is what went wrong. The answer is a passive mechanical stop limiting
+  beam travel to ~110-150% of rated deflection (typically 0.2-0.5 mm at full
+  scale; check the cell's datasheet). Start with a **grub screw and locknut**
+  so the gap can be dialled in empirically, and only commit to a fixed shim
+  once the right clearance is known. Check first whether the cell already has
+  an integral overload stop. For v2, also design it out: make the platform
+  physically unable to accept a portafilter.
+- **Over-range warning on the display.** Cheap, and complements the stop rather
+  than replacing it: warn as the reading approaches the cell's rating. If the
+  zero has shifted permanently — a tare far outside anything a healthy cell
+  should show — say "RECALIBRATE / REPLACE CELL" rather than silently reporting
+  nonsense. An overloaded cell doesn't fail cleanly; it reads plausibly and
+  wrongly, which is worse.
+- **I2C pull-ups: leave them where they are.** `embassy-nrf`'s `twim::Config`
+  defaults `sda_pullup`/`scl_pullup` to `false` and the firmware only sets
+  `frequency`, so the nRF's internal pull-ups are **off** — yet the bus works
+  and SDA/SCL idle near 3.3 V. The pull-ups are therefore on the SSD1306
+  module itself (typical for these breakouts, usually 4.7k or 10k to the
+  module's own VCC pin). That is exactly where the power-cut plan wants them:
+  they die with the switched rail instead of injecting into a dead OLED.
+  **Do not add external pull-ups to the always-on rail** — that would recreate
+  the back-powering problem the switched rail exists to avoid. If the module is
+  ever replaced with a bare controller, its pull-ups go on the switched rail.
+- **P-FETs are on hand**, so the peripheral cut-off is one logic-level P-MOSFET
+  plus one pull-up resistor: source to 3.3 V, drain to the peripheral rail,
+  gate straight from a GPIO. No level shifting is needed because the source
+  sits at 3.3 V and the GPIO swings 0-3.3 V, giving Vgs = -3.3 V when driven
+  low. Logic is inverted — **GPIO low = rail on** — and the pull-up to 3.3 V is
+  not optional: it holds the rail off while the GPIO floats during reset and
+  bootloader entry. Verify the part is logic-level (Vgs(th) comfortably under
+  -2.5 V); an IRF9540-class FET will barely turn on at 3.3 V.
 - **Transistor cut-off for the HX711 and load cell during sleep.** System OFF
   stops the nRF52840, but the HX711 keeps drawing its ~1.5 mA and the load
   cell keeps burning excitation current through the bridge — together far more
@@ -546,6 +690,104 @@ and the only tuned constant tied to the cell is `MEASUREMENT_NOISE` in
   after power-up, and `SETTLING_SAMPLES` already exists for exactly this.
   `LoadCellAdc::power_down`/`power_up` are implemented but uncalled, and would
   become the software half of this.
+
+## Dozing: the standby budget
+
+The scale is meant to sit powered for weeks with a BLE link to the machine, so
+standby current is the design constraint, not an optimisation.
+
+| | Draw |
+|---|---|
+| OLED, displaying | ~15 mA |
+| HX711 + 1 kOhm bridge excitation | ~4.2 mA |
+| nRF52840 with BLE connected, long connection interval | ~50-200 uA |
+
+Left running, ~19 mA flattens a 500 mAh cell in about a day. With both
+peripherals down it is a few hundred microamps — **two to three months on the
+same cell.** Dozing isn't a refinement here; without it the device is a one-day
+device.
+
+**Both peripherals can already sleep in software, so the switched rail may not
+be needed at all:**
+
+- **HX711:** holding PD_SCK high for >60 us enters power-down at **<1 uA**, and
+  it shuts down its own regulator, so the load cell's bridge current stops with
+  it. That is the entire 4.2 mA. `LoadCellAdc::power_down()` exists for this and
+  is now called on shutdown.
+- **SSD1306:** the display-off command sleeps the controller at roughly 10 uA
+  with the panel dark.
+
+So **measure before adding hardware.** A P-FET only earns its place if the
+breakout modules carry parasitic draw the chips' own sleep modes don't cover —
+some have always-on regulators or level shifters that keep drawing regardless.
+That's a multimeter question, not a design question.
+
+### The limitation to design around
+
+**A powered-down HX711 cannot sense weight**, so a dozing scale can't notice a
+portafilter being set on it. Wake sources are a button, a BLE command, or a
+timer.
+
+If wake-on-weight is wanted, the option is **duty-cycled sensing**: power the
+HX711 up briefly every second or two, take a reading, compare against the last
+one, and sleep again unless it moved. At 80 SPS the settling is short, so a ~5%
+duty cycle costs ~0.2 mA — far better than 4.2 mA, but a real fraction of a
+budget whose whole point is to be measured in microamps. It roughly halves
+standby life in exchange for the convenience. Worth deciding deliberately
+rather than discovering later; the pieces (`power_up`, `SETTLING_SAMPLES`) are
+already in place either way.
+
+**Connection interval dominates the radio half.** A long interval with slave
+latency puts the average in the tens of microamps; an aggressive one costs
+hundreds. Standby wants a long interval, switched to a short one when a shot
+starts.
+
+## TODO: soft-latch power (true zero draw)
+
+Today the switch is a logic input and the MCU enters System OFF — a few
+microamps, not zero, and peripherals stay powered. A soft latch gives both the
+farewell *and* genuine zero draw:
+
+- A high-side load switch feeds the whole system; its enable is pulled to the
+  off state by a resistor.
+- The toggle's ON position pulls that enable active, powering everything up.
+- The MCU boots and asserts its own HOLD line onto the same node, in parallel.
+- Flipping to OFF releases the switch's pull — but HOLD keeps the rail alive.
+  The MCU reads the switch position on a **separate** contact, plays the
+  farewell, then releases HOLD and power genuinely dies.
+
+The separate sense contact is the part worth noting: the enable node is being
+held by the MCU, so it can't also be read as switch position. **This is exactly
+what the third terminal of the SPDT toggle is for** — one pole drives the
+enable, the other reports position. A soft latch normally wants a momentary
+button; the SPDT makes it work with a toggle.
+
+### Soft latch vs the peripheral P-FET — same technique, different scope
+
+Both are a P-FET high-side switch. They differ in *what* they switch and *who*
+survives to control it:
+
+| | Peripheral P-FET | Soft latch |
+|---|---|---|
+| Switches | OLED + HX711 rail | the whole system, MCU included |
+| MCU when "off" | running in System OFF, ~1-3 uA | unpowered, genuinely 0 |
+| Controlled by | a GPIO, MCU alive either side | GPIO wired-OR with the switch; MCU releases its own supply |
+| Turn-on path | MCU decides | the physical switch |
+| Parts | 1 FET + 1 R | 1 FET + 1 R + a sense contact |
+
+**The soft latch supersedes the System OFF path entirely**, and with it the
+whole DETECT class of bug: if the MCU is unpowered there is no DETECT, no
+`SENSE` to disarm, no latch to clear, and no HX711 pulsing DOUT at a sleeping
+chip. `shut_down` reduces to releasing the hold line after the farewell.
+
+The peripheral FET only earns its place if an **intermediate** state is wanted
+— dozing after a few idle minutes with the cell and panel dark, but the MCU
+still awake to notice a button. That is a real feature, just a different one
+from "off".
+
+**Order of work:** build the soft latch first. It is the simpler circuit, it
+gives true zero draw, and it deletes code rather than adding it. Add the
+peripheral FET later, and only if auto-sleep turns out to be wanted.
 
 ## TODO: espresso machine integration
 
@@ -568,6 +810,8 @@ building first.
 carries no BLE yet. Machine control might be BLE, or might be far simpler as a
 relay or opto-isolated GPIO into the brew switch, depending on what the
 machine exposes. Recorded as undecided rather than assumed.
+
+**Auto-start timer at first increase in weight.** During espresso mode (not grinder mode) the first drop of liquid starts the timer aoutomatically so the user doesnt need to select this. will be configurable somehow (on off etc)
 
 ## Known limitations / open items (as of this writing)
 

@@ -1,3 +1,10 @@
+//! The counts-to-grams mapping, the zero point, and the calibration wizard.
+//!
+//! [`Calibration`] is the single place raw ADC counts become grams. It holds
+//! two numbers: a slope (counts per gram, set by calibrating against a known
+//! mass) and a zero (set by taring, and nudged by zero-tracking to walk out
+//! creep). [`CalibrationWizard`] is the small state machine that captures the
+//! two points the slope is derived from.
 use load_cell::RawCounts;
 
 pub const MIN_CALIBRATION_SPAN_COUNTS: i32 = 1_000;
@@ -201,7 +208,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn wizard_starts_on_the_lightest_reference() {
+    fn wizard_starts_on_the_default_reference() {
         let mut wizard = CalibrationWizard::new();
         wizard.advance(0);
         assert_eq!(

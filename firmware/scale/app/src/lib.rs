@@ -1,3 +1,15 @@
+//! Hardware-free application logic, shared by every task in `runner`.
+//!
+//! This crate never touches a peripheral, which is what lets it be tested on
+//! the host (`cargo test -p app --target aarch64-apple-darwin`). It holds the
+//! types that cross task boundaries — a [`Reading`], an [`InputEvent`] — plus
+//! the submodules that do the actual thinking: filtering, statistics, flow,
+//! calibration, the shot timer, and all drawing.
+//!
+//! **Grams are canonical.** Counts become grams in exactly one place
+//! ([`calibration::Calibration::to_grams`]); everything downstream carries
+//! grams. Any future display unit converts from grams at the point of
+//! formatting, never earlier.
 #![no_std]
 
 pub mod calibration;
@@ -38,10 +50,4 @@ pub enum InputEvent {
     TareLong,
     TimerPress,
     TimerLong,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AppMode {
-    Normal,
-    Calibration,
 }
