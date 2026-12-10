@@ -16,6 +16,8 @@ Set up in P0.6 (2026-12-10).
 
 Embassy crates move in lockstep: bump one only with the set its HAL depends on.
 
+CI (`.github/workflows/ci.yml`, P0.7) runs the same checks on every push to `main` and every PR: host crates, machine, scale, coproc, and `tools/check_decisions.py`. Flashing stays a manual step (table below).
+
 ## Build & flash
 
 | Board | Connection | Command (in the firmware folder) | Expected |
@@ -41,6 +43,14 @@ If espflash finds no port, hold **BOOT** while plugging in the XIAO to force dow
 - **Root cause:** defmt filters log levels at compile time. Without the `DEFMT_LOG` environment variable at build time it keeps only `error`, so `defmt::info!("machine: boot")` was compiled out. The same applied to the coproc.
 - **Fix:** `[env] DEFMT_LOG = "info"` in `firmware/machine/.cargo/config.toml` and `firmware/coproc/.cargo/config.toml`. Both boards then printed their boot line.
 - **Commit:** d511459
+
+### CI run failed with no jobs (workflow YAML did not parse)
+
+- **Symptom:** the first CI run (commit ad2eb77, 2026-12-10) ended as *failure* within a second. It had no jobs, and GitHub listed it under the file path instead of the workflow name "CI".
+- **Investigation:** a run with zero jobs and no name means GitHub could not load the workflow file. A local YAML parser (Ruby Psych) reported "mapping values are not allowed in this context" at line 65.
+- **Root cause:** the scale job's step `run: echo "HOST=$(rustc -vV | sed -n 's/^host: //p')" >> "$GITHUB_ENV"` was a plain (unquoted) YAML scalar containing `: `, which YAML reads as a mapping.
+- **Fix:** made that step a block scalar (`run: |`). Rule from now on: parse `.github/workflows/*.yml` locally before pushing (`ruby -ryaml -e 'YAML.load_file(ARGV[0])' <file>`). The next run passed all five jobs.
+- **Commit:** 36dcf17
 
 ## Known limitations and open items
 
