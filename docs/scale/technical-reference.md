@@ -806,19 +806,41 @@ that into the Eureka's timer. Needs no machine connection at all — just the
 timer, the weight, and a threshold — so it's the easier of the two and worth
 building first.
 
-**Transport is the open question.** The project is named `ble-scale` but
-carries no BLE yet. Machine control might be BLE, or might be far simpler as a
-relay or opto-isolated GPIO into the brew switch, depending on what the
-machine exposes. Recorded as undecided rather than assumed.
+**Transport is decided:** BLE GATT to the machine's ESP32-C3, with predictive
+stop-at-weight (D-048, roadmap P8.8–P8.9).
 
 **Auto-start timer at first increase in weight.** During espresso mode (not grinder mode) the first drop of liquid starts the timer aoutomatically so the user doesnt need to select this. will be configurable somehow (on off etc)
 
+## Design rationale carried over from the 2026-06 planning docs
+
+The June 2026 planning documents (`GaggiScale_Soul.md`, `_Build_Guide.md`,
+`_TDD_Addendum.md`) predate the code and described a different build: two
+OLEDs on two I²C buses, a NAU7802, WS2812 status LEDs, NFC, a Cloudflare
+tunnel. D-047 superseded that design and the roadmap's §4 superseded the TDD
+addendum. The reasoning below still holds and is kept here; the rest was retired
+in P0.1.
+
+- **BLE, not Wi-Fi, on the scale.** Wi-Fi transmit current is roughly 10×
+  BLE's, which cuts battery life sharply, and Wi-Fi transmit bursts couple into
+  the load-cell front end. The scale only talks to one device. (Planning
+  estimates, not measured here; D-048 records the decision.)
+- **No encoder, two buttons.** Settings belong on the machine's web UI, so the
+  scale needs no local menus: it shows weight, timer and status only.
+- **Standalone first.** The scale must be fully useful with no machine
+  connection; connection only adds features (G4's rule applied to the scale).
+- **NAU7802 as the A/B candidate (P8.6).** The planning case for it: runs
+  natively at 3.3 V, an on-chip LDO for clean excitation, a lower noise floor
+  than the HX711, an on-chip temperature sensor for drift compensation, plain
+  I²C instead of a clocked bit-bang protocol, and built-in 50/60 Hz rejection.
+  These are claims to test against the HX711 on the same cell and mount; the
+  choice is made on measured noise and drift, per D-047.
+
 ## Known limitations / open items (as of this writing)
 
-- **USB CDC logging is still unconfirmed.** It was impossible to tell
-  "doesn't enumerate" apart from "stuck in a reset loop" until the RAM fix
-  above. Needs a fresh dedicated test; `LOG_INTERVAL` throttles the live
-  log to ~1/s so it's readable when it does work.
+- **No log output.** USB CDC logging was removed (commit `05ad7af`, originally
+  `5eb0bec`). The `info!`/`warn!` calls remain on the `log` facade, but no
+  logger backend is installed, so they compile to nothing at runtime.
+  `LOG_INTERVAL` still throttles them to ~1/s for when a backend returns.
 - **Working range is 425-500 g** (portafilter at 425 g plus dose), not the
   0-50 g a typical espresso scale sees. That makes 500 g the right calibration
   reference — near the working load — and makes the 1 kg cell correctly sized
@@ -833,11 +855,10 @@ machine exposes. Recorded as undecided rather than assumed.
   and battery pads, so this is assembly rather than design work — but it
   pairs with the sleep stub below, which matters far more once the scale
   isn't USB-powered. Worth doing together.
-- **Power switch → sleep is a stub.** `power.rs`'s `arm_wake_on_low` and
-  `enter_system_off` are no-ops pending raw PAC access
-  (`POWER.systemoff()`, GPIO `SENSE` for wake). The switch is wired and read
-  correctly; it just does nothing. `LoadCellAdc::power_down`/`power_up` are
-  implemented but uncalled, waiting on this.
+- **Power switch → System OFF is implemented** (see *Soft shutdown*): the
+  switch arms GPIO `SENSE` wake and calls `POWER.systemoff()`, and the HX711 is
+  powered down first. What remains is battery fitting and the true-zero-draw
+  soft latch (TODO above).
 - **~5x excess noise over the datasheet floor.** The HX711 spec predicts
   ~0.15 g peak-to-peak at 80 SPS with light filtering; the bench shows ~0.4 g.
   The gap is mechanical/environmental, not the ADC. Worth trying: battery
