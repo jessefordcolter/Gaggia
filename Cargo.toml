@@ -4,9 +4,6 @@ members = [
     "drivers/max6675",
     "drivers/ads1015",
     "drivers/xdb401",
-    "drivers/hx711",
-    "drivers/vl53l0x",
-    "drivers/esp32c3",
     "runner",
 ]
 resolver = "2"
