@@ -2,7 +2,7 @@
 
 Personal build log: hardware/toolchain specs, exact build process, and every
 real snag hit along the way with root cause and fix. Written for future-me
-(next project, blog post), not for firmware users — see `USER_GUIDE.md` for
+(next project, blog post), not for firmware users — see `user-guide.md` for
 that.
 
 ## Hardware
