@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.9.3** |
+| Version | **1.10.0** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -783,7 +783,7 @@ flowchart LR
 
 | ID | Task |
 |---|---|
-| P5.1 | KiCad schematic of the complete mains + low-voltage system (`hardware/schematics/`) |
+| P5.1 | KiCad schematic of the complete mains + low-voltage system (`hardware/schematics/`) and `docs/machine/electrical.md` (wiring rules, noise practice); §3.3 stays the source for the rules it links |
 | P5.2 | Controller on perfboard in the redesigned ASA housing; harness with labeled connectors |
 | P5.3 | Print all redesigned 3D parts in ASA/PETG (D-032) |
 | P5.4 | `docs/machine/commissioning.md`: step-by-step cutover checklist with expected results |
@@ -1203,7 +1203,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 | `Gaggia/drivers/{hx711,vl53l0x,esp32c3}` (stubs) | Remove (D-047, D-040, D-010) | — |
 | `Gaggia/docs/PARTS.md`, `components/*` | Merge (corrected) | `docs/reference/parts.md`, `docs/machine/*` |
 | `Gaggia/docs/firmware/*`, `hardware/bom.md`, `overview.md` | Superseded by this roadmap → remove (overview → `README.md`) | — |
-| `Gaggia/docs/hardware/wiring.md`, `pinout.md` | Rewrite per this roadmap | `docs/machine/electrical.md`, `pinout.md` |
+| `Gaggia/docs/hardware/wiring.md`, `pinout.md` | Superseded → remove. Written fresh when there is content: `pinout.md` in P2.1 (when wired), `electrical.md` in P5.1 | — |
 | `Gaggia/docs/bench/*`, `instrument_course.md` | Condense (results + setups) | `docs/reference/bench.md` |
 | `Gaggia/hardware/{images,datasheets}` | Keep; merge in GaggiaOLD's extra datasheets (Classic Pro parts diagram, manual). Datasheets stay git-ignored; a committed `hardware/datasheets/README.md` lists each file and its source | `hardware/…` |
 | `Gaggia/hardware/schematics/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf` | Keep | `hardware/datasheets/gaggia/` |
@@ -1249,6 +1249,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.10.0 | 2026-12-10 | §15: old `wiring.md`/`pinout.md` removed instead of rewritten in P0.1; `pinout.md` is written in P2.1 when wired, `electrical.md` moves into P5.1 (owner decision). |
 | 1.9.3 | 2026-12-10 | §3.7/§15: datasheets stay git-ignored (third-party copyright, public repo); `hardware/datasheets/README.md` lists sources instead (owner decision). |
 | 1.9.2 | 2026-12-10 | Level shifter in hand (SN74AHCT125N ×6). |
 | 1.9.1 | 2026-12-10 | Order status: P4 rig parts and bead TC ordered; terminal blocks, wear kit, bottomless portafilter ordering. Level shifter now needed; fuses in hand are 10 A (R-02, V-01). Chip/transistor stock added to inventory. |
