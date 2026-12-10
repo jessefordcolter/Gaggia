@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.16.1** |
+| Version | **1.16.2** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -19,7 +19,7 @@
 ## Current status
 
 - **Current phase:** P0: Reset & Foundation
-- **Next action:** Claude: P0.7 CI (include the decision-record check), P0.8 secrets template · owner: review `docs/reorganization-report.md`, empty `_to_delete/`, P0.4 ETAs, P0.5. Done: P0.1, P0.2, P0.3, P0.6, P0.10, P0.11 (2026-12-10)
+- **Next action:** Claude: P0.8 secrets template · owner: review `docs/reorganization-report.md`, empty `_to_delete/`, P0.4 ETAs, P0.5. Done: P0.1, P0.2, P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** nothing
@@ -616,7 +616,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P0.4 | **Order every part in §8.2. Target Dec 9.** Holiday shipping is the top schedule risk. | Jesse |
 | P0.5 | Resolve the §9 checks that need no new parts | Jesse + Claude |
 | P0.6 | ✅ 2026-12-10 · Toolchain: current stable Rust, probe-rs, current Embassy (`embassy-stm32`, `embassy-nrf`), `esp-hal`; root + per-firmware workspaces | Claude |
-| P0.7 | CI: fmt, clippy `-D warnings`, host tests, firmware builds for STM32F411 / nRF52840 / ESP32-C3 | Claude |
+| P0.7 | ✅ 2026-12-10 · CI: fmt, clippy `-D warnings`, host tests, firmware builds for STM32F411 / nRF52840 / ESP32-C3 | Claude |
 | P0.8 | Secrets policy: `secrets.example.toml`, `.gitignore` entries | Claude |
 | P0.9 | `docs/reference/bench.md`: supply ripple results (SPD1168X: 72 mVpp / 16.3 mV RMS, safe for analog), scope and AD3 setups; finish the Tacklife and WX-DC2412S ripple measurements | Jesse + Claude |
 | P0.10 | ✅ 2026-12-10 · GaggiaScale doc corrections: stale "Known limitations" (power switch is implemented; USB logging removed) | Claude |
@@ -1261,6 +1261,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.16.2 | 2026-12-10 | P0.7 done: `.github/workflows/ci.yml` (host, machine, scale, coproc, decision records) green on `main`; check script in `tools/check_decisions.py`. |
 | 1.16.1 | 2026-12-10 | P0.6 done: Rust 1.100.1 pinned (`rust-toolchain.toml`); machine on Embassy executor 0.10 / embassy-stm32 0.6 / time 0.5 / defmt 1; scale unchanged (current; embassy-nrf 0.11 holds embassy-sync at 0.8); `firmware/coproc` skeleton (esp-hal 1.3, esp-rtos 0.5, esp-log defmt) builds; probe-rs 0.32 and espflash 4.7 installed. |
 | 1.16.0 | 2026-12-10 | D-068 supersedes the D-014 drive: pump speed by PWM + RC filter (≈3100–3300 rpm max), DAC kept as an upgrade. Diagram, layout, P2.2, P2.4, pin table, P2 go/no-go, §8.1, V-04 (deferred), calibration table updated. |
 | 1.15.0 | 2026-12-10 | D-067: snubber used as supplied, X2 swap noted as an upgrade. V-07 closed (AN2606 Rev 71: USART1 PA10/PA9; SPI1/I2C1 notes for P2.1). V-02 rating found (−40 to 105 °C, maker's page). V-05/V-15: machine PSU is WX-DC2412S. V-03 LEDs TBD; V-08 ESP32 board chosen in P2. |
