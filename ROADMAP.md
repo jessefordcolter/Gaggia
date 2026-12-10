@@ -1,0 +1,1272 @@
+# GaggiaMod — Master Roadmap
+
+> **This document is the single source of truth for the Gaggia project.**
+> Nothing in the hardware, firmware, or documentation changes unless this document changes first.
+
+| Field | Value |
+|---|---|
+| Document | `ROADMAP.md` (repository root) |
+| Version | **1.9.3** |
+| Status | Active |
+| Date | 2026-12-10 |
+| Owner | Jesse Smith |
+| Machine | Gaggia Classic Pro (2019), SIN035R, 120 V / 60 Hz / 1350 W |
+| Repository | `github.com/jessefordcolter/Gaggia` (public) |
+| Window | 2026-12-08 → 2027-02-08 (≈ 20 h/week) |
+
+---
+
+## Current status
+
+- **Current phase:** P0: Reset & Foundation
+- **Next action:** order all parts in §8.2 (target: by 2026-12-09) · run the reorganization in §15
+- **Target, first espresso:** 2027-01-14 → 01-17 (P5)
+- **Target, v1.0:** 2027-02-08 (P9)
+- **Blocked on:** nothing
+
+*Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
+
+---
+
+## Contents
+
+0. [How this document works](#0-how-this-document-works)
+1. [Vision, goals and definition of done](#1-vision-goals-and-definition-of-done)
+2. [Scope](#2-scope)
+3. [System architecture](#3-system-architecture)
+4. [Engineering standard](#4-engineering-standard)
+5. [Safety](#5-safety)
+6. [Schedule](#6-schedule)
+7. [Phases P0–P9](#7-phases)
+8. [Parts and procurement](#8-parts-and-procurement)
+9. [Open verification checks](#9-open-verification-checks)
+10. [Calibration register](#10-calibration-register)
+11. [Risk register](#11-risk-register)
+12. [Backlog](#12-backlog)
+13. [Decision log](#13-decision-log)
+14. [Documentation map](#14-documentation-map)
+15. [Reorganization plan](#15-reorganization-plan)
+16. [Glossary](#16-glossary)
+17. [Changelog](#17-changelog)
+
+---
+
+## 0. How this document works
+
+### 0.1 Authority
+
+1. **This roadmap governs.** Where any other document, comment, or memory disagrees with it, this roadmap wins, and the other source gets fixed.
+2. **Every fact lives in exactly one place.** Other documents link to it; they never restate it. The documentation map (§14) says which file owns which fact.
+3. **Decisions are numbered** (`D-###`, §13). Code and docs cite them, e.g. `// D-018: brew pressure is clamped at 10 bar`.
+4. **Normative values** (limits, setpoints, thresholds) are listed in §5.2 and §10. The constants in code must match them, and they cite the limit ID (`L-##`).
+
+### 0.2 Change control
+
+No change is made to hardware, firmware, or docs without first changing this document:
+
+```mermaid
+flowchart LR
+  A[Need a change] --> B{Changes a decision,<br/>limit, scope or phase?}
+  B -- No --> E[Implement]
+  B -- Yes --> C["Edit ROADMAP.md<br/>+ new or superseding D-###"]
+  C --> D["Bump version, add changelog entry<br/>commit: docs(roadmap): …"]
+  D --> E
+  E --> F[Update docs owned by §14<br/>+ technical reference if a bug was found]
+```
+
+**Versioning (semantic):**
+
+| Bump | When | Example |
+|---|---|---|
+| **MAJOR** | Goal or architecture changes | Replacing the Blackpill as controller |
+| **MINOR** | A phase, scope item, decision or limit is added, removed or changed | Moving flow profiles from v1 to v1.1 |
+| **PATCH** | Clarification or correction with no change in intent | Fixing a typo in a go/no-go table |
+
+Each release of this document is tagged in git as `roadmap-vX.Y.Z`.
+
+**Superseding:** decisions are never edited in place once accepted. A new decision supersedes the old one, and both stay in the log.
+
+### 0.3 Working agreement
+
+| Role | Responsibility |
+|---|---|
+| **Jesse** | Overall design, features, edge cases, acceptance (go/no-go), all physical and mains work |
+| **Claude** | Implementation (firmware, tools, web UI), reviews, research, documentation upkeep, all to §4 |
+
+**Session protocol:**
+1. **Start:** read *Current status* and the active phase.
+2. **During:** one logical change per commit, citing `D-###` / `L-##` where relevant.
+3. **End:** update *Current status*, tick tasks, and add any bug found to the relevant technical reference.
+
+---
+
+## 1. Vision, goals and definition of done
+
+### 1.1 Vision
+
+A Gaggia Classic Pro that pulls **consistently excellent espresso** and **steams milk for latte art**. It looks and operates like the stock machine, works perfectly on its own, and gains features from a phone, tablet and GaggiaScale when they're present. It's built as an offline-first, single-owner system that's easy to extend for years.
+
+### 1.2 Goals (in priority order)
+
+| # | Goal | Measured by |
+|---|---|---|
+| G1 | **Good espresso as soon as possible:** stable temperature and pressure control | P5 go/no-go |
+| G2 | **Powerful, safe steam:** sustained pressure for large pitchers and microfoam; safe with the knob closed | P6 go/no-go |
+| G3 | **Safety:** no single failure can cause harm | §5, exercised in P5 and P9 |
+| G4 | **Stealth and standalone:** stock switches; full function without any external device | P7 regression test |
+| G5 | **Extensibility:** clean layers, documented decisions, tested logic | §4 compliance, CI green |
+| G6 | **Connected features:** warm-up from phone, profiles, logs, guest access, GaggiaScale | P7, P8 |
+
+### 1.3 Espresso quality targets
+
+| Metric | Target | Where verified |
+|---|---|---|
+| Brew water temperature at the puck | Setpoint ±0.5 °C through a 30 s shot | P5 (basket probe) |
+| Brew pressure tracking | ±0.2 bar steady state | P4 rig, P5 machine |
+| Flow estimate accuracy | ±10 % vs. weighed output, 2–9 bar | P4 |
+| Shot-to-shot output (same profile, same puck prep) | ±1 g | P5, P9 |
+| Stop-at-weight accuracy (with GaggiaScale) | ±0.5 g of target | P8 |
+| Steam pressure during continuous steaming | ≥ target − 0.3 bar for 45 s | P6 |
+
+### 1.4 Definition of done: v1.0
+
+- [ ] P0–P7 and P9 go/no-go checks all passed; P8 is either passed or explicitly deferred via a decision
+- [ ] Every safety layer in §5.1 exercised on the installed machine and recorded
+- [ ] Machine fully functional with the ESP32-C3 disconnected
+- [ ] Stress session: 30 shots + 3 steam sessions with zero unexplained faults
+- [ ] All documents in §14 current; technical references contain every bug found
+- [ ] CI green on `main`; git tag `v1.0.0`
+
+---
+
+## 2. Scope
+
+| Tier | Meaning |
+|---|---|
+| **Required** | Part of v1: blocks v1.0 |
+| **Stretch** | Part of v1 if time allows, otherwise deferred by decision |
+| **v1.1** | First follow-up release |
+| **v2** | Larger follow-up work |
+| **Backlog** | Ideas, not scheduled |
+
+| Feature | Tier | Phase |
+|---|---|---|
+| PID boiler temperature with puck-temperature calibration and shot feed-forward | Required | P1, P5 |
+| Closed-loop pressure control (FG304 gear pump) | Required | P1, P4 |
+| Shot profiles: pressure **and** flow phases; default flow-limited pre-infusion → 9 bar | Required | P1, P4 |
+| Configurable pre-infusion | Required | P1 |
+| Steam: pressure-controlled, full-power heating, water injection | Required | P6 |
+| Hot water from wand | Required | P6 |
+| Full safety stack (§5) including stuck-SSR detection and alarm (D-062) | Required | P1, P2, P5 |
+| Software dry-run detection | Required | P1, P4 |
+| Stealth operation with stock rockers + RGB status lights | Required | P2, P5 |
+| Standby / active modes, auto-off (45 min) | Required | P1 |
+| Settings in flash (versioned + CRC), export/import | Required | P2, P7 |
+| Web UI: owner admin page, status, profiles, shot log | Required | P7 |
+| Remote and scheduled warm-up | Required | P7 |
+| Guest access via NFC sticker with shot guide | Required | P7 |
+| OTA updates for both chips with rollback | Required | P7 |
+| Shot logs on ESP32-C3 (≈200), CSV export | Required | P7 |
+| GaggiaScale fixes (docs, persistence, tests, structure) | Required | P8 (can run any time) |
+| GaggiaScale NAU7802 A/B test + accuracy work | Stretch | P8 |
+| GaggiaScale BLE link + stop-at-weight | Stretch | P8 |
+| Inlet vacuum sensor (fast dry-run + filter-clog detection) | v1.1 | — |
+| Backflush routine | v1.1 | — |
+| Custom controller PCB | v2 | — |
+| Descale routine | v2 | — |
+| Reservoir level sensor (VL53L0X) for refill indication | Backlog | — |
+| GaggiaScale grinder-dose calibration mode, auto-start timer | Backlog | — |
+| Smart pre-heat learning from usage patterns | Backlog | — |
+| Group-head surface thermocouple (third MAX6675) for Ready and puck-offset model | v1.1 if P3.7 shows lag > 2 °C at Ready | — |
+| Scheduled relief-valve self-test reminder (every 6 months) | v1.1 | — |
+
+**Out of scope:** cloud services, remote brewing (D-044), modification of the aluminium boiler (D-021).
+
+---
+
+## 3. System architecture
+
+### 3.1 System context
+
+```mermaid
+flowchart TB
+  subgraph M["Gaggia Classic Pro: stealth build"]
+    direction TB
+    BP["STM32F411 Blackpill<br/><b>sole control + safety authority</b>"]
+    C3["XIAO ESP32-C3<br/>Wi-Fi · BLE · web · logs · clock · OTA"]
+    SENS["Sensors<br/>Boiler K-type TC → MAX6675<br/>(bead TC on 2nd MAX6675: measurement only)<br/>XDB401 → ADS1015<br/>FG304 tacho · brew/steam rockers"]
+    ACT["Actuators<br/>Heater SSR<br/>Solenoid triac module · FG304 speed via DAC<br/>3× RGB status LEDs"]
+    SENS --> BP
+    BP --> ACT
+    BP <-->|"UART · framed, CRC-checked<br/>requests only"| C3
+  end
+  PH["Phone / Nexus 7<br/>(browser)"] <-->|"HTTP + WebSocket<br/>home LAN only"| C3
+  NFC["Guest NFC sticker"] -.->|opens guest page| PH
+  SC["GaggiaScale<br/>nRF52840 + load cell"] <-->|BLE GATT| C3
+  MAC["Mac: probe-rs / defmt RTT"] -.->|SWD| BP
+```
+
+**Authority rule (D-007):** only the Blackpill drives actuators. The ESP32-C3, the scale and the web UI can only *request* (start warm-up, select a profile, change a setting). The Blackpill validates every request against §5 and may refuse it, returning a reason code.
+
+### 3.2 Hydraulics
+
+```mermaid
+flowchart LR
+  T[(Reservoir)] --> F["10 µm inlet filter<br/>large-area, in-tank"]
+  F --> P["FG304 gear pump<br/>24 V BLDC, stainless"]
+  P --> CV["Check valve<br/>brass, 1/8 in BSP"]
+  CV --> X(("Tee"))
+  X --> OPV["Relief valve<br/>set 11.0 bar"]
+  OPV -->|vent| T
+  X --> PS["XDB401<br/>0–12 bar"]
+  X --> B["Boiler<br/>aluminium, stock"]
+  B --> SOL["3-way brew solenoid"]
+  SOL --> G[Group head]
+  SOL -->|release| DT[Drip tray]
+  B --> SK["Steam knob<br/>manual"]
+  SK --> W[Steam / hot-water wand]
+```
+
+| Rule | Reason | Decision |
+|---|---|---|
+| Check valve between pump and boiler | A gear pump leaks backward when stopped. Without the check valve, boiler steam would push hot water back through the FG304, which is rated to 95 °C fluid at reduced torque, 55 °C at max torque. | D-016 |
+| Sensor and relief valve on the **boiler side** of the check valve | The relief valve then protects the boiler, and the sensor reads boiler pressure during steam | D-017 |
+| Wetted path: metal fittings + PTFE; silicone only on the suction side | Pressure + temperature ratings; PTFE runs electrically isolate dissimilar metals | D-021 |
+| Nothing new threads into the aluminium boiler | Aluminium is the only severe galvanic pairing in the system | D-021 |
+| Stainless or plastic fittings on the FG304 ports; no sealant or PTFE tape may enter the pump | FG304 manual | D-021 |
+| Pump ports are **1/8" NPT** (27 TPI, 60°). Every other port is **identified before assembly** (gauge + calipers) and recorded in the thread register; an adapter goes only where the standard actually changes. Never mate NPT with BSP | D-057 |
+
+### 3.3 Electrical power
+
+```mermaid
+flowchart LR
+  MAINS["Mains 120 V AC"] --> PSW["Power rocker<br/>mains kill"]
+  PSW --> TF["Thermal backstop (D-062)<br/>2× 184 °C fuses, one-shot<br/>+ manual-reset cutout if fitted"]
+  TF --> HSSR["Heater SSR<br/>ZGT-40DA + heatsink"]
+  HSSR --> HTR["Boiler heater<br/>≈ 1.3 kW"]
+  PSW --> SSSR["Solenoid switch<br/>RobotDyn triac module, on/off"]
+  SSSR --> SOL["3-way solenoid"]
+  PSW --> PSU["24 V PSU<br/>enclosed, certified"]
+  PSU --> FG["FG304 pump"]
+  PSU --> BUCK["5 V output<br/>(dual-output supply, V-15)"]
+  BUCK --> LV["Blackpill · ESP32-C3<br/>sensors · LEDs"]
+```
+
+| Rule | Decision |
+|---|---|
+| No shut-off relay (D-062): the heater SSR is the only firmware-controlled switch; a stuck-on SSR is caught by the thermal backstop. The SSR input has a pull-down, so reset or crash = heater off | D-062, D-029 |
+| Pull-downs on the heater SSR input, the solenoid module input and the pump speed input: reset or crash = all off | D-029 |
+| FG304 `PWR_GND` (black) and `0V` (brown) **must never be connected together** | D-028 |
+| FG304 `TACHO` is 0–5 V: divide before the STM32 | D-028 |
+| High-temperature terminations within reach of the boiler (ceramic blocks or high-temp crimps; no WAGO, no solder on fuses) | D-026 |
+| One 24 V PSU; logic 5 V comes from the supply's 5 V output (common ground, V-15) or a **non-isolated** buck, so logic GND = PSU − = FG304 black. Star ground at PSU −; chassis earth is protective earth only, never a signal return | D-028, D-051 |
+| FG304 `0V` (brown) is **left unconnected**, capped and insulated (connecting it to logic GND would join it to black) | D-051 |
+| Every MCU/ADC input stays ≤ 3.3 V: **10 kΩ / 20 kΩ** for 5 V signals (TACHO, 5 V rail sense), **10 kΩ / 27 kΩ** only for the XDB401 (4.5 V max) | D-052 |
+
+### 3.4 Safety layers
+
+```mermaid
+flowchart TB
+  L1["1 · Control limits<br/>steam ≤ 155 °C · brew ≤ 10 bar"] --> L2
+  L2["2 · Sensor plausibility<br/>open-TC detect · heating-rate check (L-09)"] --> L3
+  L3["3 · Fault thresholds<br/>over-temp 165 °C · over-pressure 10.8 bar · dry-run · stall"] --> L4
+  L4["4 · Detect and alarm<br/>stuck-SSR detection + IWDG<br/>(no relay: D-062)"] --> L5
+  L5["5 · Hardware thermal<br/>manual-reset cutout (if fitted) + 184 °C fuses"] --> L6
+  L6["6 · Hardware pressure<br/>relief valve 11.0 bar"]
+```
+
+Each layer assumes every layer above it has failed. Details and thresholds: §5.
+
+### 3.5 Firmware and software layers
+
+```mermaid
+flowchart TB
+  WEB["web/<br/>vanilla HTML/CSS/JS"] --> COP
+  COP["firmware/coproc<br/>ESP32-C3 · esp-hal + Embassy<br/>Wi-Fi · BLE central · HTTP/WS · storage · OTA"] --> PROTO
+  SCL["firmware/scale<br/>GaggiaScale · nRF52840"] --> PROTO
+  PROTO["crates/proto<br/>message types · framing · versioning"] --> RUN
+  RUN["firmware/machine<br/>Blackpill runner · <b>only crate importing embassy-stm32</b>"] --> CTRL
+  CTRL["crates/control<br/>state machine · profiles · PID · estimators · safety supervisor<br/><b>no_std, hardware-free, host-tested</b>"] --> DRV
+  DRV["crates/drivers/*<br/>embedded-hal traits only · mock-tested"] --> HAL["embassy-stm32 · embassy-nrf · esp-hal"]
+  MODEL["crates/model<br/>plant models · host only"] -.->|drives| CTRL
+  TOOLS["tools/<br/>sim runner · RTT logger · plotting"] -.-> MODEL
+```
+
+| Layer | May depend on | Must never |
+|---|---|---|
+| `crates/control` | `proto` (types), `core` | Touch a peripheral, a HAL, or time sources directly (time is passed in) |
+| `crates/drivers/*` | `embedded-hal`, `embedded-hal-async`, `embedded-io` | Import a chip HAL |
+| `crates/model` | `std` | Ship in firmware |
+| `firmware/machine` | everything above + `embassy-stm32` | Contain control logic (wiring only) |
+| `firmware/coproc` | `proto`, `esp-hal`, Embassy | Command an actuator directly; it can only send requests |
+| `firmware/scale` | `proto`, `crates/drivers`, `embassy-nrf` | Depend on machine crates |
+
+**Workspaces:** the root workspace holds the host-testable shared crates and the tools. Each firmware directory is its own workspace (different targets, different HAL versions) and refers to the shared crates by path. *Updated to current Embassy in P0 (D-015).*
+
+**Links:**
+
+| Link | Transport | Format |
+|---|---|---|
+| Blackpill ↔ ESP32-C3 | USART1, PA9/PA10 *(also the STM32 ROM bootloader port, which enables OTA reflashing; verify in §9)* | `postcard` + COBS framing + CRC-16, versioned |
+| ESP32-C3 ↔ GaggiaScale | BLE GATT, custom service | Weight notify at sample rate; tare/timer commands |
+| ESP32-C3 ↔ browser | HTTP + WebSocket on LAN, `gaggia.local` | JSON |
+| Blackpill ↔ Mac | SWD + defmt RTT | Telemetry stream → CSV (tools) |
+
+### 3.6 Machine state machine
+
+```mermaid
+stateDiagram-v2
+  [*] --> SelfTest: power rocker on / reset
+  SelfTest --> Fault: any check fails
+  SelfTest --> Heating: pass
+  Standby --> SelfTest: wake (phone · schedule · rocker flick)
+  Heating --> Ready: puck temp in band
+  Ready --> Brewing: brew rocker on
+  Brewing --> Ready: rocker off · target reached · timeout
+  Ready --> HotWater: brew + steam rockers on
+  HotWater --> Ready: rocker off
+  Ready --> SteamHeat: steam rocker on
+  Heating --> SteamHeat: steam rocker on
+  SteamHeat --> Steaming: steam pressure reached
+  Steaming --> Cooldown: steam rocker off
+  SteamHeat --> Cooldown: steam rocker off
+  Cooldown --> Ready: temp in brew band
+  Heating --> Standby: idle 45 min
+  Ready --> Standby: idle 45 min
+  Cooldown --> Standby: idle 45 min
+  Fault --> SelfTest: cause cleared + brew held 3 s
+
+  state Brewing {
+    [*] --> PreInfusion
+    PreInfusion --> Extraction: phase exit condition
+    Extraction --> ShotEnd
+    ShotEnd --> [*]: pump stop → hold 2 s → solenoid release
+  }
+```
+
+**Every state → `Fault`** on any §5.2 fault condition (not drawn, for readability). In `Fault`: heater SSR off, pump at 0, solenoid released, status LEDs show the fault code, and the reason is recorded.
+
+| State | Heater | Pump | Solenoid | Notes |
+|---|---|---|---|---|
+| Standby | off | 0 | released | Electronics awake, Wi-Fi up, ≈ 1–3 W |
+| SelfTest | off | 0 | released | Sensor sanity, TC agreement, no unexplained heating (stuck SSR), boiler fill check before a remote wake |
+| Heating / Ready | PID (brew) | 0 | released | |
+| Brewing | PID + feed-forward | profile | **energized** | Profile engine active |
+| HotWater | PID | low flow | released | Knob must be open; pressure rise → stop |
+| SteamHeat / Steaming | 100 % below target; pressure control | injection only | released | 155 °C cap |
+| Cooldown | PID (brew) | flush on brew rocker | energized during flush | Brewing blocked until in band; a flush speeds cooling |
+
+**Rocker mapping (stealth):** power = mains kill (hardware). Brew rocker = brew / flush. Steam rocker = steam mode. Both on = hot water. The steam knob stays fully manual and is never sensed.
+
+### 3.7 Repository structure (target after §15)
+
+```
+Gaggia/                         ← git repository root
+├── ROADMAP.md                  ← this document
+├── README.md                   ← one-page overview + quick start
+├── Cargo.toml                  ← root workspace: shared crates + tools (host)
+├── .github/workflows/ci.yml
+├── .gitignore                  ← target/, media/, secrets.local.toml, _to_delete/, hardware/datasheets/
+├── secrets.example.toml        ← template; real file is git-ignored (D-006)
+├── crates/
+│   ├── proto/                  ← shared message types + framing
+│   ├── control/                ← state machine, profiles, PID, estimators, safety
+│   ├── model/                  ← plant models (host only)
+│   └── drivers/                ← max6675, ads1015, xdb401, dac, fg304, ws2812, nau7802, hx711, load-cell
+├── firmware/
+│   ├── machine/                ← Blackpill runner (own workspace)
+│   ├── coproc/                 ← ESP32-C3 (own workspace)
+│   └── scale/                  ← GaggiaScale (own workspace, full history preserved)
+├── web/                        ← admin + guest UI (embedded into coproc)
+├── tools/
+│   ├── sim/                    ← scenario runner → CSV
+│   ├── rtt-log/                ← probe-rs RTT → CSV
+│   └── plot/                   ← plotting scripts
+├── docs/
+│   ├── decisions/              ← D-### records
+│   ├── machine/                ← technical reference, electrical, plumbing, pinout, commissioning
+│   ├── scale/                  ← GaggiaScale technical reference + user guide
+│   └── reference/              ← bench equipment, parts, stock Gaggia wiring
+├── hardware/
+│   ├── cad/                    ← 3D parts (ASA/PETG)
+│   ├── schematics/             ← KiCad
+│   ├── datasheets/             ← git-ignored (third-party copyright); README.md lists each file + source URL
+│   └── images/
+└── media/                      ← git-ignored: videos, large PDFs
+```
+
+---
+
+## 4. Engineering standard
+
+This standard is taken from GaggiaScale (formerly `ble-scale`), the project's best-executed codebase. It applies to every crate, document, and hardware change.
+
+### 4.1 Layers
+
+- **Logic is hardware-free.** All decisions (control, estimation, safety, UI state) live in `no_std` crates with no HAL dependency, and are tested on the Mac. Hardware crates only *wire* the logic to peripherals.
+- **One trait per hardware boundary.** Example: GaggiaScale's `LoadCellAdc`, where swapping the HX711 for a NAU7802 means implementing one trait and nothing more. The machine follows the same pattern: `Thermocouple`, `PressureAdc`, `PumpSpeed`, `Tacho`, `HeaterOutput`, `Relay`.
+- **One canonical unit per quantity, converted in exactly one place.** Canonical units: **°C, bar (gauge), mL, mL/s, g, ms**. Raw counts become physical units only inside the calibration/conversion function for that sensor, and everything downstream carries physical units. Newtypes (`Celsius`, `Bar`, `Millilitres`) make mixing them a compile error.
+- **Time is an input.** Control code receives `now` as an argument, so it is deterministic and simulatable.
+
+### 4.2 Filters, estimators and controllers
+
+- **Model first.** Each filter or controller states, in its module docs, the model it assumes and why. Example: the GaggiaScale estimator is a scalar Kalman filter whose process noise is switched by a motion detector, so it's an EMA with *scheduled* smoothing.
+- **Every tuning constant carries:**
+  1. its value and unit
+  2. **what was measured** to derive it (build, conditions, date)
+  3. **how to re-derive it** if the hardware changes
+- **Report uncertainty where it changes behavior.** A value is only displayed or acted on at the precision it actually has. Example: the scale shows a second decimal only when the estimate's 1σ ≤ 0.005 g.
+- **Asymmetry is deliberate and documented.** Example: entering "moving" is instant, entering "settled" is slow, so a pour is never missed.
+- **No magic numbers.** Every literal in control code is a named constant with the documentation above, or an `L-##` limit.
+
+### 4.3 Tests
+
+- **Tests are the spec.** Each test name states the behavior it checks: `the_decimal_point_never_moves`, `stuck_ssr_raises_alarm_within_deadline`, `guest_cannot_change_settings`.
+- **Every driver has `embedded-hal-mock` tests:** bytes sent, values returned, fault paths, edge cases.
+- **Every state transition in §3.6 has a test.** Every fault in §5.2 has a test asserting the safe state *and its deadline*.
+- **Simulation scenarios are tests.** `tools/sim` scenarios run in CI with pass/fail criteria taken from the phase go/no-go checks.
+- **Hardware tests** that can't run on the host are written as numbered procedures in the relevant technical reference, with expected results.
+
+### 4.4 Technical references
+
+Each subsystem has one technical reference (`docs/machine/technical-reference.md`, `docs/scale/technical-reference.md`). It's a build log written for future-you:
+
+- **Hardware and toolchain specs,** with sources cited: `[Datasheet Table X, p.Y]` / `[Measured, date, conditions]`
+- **Exact build and flash procedure**
+- **Every real bug, as a full entry:** symptom → investigation → **root cause** → fix → commit hash. Examples: the scale's reset-loop bug and its shutdown-then-reboot (DETECT latch) bug.
+- **Known limitations and open items,** kept current. A stale entry counts as a bug.
+
+### 4.5 Code rules
+
+- **No dead code.** Unused code is removed before moving on. A planned feature is a roadmap item, not commented-out code.
+- **`unwrap`/`expect` only where impossibility is proven** and the proof is written in a comment; never on I/O in firmware.
+- **Errors are typed and surfaced.** No silently ignored `Result` (for example, a failed flash write must be reported).
+- **CI gates `main`:** `cargo fmt --check`, `cargo clippy -D warnings`, host tests, sim scenarios, and a firmware build for each target.
+- **Commits** use prefixes: `feat(control):`, `fix(scale):`, `docs(roadmap):`, `test(drivers):`, `chore:`.
+- **Secrets are never committed** (public repository): Wi-Fi credentials, admin PIN or password, anything identifying the home. They go in the git-ignored `secrets.local.toml` (D-006).
+
+### 4.6 Persistence
+
+- Every stored record has a **magic number, schema version, payload, and CRC-32.** Unknown versions are migrated or rejected, never misread.
+- Flash writes happen only on an explicit save. A wear budget is written down for each record type.
+- Settings are exportable and importable as one file (D-042).
+
+---
+
+## 5. Safety
+
+> ⚠️ **Mains voltage.** All AC work is done with the machine unplugged. The first heat-ups after any mains change are supervised (D-050).
+
+### 5.1 Safety invariants
+
+These must hold in every state, in every build, including `sim` and test modes on real hardware:
+
+1. **The heater SSR can only be commanded on when:** no fault is latched **and** the boiler thermocouple is valid **and** the state allows heat.
+2. **The pump can only run when:** no fault is latched **and** the state allows flow **and** the commanded pressure is ≤ L-01.
+3. **The heater SSR is commanded off on:** any fault, entering Standby, a watchdog reset, and before self-test passes. A heater that keeps heating anyway is a stuck SSR (L-11): alarm, and the thermal backstop (D-062) is the disconnect.
+4. **Reset or brown-out of the Blackpill leaves:** heater SSR off, pump at 0, solenoid released. This is guaranteed by hardware pull-downs plus the IWDG.
+5. **Nothing from the ESP32-C3 can bypass 1–4.**
+6. **Fault conditions latch.** Clearing requires the condition to be gone **and** a deliberate local action (brew rocker held 3 s). Faults cannot be cleared remotely.
+
+### 5.2 Limits and thresholds (normative)
+
+Initial values: a value marked *(tune)* is finalized in the named phase and the change is logged here.
+
+| ID | Limit | Value | Action / type |
+|---|---|---|---|
+| L-01 | Brew pressure ceiling | **10.0 bar** | Control clamp |
+| L-02 | Over-pressure fault | > **10.8 bar** for 200 ms | Pump 0, heater off, latch |
+| L-03 | Relief valve | **11.0 bar** ±0.3 | Mechanical |
+| L-04 | FG304 absolute discharge maximum | 12 bar | Manufacturer, design constraint |
+| L-05 | Steam pressure target | **2.0 bar** default, settable 1.0–2.5 bar *(tune P6)* | Control |
+| L-06 | Boiler temperature cap (steam) | **155 °C** | Control clamp |
+| L-07 | Over-temperature fault | > **165 °C** on either TC | Heater off, latch, alarm |
+| L-08 | Thermal fuses | **184 °C** | Hardware, one-shot |
+| L-09 | TC implausible (heating-rate check) | Heater ≥ 50 % for 30 s and measured rise < 50 % of the boiler model's prediction; or reading frozen (no change) for 20 s while heating *(tune P3)* | Heater off, latch |
+| L-10 | TC open (MAX6675 fault bit D2); frozen or slow readings caught by L-09 | any | Heater off, latch, immediately |
+| L-11 | Stuck SSR | SSR commanded off, temp rise > 2 °C in 20 s *(tune P2)* | Latch; pump 0; fast-blink alarm + phone notification "switch the machine off" (D-062) |
+| L-12 | Heater not heating | SSR 100 % for 90 s, rise < 1 °C | Fault "check fuses" |
+| L-13 | Dry run | Pumped volume > expected fill + 40 mL with pressure < 0.3 bar *(tune P4)* | Pump 0, latch |
+| L-14 | Pump stall / driver trip | Commanded ≥ 300 RPM, no tacho edge for 1 s | Speed 0 (manual: restart requires 0), latch |
+| L-15 | Shot timeout | 120 s | End shot |
+| L-16 | Steam water-injection budget | 80 mL per steam session *(tune P6)* | Stop injecting, warn |
+| L-17 | Hydraulic-lock discrimination (steam heat-up) | P > P_sat(T) + 1 bar **and** P > 6 bar | Pause heating, signal "purge wand" |
+| L-18 | Watchdog | IWDG ≈ 250 ms | Reset → safe state (invariant 4) |
+| L-19 | Auto-off | 45 min idle | Standby |
+| L-20 | Solenoid release delay after pump stop | 2 s *(tune P5)* | Sequencing (FG304 manual) |
+| L-21 | FG304 fluid temperature | ≤ 55 °C at max torque | Design constraint (check valve, D-016) |
+| L-22 | Brew lockout after steam | Brew blocked until puck temp ≤ setpoint + 2 °C | Control |
+| L-23 | Relief-valve self-test pressure cap | **11.6 bar** (L-02 suspended only inside this test); ramp ≤ 0.5 bar/s; boiler cold | Abort test, pump 0 |
+
+### 5.3 Fault codes
+
+Each fault maps to an RGB status pattern (patterns TBD in P5) and a reason string in the log.
+
+| Code | Fault | Source |
+|---|---|---|
+| F01 | Over-temperature | L-07 |
+| F02 | TC implausible | L-09 |
+| F03 | TC open / short | L-10 |
+| F04 | Stuck SSR | L-11 |
+| F05 | Heater not heating (check fuses) | L-12 |
+| F06 | Over-pressure | L-02 |
+| F07 | Dry run / empty tank | L-13 |
+| F08 | Pump stall / driver protection | L-14 |
+| F09 | Self-test failure | SelfTest |
+| F10 | Internal (watchdog reset seen, settings CRC fail, …) | Runner |
+
+---
+
+## 6. Schedule
+
+### 6.1 Timeline
+
+```mermaid
+gantt
+  title GaggiaMod v1 2026-12-08 → 2027-02-08
+  dateFormat YYYY-MM-DD
+  axisFormat %b %d
+
+  section Foundation
+  P0 Reset & foundation          :p0, 2026-12-08, 6d
+  Parts ordered                   :milestone, m0, 2026-12-09, 0d
+
+  section Build in software
+  P1 Control core (host + sim)    :p1, 2026-12-10, 20d
+  P2 Drivers + sim-on-target      :p2, 2026-12-15, 15d
+  TN travel (laptop kit)          :crit, trip, 2026-12-23, 7d
+
+  section Real machine data
+  P3 Shadow mode + fit check      :p3, 2026-12-30, 6d
+  P4 Pump test rig                :p4, 2026-12-31, 10d
+
+  section Cutover
+  P5 Prep - schematic, harness, prints :p5a, 2027-01-05, 7d
+  P5 Cutover + commissioning      :crit, p5b, 2027-01-12, 6d
+  First espresso                  :milestone, m1, 2027-01-15, 0d
+
+  section Features
+  P6 Steam                        :p6, 2027-01-19, 7d
+  P7 Connectivity                 :p7, 2027-01-26, 7d
+  P8 GaggiaScale (stretch)        :p8, 2027-01-26, 14d
+
+  section Release
+  P9 Hardening & v1.0             :p9, 2027-02-02, 7d
+  v1.0                            :milestone, m2, 2027-02-08, 0d
+```
+
+**Travel: Tennessee, 2026-12-23 → 12-29.** Expect ~10–15 h of laptop and travel-kit work (§7.10). Nothing in that week needs water, mains, or the machine.
+
+### 6.2 Dependencies
+
+```mermaid
+flowchart LR
+  P0 --> P1
+  P0 --> P2
+  P1 --> P2
+  P1 --> P4
+  P2 --> P3
+  P2 --> P4
+  P3 --> P5
+  P4 --> P5
+  P5 --> P6
+  P5 --> P7
+  P6 --> P9
+  P7 --> P9
+  P0 -.-> P8
+  P7 -.->|BLE link| P8
+  P8 -.-> P9
+```
+
+### 6.3 Weekly plan
+
+| Week | Dates | Focus | Exit |
+|---|---|---|---|
+| 1 | Dec 8–14 | P0 complete · P1 started | Parts ordered, repo restructured, CI green |
+| 2 | Dec 15–21 | P1 core logic · P2 drivers on bench | Drivers mock-tested; first sim scenarios pass |
+| 3 | Dec 22–29 | **Travel week:** P1 finish, P2 sim-on-target, web UI skeleton, KiCad, CAD | Sim-on-target 30-min run clean |
+| 4 | Dec 30–Jan 4 | P3 shadow mode · P4 rig build | Logged real data; rig pressurized |
+| 5 | Jan 5–11 | P4 tuning · P5 prep | P4 go/no-go; harness + prints ready |
+| 6 | Jan 12–18 | **P5 cutover** | **First espresso** |
+| 7 | Jan 19–25 | P6 steam | P6 go/no-go |
+| 8 | Jan 26–Feb 1 | P7 connectivity · P8 stretch | P7 go/no-go |
+| 9 | Feb 2–8 | P9 hardening · P8 if time | **v1.0 tag** |
+
+**Slack rule:** if a phase slips, the time comes out of P7/P8, never out of P3–P5 safety work.
+
+---
+
+## 7. Phases
+
+Each phase lists: **goal · window · depends on · tasks · deliverables · go/no-go.**
+A phase is complete only when every go/no-go row passes. A failed row is either fixed or deferred by a new decision.
+
+---
+
+### P0 — Reset & Foundation
+
+**Goal:** One clean repository, one source of truth, parts in transit, modern toolchain, CI.
+**Window:** Dec 8–13 · **Depends on:** —
+
+| ID | Task | Owner |
+|---|---|---|
+| P0.1 | Execute the reorganization (§15); deliver the move/merge/remove report | Claude |
+| P0.2 | Merge GaggiaScale into `firmware/scale/` with full history (`git subtree`) | Claude |
+| P0.3 | Create `docs/decisions/` records from §13 | Claude |
+| P0.4 | **Order every part in §8.2. Target Dec 9.** Holiday shipping is the top schedule risk. | Jesse |
+| P0.5 | Resolve the §9 checks that need no new parts | Jesse + Claude |
+| P0.6 | Toolchain: current stable Rust, probe-rs, current Embassy (`embassy-stm32`, `embassy-nrf`), `esp-hal`; root + per-firmware workspaces | Claude |
+| P0.7 | CI: fmt, clippy `-D warnings`, host tests, firmware builds for STM32F411 / nRF52840 / ESP32-C3 | Claude |
+| P0.8 | Secrets policy: `secrets.example.toml`, `.gitignore` entries | Claude |
+| P0.9 | `docs/reference/bench.md`: supply ripple results (SPD1168X: 72 mVpp / 16.3 mV RMS, safe for analog), scope and AD3 setups; finish the Tacklife and WX-DC2412S ripple measurements | Jesse + Claude |
+| P0.10 | GaggiaScale doc corrections: stale "Known limitations" (power switch is implemented; USB logging removed) | Claude |
+| P0.11 | Move videos and large PDFs to git-ignored `media/` | Claude |
+
+**Deliverables:** restructured repo · reorganization report · decision records · CI · parts order log with ETAs · `docs/reference/bench.md`.
+
+| Go/no-go | Target | Method |
+|---|---|---|
+| Single repository at the top-level folder; `ROADMAP.md` at root | Yes | Inspection |
+| Duplicate or superseded documents | 0 | §15 report reviewed |
+| GaggiaScale history preserved | Original 7 commits visible | `git log -- firmware/scale` |
+| CI | Green on `main` | GitHub Actions |
+| Parts | All ordered; ETAs recorded | §8.2 |
+| §9 checks | Resolved or scheduled with a date | §9 |
+
+---
+
+### P1 — Control core (host + simulation)
+
+**Goal:** All control logic exists as hardware-free, tested Rust, proven against plant models before any hardware runs it.
+**Window:** Dec 10–29 (continues through travel) · **Depends on:** P0
+
+| ID | Task |
+|---|---|
+| P1.1 | `crates/proto`: message types, COBS framing, CRC-16, version field; round-trip, corruption and version-mismatch tests |
+| P1.2 | Canonical unit newtypes (§4.1) |
+| P1.3 | **Safety supervisor:** §5.2 limits, latching, invariants 1–6 as output gating. A test for every fault asserting the safe state and its deadline. |
+| P1.4 | State machine (§3.6), with a test for every transition |
+| P1.5 | **Temperature controller:** PID with anti-windup; feed-forward at shot start scaled by flow; time-proportional SSR output (1 s window, 120 half-cycles at 60 Hz); puck-offset model |
+| P1.6 | **Pressure / flow controller:** PI with feed-forward from a pump model; bumpless switching between pressure and flow phases; L-01 clamp |
+| P1.7 | **Profile engine:** phases with a target (pressure *or* flow), ramp, limit, and exit conditions (time · volume · weight · pressure). Default profile: flow-limited pre-infusion → 9 bar. |
+| P1.8 | **Steam controller:** boiler-pressure target (L-05), 155 °C cap, 100 % heat below target, water injection with budget (L-16), hydraulic-lock discrimination (L-17) using a saturation table |
+| P1.9 | **Estimators / detectors:** flow from tacho with slip table; stuck SSR (L-11); heater dead (L-12); dry run (L-13); stall (L-14); TC heating-rate plausibility (L-09); stop-at-weight prediction (final weight from flow × lead time) |
+| P1.10 | `crates/model` (host only): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
+| P1.11 | `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
+
+**Deliverables:** `crates/proto`, `crates/control`, `crates/model`, `tools/sim`, passing in CI · `docs/machine/control-design.md` (models, tuning rationale per §4.2).
+
+| Go/no-go (in simulation) | Target |
+|---|---|
+| Warm-up overshoot | ≤ 1.0 °C |
+| Puck temperature during a 30 s shot | ±0.5 °C |
+| Pressure tracking | ±0.2 bar steady; ≤ 0.5 bar overshoot on 0→9 bar step |
+| Every fault scenario | Reaches its safe state within its deadline |
+| State transitions covered by tests | 100 % |
+| `crates/control` hardware independence | No HAL in `cargo tree` |
+
+---
+
+### P2 — Drivers and sim-on-target
+
+**Goal:** Every driver is proven on real parts on the bench. The real firmware runs on the Blackpill against the simulated machine.
+**Window:** Dec 15–29 · **Depends on:** P0, P1 (types)
+
+| ID | Task |
+|---|---|
+| P2.1 | Peripheral allocation (below). Pins are committed to `docs/machine/pinout.md` only when wired. |
+| P2.2 | Drivers with mock tests: `max6675`, `ads1015`, `xdb401` (pure math, ratiometric), `dac` (model per §9), `fg304` (speed + tacho capture), `ws2812` (+ level shifter), rocker inputs (debounced), outputs (heater SSR, relay, solenoid SSR) |
+| P2.3 | `firmware/machine`: Embassy tasks, IWDG, boot self-test, defmt telemetry, settings store (§4.6); `sim` feature runs `crates/model` on-chip in place of sensors |
+| P2.8 | **Relief-valve self-test** service mode (D-054): owner-only, started locally, boiler below 40 °C, steam knob closed, no portafilter; ramps to L-23, logs the opening pressure, pass = 11.0 ± 0.3 bar |
+| P2.4 | Bench verification: TC in a hot-water mug vs a reference thermometer; ADS1015 with AD3-injected voltages; DAC output vs multimeter; tacho with an AD3 square wave |
+| P2.5 | Dummy-load tests: heater SSR switching a ~1.3 kW resistive load (kettle) for 30 min; solenoid triac module on the real solenoid coil |
+| P2.6 | `tools/rtt-log`: probe-rs RTT → CSV, and `tools/plot` |
+| P2.7 | ESP32-C3 bring-up: `firmware/coproc` skeleton, UART link with `proto`, error-injection test |
+
+**Peripheral allocation (preliminary):**
+
+| Function | STM32F411 peripheral | Notes |
+|---|---|---|
+| ESP32-C3 link | USART1 (PA9/PA10) | ROM bootloader port → OTA reflash (verify AN2606, §9) |
+| Boiler TC + bead TC (measurement) | SPI1 + 2 CS | MAX6675 ×2 (read ≤ 4 Hz), read-only |
+| Pressure ADC + pump DAC | I2C1 | ADS1015 @ 0x48 (A0 sensor, A2 5 V rail, A1 reserved); DAC address per model |
+| Tacho | Timer input capture | 10 kΩ / 20 kΩ divider (5 V → 3.33 V), D-052 |
+| Heater SSR · solenoid module | GPIO ×2 | Pull-downs |
+| Rockers (brew, steam) | GPIO + EXTI ×2 | Debounced; low-voltage after rewiring |
+| RGB LEDs | SPI MOSI or timer PWM + DMA | 3× addressable; level shifter if 5 V data |
+| Debug | SWD + RTT | Port routed to an accessible spot (D-043) |
+
+| Go/no-go | Target |
+|---|---|
+| Drivers | All mock tests pass |
+| TC accuracy | ±1 °C vs reference at ~25 °C and ~90 °C |
+| Pressure chain | Voltage→counts error ≤ 2 counts across 0.5–4.5 V |
+| DAC | ±10 mV of command |
+| Tacho | RPM within ±1 % of injected frequency |
+| Sim-on-target | 30-min scenario run, zero watchdog resets, control-loop jitter < 1 ms |
+| Watchdog | Forced hang → heater SSR off within IWDG period (hardware observed) |
+| SSR thermal | Heatsink temperature stable and within SSR rating after 30 min at ~11 A |
+| UART link | 0 undetected corrupt frames in 10⁶ frames with injected errors |
+
+---
+
+### P3 — Shadow mode and fit check
+
+**Goal:** Real data from the stock machine, read-only and reversible, to fit the models. Physical layout settled.
+**Window:** Dec 30–Jan 4 (optionally before the trip, if parts arrive by ~Dec 18) · **Depends on:** P2
+
+| ID | Task |
+|---|---|
+| P3.1 | Install sensors without changing stock behavior: M4 TC clamped to the boiler wall (Kapton-isolated); bead TC on the group (P3.7); XDB401 tee'd into the stock pump line. Logger: Blackpill → RTT → Mac. |
+| P3.2 | Log: cold warm-up · idle cycling · ≥ 10 shots with the **basket probe** · ≥ 3 steam sessions incl. a **knob-closed steam heat-up** (hydraulic pressure rise) · back-to-back shots |
+| P3.3 | Map internal temperatures during a long steam session at the planned PSU, pump, fuse, controller and LED locations |
+| P3.4 | Fit `crates/model` parameters; tune the L-09 heating-rate thresholds; measure the stock puck offset |
+| P3.5 | Physical fit: measure the chassis for CAD; place FG304, filter, PSU, controller, SSR, cutout |
+| P3.6 | Photograph and document stock wiring (as-found) in `docs/reference/gaggia-stock.md`; inspect crimps (prior fuse failures) |
+| P3.7 | **Group-head lag:** clamp the bead TC to the group during warm-ups and back-to-back shots; record how far the group trails the boiler once Ready (D-055) |
+| P3.8 | **Wear-part survey** (known symptoms: leak around the group during shots, hiss in steam mode with the knob closed, history of blown fuses, and a 185 °C thermostat used in the steam circuit): locate each leak (portafilter seam vs boiler/group joint; wand tip, drip tray, tank return, boiler joint); inspect the boiler gasket for mineral trails; refit the stock 145 °C steam thermostat until cutover |
+
+| Go/no-go | Target |
+|---|---|
+| Data logged | ≥ 1 cold warm-up, ≥ 10 shots, ≥ 3 steam sessions |
+| Model fit | Simulated warm-up matches logged within 1.5 °C RMS |
+| Internal temperatures | All planned components within ratings at their locations (FG304 ≤ 40 °C ambient at max torque, or placement changed) |
+| Reversibility | Machine stock-functional after every session |
+| Layout | Placement drawing agreed |
+
+---
+
+### P4 — Pump test rig
+
+**Goal:** Pressure and flow control fully tuned and calibrated off the machine.
+**Window:** Dec 31–Jan 9 · **Depends on:** P1, P2
+
+```mermaid
+flowchart LR
+  T[(Bucket)] --> F[10 µm filter] --> P[FG304] --> CV[Check valve] --> X((Tee))
+  X --> OPV[Relief 11 bar] --> T
+  X --> PS[XDB401]
+  X --> RG[Reference gauge]
+  X --> NV["Needle valve<br/>(puck simulator)"] --> T
+```
+
+| ID | Task |
+|---|---|
+| P4.1 | Build the rig with final fittings; flush all plumbing **before** connecting the pump |
+| P4.2 | **Sanitize the FG304:** 80 °C water circulated ≥ 20 min, then discarded (FG304 manual, D-022) |
+| P4.3 | Cross-check the pressure sensor against the reference gauge at 0, 3, 6, 9 and 11 bar (D-061): catches gross errors (wrong range, divider, wiring). XDB401 factory calibration is used as-is, with ratiometric correction; only the zero offset is stored |
+| P4.4 | Set the relief valve at 11.0 bar, then verify it with the P2.8 self-test (3 runs) |
+| P4.5 | Check-valve hold test |
+| P4.6 | Flow calibration table: RPM × pressure → mL/s vs weighed output |
+| P4.7 | Tune pressure and flow loops; puck-erosion disturbance test (open the needle mid-shot) |
+| P4.8 | Run the default profile and pre-infusion variants |
+| P4.9 | Fault tests: empty bucket (L-13), tacho line cut (L-14), needle closed (L-01/L-02) |
+
+| Go/no-go | Target |
+|---|---|
+| Pressure sensor vs reference gauge | Agree within the gauge's stated accuracy (±0.3 bar class), 1–11 bar |
+| Relief valve opening | 11.0 ± 0.3 bar |
+| Check valve | < 0.5 bar decay in 60 s from 9 bar, pump stopped |
+| Flow estimate | ±10 % of weighed output, 2–9 bar |
+| Pressure step 0→9 bar | Settles within ±0.2 bar in < 1.5 s, overshoot ≤ 0.5 bar |
+| Erosion disturbance | Held within ±0.3 bar |
+| Dry run | Detected per L-13; pump never exceeds L-01 with the needle closed |
+
+---
+
+### P5 — Cutover and commissioning → first espresso
+
+**Goal:** One install session that turns the stock machine into GaggiaMod v1 and pulls dialed-in espresso.
+**Window:** prep Jan 5–11 · cutover Jan 12–17 · **first espresso target Jan 14–17** · **Depends on:** P3, P4
+
+**Prep (Jan 5–11):**
+
+| ID | Task |
+|---|---|
+| P5.1 | KiCad schematic of the complete mains + low-voltage system (`hardware/schematics/`) |
+| P5.2 | Controller on perfboard in the redesigned ASA housing; harness with labeled connectors |
+| P5.3 | Print all redesigned 3D parts in ASA/PETG (D-032) |
+| P5.4 | `docs/machine/commissioning.md`: step-by-step cutover checklist with expected results |
+| P5.5 | Measure the heater resistance (§9); decide the fuse rating (D-025) |
+| P5.6 | Rollback kit: bag and label the stock thermostat, wiring and pump |
+
+**Cutover:**
+
+| ID | Task |
+|---|---|
+| P5.6a | **Refresh wear parts while the machine is open:** group gasket (thickness matched to the precision basket), shower screen, boiler gasket, steam valve seals; descale (lactic acid) and inspect the boiler interior |
+| P5.7 | Mains rework per schematic: fuses on ceramic blocks / high-temp crimps, cutout (if fitted), heater SSR, solenoid module, PSU; re-crimp every boiler connection |
+| P5.8 | Plumbing: filter, FG304, check valve, tee (relief valve + XDB401), PTFE runs |
+| P5.9 | Earth continuity and insulation check **before first power** |
+| P5.10 | **Cold leak test** at 11 bar for 10 min, with the heater disabled |
+| P5.11 | First power with the heater disconnected: I/O checks, rockers, LEDs, pump, solenoid |
+| P5.12 | **Exercise every safety layer:** IWDG hang → heater off · TC unplug (F03) · over-temp via a test build with a lowered threshold (F01) · stuck-SSR injection in test mode (F04) · over-pressure (F06) · relief-valve self-test on the cold, installed machine (P2.8) |
+| P5.13 | Supervised first heat-up; tune the temperature loop on the real boiler |
+| P5.14 | **Puck-temperature calibration** with the basket probe (separate bead TC on TC channel 2 temporarily) |
+| P5.15 | First shots; dial in the default profile; record in the shot log |
+
+| Go/no-go | Target |
+|---|---|
+| Earth continuity | < 0.1 Ω chassis → plug earth |
+| Insulation | No measurable mains-to-chassis leakage (MΩ range) |
+| Cold leak test | No drips; < 0.2 bar drop in 10 min at 11 bar |
+| Safety layers | Each exercised once; correct fault code and safe state |
+| Puck temperature | ±0.5 °C of setpoint through a 30 s shot, 3 consecutive shots |
+| Pressure tracking at 9 bar | ±0.2 bar |
+| Espresso | 5 dialed-in shots worth drinking (subjective, logged) |
+| FG304 brown wire | Capped and insulated; black-to-brown continuity reads open (D-051) |
+| Rollback kit | Bagged and labeled |
+
+---
+
+### P6 — Steam
+
+**Goal:** Strong, sustained, safe steam; hot water; clean return to brewing.
+**Window:** Jan 19–25 · **Depends on:** P5
+
+| ID | Task |
+|---|---|
+| P6.1 | Tune steam pressure control (L-05) and the 155 °C cap |
+| P6.2 | Water injection: trigger on falling pressure (knob open), volume budget (L-16) |
+| P6.3 | Steam heat-up with a full boiler: hydraulic-lock handling (L-17) and "purge wand" status |
+| P6.4 | Cooldown: brew lockout (L-22), cooling flush on the brew rocker |
+| P6.5 | Hot water mode |
+| P6.6 | RGB status patterns for all states and faults |
+
+| Go/no-go | Target |
+|---|---|
+| Continuous steaming | Pressure ≥ target − 0.3 bar for 45 s |
+| Knob closed in steam mode, 15 min | Max temperature ≤ 155 °C; pressure ≤ P_sat(155 °C); no fault |
+| Boiler water | Injection within budget; no wet, spitting steam |
+| Steam → brew | Ready within an agreed time with a cooling flush (measured, recorded) |
+| Milk | Latte-art-quality microfoam in a 600 mL pitcher (subjective) |
+
+---
+
+### P7 — Connectivity
+
+**Goal:** Phone and tablet features layered on top, with zero effect on standalone operation.
+**Window:** Jan 26–Feb 1 · **Depends on:** P5
+
+| ID | Task |
+|---|---|
+| P7.1 | `firmware/coproc`: Wi-Fi provisioning via its own setup access point; mDNS `gaggia.local` |
+| P7.2 | HTTP + WebSocket server; live status stream |
+| P7.3 | `web/` (vanilla, single bundle): status · profiles editor · settings · shot log · export/import |
+| P7.4 | **Roles:** owner (login, everything) · approved devices (warm-up, profiles, logs) · guests (time-limited: warm-up, status, shot guide). **No remote brewing for anyone** (D-044). |
+| P7.5 | Guest NFC sticker (NTAG) → guest page + "pull the perfect shot" guide written from P5 dial-in notes |
+| P7.6 | Time sync (NTP via Wi-Fi); schedules; remote wake with boiler-fill check |
+| P7.7 | Shot log ring buffer (≈ 200 shots) with CSV export |
+| P7.8 | OTA: ESP32-C3 dual-slot with auto-rollback; Blackpill via its UART ROM bootloader driven by the C3 |
+| P7.9 | Nexus 7: Fully Kiosk as default launcher, pointed at `gaggia.local` |
+
+| Go/no-go | Target |
+|---|---|
+| Standalone regression | Full P5/P6 behavior with the ESP32-C3 unplugged |
+| Roles | Tests prove guests and devices cannot change settings or brew |
+| Scheduled warm-up | Ready within ±2 min of the scheduled time |
+| OTA | 10 updates per chip incl. a deliberately broken image → automatic rollback |
+| Shot log | 200 shots stored; CSV opens in a spreadsheet |
+| Settings | Export → factory reset → import restores identical behavior |
+
+---
+
+### P8 — GaggiaScale (stretch, except the fixes)
+
+**Goal:** An accurate standalone scale that also connects to the machine.
+**Window:** fixes any time; integration Jan 26–Feb 8 · **Depends on:** P0 (fixes), P7 (BLE link)
+
+| ID | Task | Tier |
+|---|---|---|
+| P8.1 | Persistence: add schema version + CRC-32; surface flash-write failures (§4.6) | Required |
+| P8.2 | `embedded-hal-mock` tests for the HX711 driver (shift-in, sign extension, gain pulses, power-down) | Required |
+| P8.3 | Split `runner/src/main.rs` (826 lines) into task modules | Required |
+| P8.4 | Move `load-cell` and `hx711` into `crates/drivers/` | Required |
+| P8.5 | Accuracy: OIML **M1 500 g** reference weight; insulating pad against portafilter heat; decide on the 200 g cell (workflow change, D-047) | Stretch |
+| P8.6 | NAU7802 driver + **A/B test vs HX711** on the same cell and mechanics; choose by data | Stretch |
+| P8.7 | One-OLED UI details | Stretch |
+| P8.8 | BLE GATT service; ESP32-C3 central; weight relayed to the Blackpill | Stretch |
+| P8.9 | Stop-at-weight: predictive cut-off using measured drip lead time | Stretch |
+
+| Go/no-go | Target |
+|---|---|
+| A/B report | Written; chip chosen by measured noise and drift |
+| Accuracy | ±0.1 g at 18 g and 36 g vs M1 weights |
+| Thermal drift | ≤ 0.2 g over a 40 s shot with a hot cup |
+| BLE latency | p95 ≤ 150 ms; reconnect ≤ 3 s |
+| Stop-at-weight | ±0.5 g of target over 10 shots |
+
+---
+
+### P9 — Hardening and v1.0
+
+**Goal:** Prove it, document it, tag it.
+**Window:** Feb 2–8 · **Depends on:** P6, P7
+
+| ID | Task |
+|---|---|
+| P9.1 | Stress session: 30 shots + 3 steam sessions |
+| P9.2 | Fault-injection campaign on the installed machine (all of §5.3 that can be safely induced) |
+| P9.3 | All §14 documents current; technical references updated; KiCad matches as-built |
+| P9.4 | Retrospective → v1.1/v2 plan (PCB) as a roadmap MINOR revision |
+| P9.5 | Tag `v1.0.0` |
+
+| Go/no-go | Target |
+|---|---|
+| Stress session | Zero unexplained faults |
+| §1.4 definition of done | All checked |
+
+---
+
+### 7.10 Travel week kit (Dec 23–29)
+
+**Bring (carry-on):** MacBook · Blackpill + WeAct debugger + USB cables · XIAO ESP32-C3 + antenna · **Analog Discovery 3** (scope, logic analyzer, signal source) · breadboard + jumpers · small multimeter · MAX6675 + spare TC · ADS1015 · 3 addressable LEDs + level shifter · optional: nRF52840 + NAU7802 + load cell, USB-C soldering iron. Battery packs in the carry-on.
+
+**Leave home:** FG304, 24 V PSU, anything mains, plumbing, XDB401.
+
+**Work plan:** finish P1 scenarios · P2 sim-on-target · `web/` skeleton against simulated telemetry · KiCad schematic draft · CAD redesign in Fusion 360.
+
+---
+
+## 8. Parts and procurement
+
+### 8.1 In hand
+
+| Part | Notes |
+|---|---|
+| STM32F411CEU6 Blackpill (WeAct v3.1) + WeAct Mini Debugger | Controller |
+| XIAO ESP32-C3 + U.FL antenna | Co-processor |
+| Fluid-o-Tech FG304XD0PT10000 | **Food-certified (NSF)**; 300–5000 RPM; 0.3 mL/rev; 12 bar max. Model code: 316L housing (X) · **2× 1/8" NPT female ports (D)** · no internal relief valve (0) · PEEK gears, 120 °C (P) · PTFE static seals (T) |
+| XDB401, 0–1.2 MPa, 0.5–4.5 V | Pressure |
+| ADS1015 | Pressure ADC |
+| DAC module(s) | Model to confirm (§9) |
+| ZGT-40DA SSR + heatsink | Heater; preconditioned |
+| Relief valve, brass, adjustable | From another espresso brand; previously opened at ~12 bar → reset to 11 |
+| M4 K-type thermocouple, **ungrounded** (verified) | ×1 |
+| 184 °C thermal fuses (10 A / 250 V) + spares | Rating vs heater current: §9 |
+| PTFE tubing, fittings | Final fitting set per D-021 |
+| Addressable LEDs | Model to confirm (§9) |
+| Power supplies (bench + others) | Machine PSU choice: §9 |
+| Nexus 7 (2013), LineageOS 14.1, Fully Kiosk | Tablet |
+| MAX6675 board(s) · level shifters · Songle SRD-05VDC relay board (10 A) · RobotDyn AC dimmer (triac, 1 A) · 24 V 4 A / 5 V 1 A power supply | MAX6675 = TC amplifier (D-058); dimmer = solenoid switch (D-059); relay = test rig only; supply pending V-15 |
+| Logic and driver stock: BSS138 (SOT-23, ×100) · IRLZ44N / IRFZ44N · PC817 · ULN2003/2803 · LM324/339/358/393 · NE555 · 74HC/74LS assortment · LP5907 LDO | Heater SSR input driven through a BSS138 low-side switch from 5 V (ZGT-40DA input wants > 3 V with margin) |
+| NFC stickers · 500 g test weight (uncertified) · ASA/PETG filament | Weight: check against a second scale before trusting it to ±0.1 g |
+| GaggiaScale hardware: nRF52840 (nice!nano clone), HX711, NAU7802, 1 kg cell, SSD1306 | Scale |
+| Eureka Atom 65, precision basket, WDT, old 58 mm basket | Prep / basket probe |
+| Bench: Siglent SDS1104X-E, Analog Discovery 3, SPD1168X, multimeter | |
+
+### 8.2 To order (P0.4: order everything now; holiday shipping)
+
+Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
+
+| # | Part | Spec | Needed by |
+|---|---|---|---|
+| 1 | Check valve ×1 *(ordered 12-09)* | **316 stainless, spring poppet, soft seat (EPDM or FKM, not NBR)**, **1/8" NPT male × 1/8" NPT male** (inlet male into the pump port, outlet male into a F×F×F tee; M×F versions flow the wrong way for this layout), cracking 1–5 psi, rated ≥ 300 psi, seals ≥ 120 °C | P4 (Dec 31) |
+| 2 | Needle valve *(ordered 12-09)* | Stainless or brass, ≥ 20 bar, fine low-flow control, **1/8" or 1/4" NPT** | P4 |
+| 3 | Inlet filter *(ordered 12-09)* | 10 µm, large area; in-tank pickup element (or generous inline), barb to suit the suction tube | P4 |
+| 4 | Reference pressure gauge *(ordered 12-09)* | 0–200 psi (0–14 bar), glycerin-filled, lower mount, 1/8" NPT; ±2 % class is enough (D-061) | P4 |
+| 5 | PTFE thread paste *(ordered 12-09)* | NSF-61 (drinking-water) rated | P4 |
+| 6a | XDB401 port adapter *(ordered 12-09)* | **1/8" NPT male × G1/4 female**, flat sealing face; seal the sensor with its O-ring or a bonded washer, no paste on the G thread (sensor thread G1/4, to confirm in V-14) | P4 |
+| 6 | Compression fittings for PTFE tube | Tee → boiler line only (reuse the stock PTFE line if its fittings suit; V-14 boiler inlet). Rig needs none: every pressurized joint is threaded; suction and returns use Toyox TSI-6 silicone | P5 |
+| 6b | Spring hose clamps, stainless *(ordered 12-09)* | For TSI-6 silicone (6.3 × 12.3 mm) on 1/4" barbs: 11–13.5 mm range (relaxed ID ≈ 11 mm) | P4 |
+| 7 | MAX6675 board | Only if fewer than 2 (+1 spare) in hand | P2 (Dec 15) |
+| 8 | Bead K-type TC ×1 *(ordered 12-09)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
+| 12 | 74AHCT125 level shifter *(in hand: SN74AHCT125N ×6)* | Powered from 5 V; LED data through one buffer, OE tied low; V-03 closed for the shifter | P2 |
+| 13 | Buck converter 24 → 5 V | Only if the dual-output 24 V 4 A / 5 V 1 A supply in hand is not used (V-15) | P2 |
+| 14 | Wear-part kit (Classic Pro) *(ordering)* | Group gasket (8.5 mm stock; check basket fit), shower screen, boiler gasket, steam valve seal kit | P3.8 survey → P5 |
+| 15 | 24 V enclosed PSU | Only if the 24 V 4 A / 5 V 1 A supply fails V-15 (certification, enclosure, heat) | P5 (Jan 5) |
+| 16 | Thermal fuses 184 °C / 15 A | In hand: SF184E 184 °C **10 A** ×10 (plus the 185 °C cutout). Buy 15 A only if V-01 shows heater current > 10 A (1350 W nominal ≈ 11.25 A, so likely) | P5 |
+| 17 | *(recommended)* Manual-reset cutout | NC, M4 stud, **170 °C, 16 A** (trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand; D-060) | P5 |
+| 18 | Mains wiring kit *(in hand except ceramic terminal blocks: ordering)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
+| 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
+| 23 | *(optional)* Inch 60° thread-pitch gauge | Includes 27 TPI; for identifying future fittings | — |
+| 24 | Bottomless portafilter, 58 mm, Gaggia Classic lugs *(ordering)* | Diagnosing channeling | Dial-in |
+
+---
+
+## 9. Open verification checks
+
+| # | Check | Method | Needed by | Status |
+|---|---|---|---|---|
+| V-01 | Heater resistance → current (120 V ÷ R) vs 10 A fuse rating | Multimeter, machine unplugged | P5.5 | Open |
+| V-02 | XDB401 media/operating temperature rating | Datasheet | P3 | Open |
+| V-03 | Addressable LED model (data voltage, temperature rating) | Part marking | P2 | Open |
+| V-04 | DAC model, interface, output range | Part marking | P2 | Open |
+| V-05 | Which PSUs exist; bench vs machine | Inventory | P0 | Open |
+| V-06 | FG304 port thread | Model code position 5 = D | — | ✅ Closed: 1/8" NPT female |
+| V-14 | Thread register. **Known NPT (order records):** brass tees (F×F×F, street F×M×F), caps, 1/4" F → 1/8" M reducers, brass and stainless 1/4" barbs. **Sensor:** XDB401 likely G1/4 (BSPP, 19 TPI, ≈13.2 mm, flat sealing shoulder; confirm vs 1/4" NPT: 18 TPI, tapered). **Still to identify:** relief valve (other espresso brand; check its 1/4" thread: 18 TPI = NPT, 19 = BSP), Gaggia boiler inlet fitting | 26/28 Whitworth + 0.9/1.0 mm blades (between = NPT 27 TPI; 28 exact = BSP) · calipers on male threads (NPT ≈ 10.2–10.4 mm, BSP ≈ 9.5–9.8 mm) · female ports: thread in a known NPT male (your confirmed stainless barb) by hand, ≈4–5 turns = NPT | P0 | Open |
+| V-15 | 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A) | Label / datasheet; P3.3 temperature map | P3 | Open |
+| V-13 | NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks** | Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body | — | ✅ Closed |
+| V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | Open |
+| V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open |
+| V-09 | Stock fuse location and wiring; cause of prior fuse failures | Inspection in P3 | P3 | Open |
+| V-10 | Hot-water behavior on the stock machine (rocker combination) | Observe in P3 | P3 | Open |
+| V-11 | FG304 food certification | Confirmed by owner | — | ✅ Closed |
+| V-12 | XDB401 range | 0–1.2 MPa confirmed | — | ✅ Closed |
+
+---
+
+## 10. Calibration register
+
+| Item | Method | Stored | Phase |
+|---|---|---|---|
+| Pressure zero (+ ratiometric); gain = factory | Zero at atmosphere; gauge cross-check (D-061) | Settings (flash) | P4 |
+| Flow slip table (RPM × bar → mL/s) | Weighed output on rig | Settings | P4 |
+| Pump DAC → RPM | Tacho vs command sweep | Settings | P4 |
+| Puck temperature offset | Basket probe vs side TC | Settings | P5 |
+| TC heating-rate thresholds | Shadow-mode logs vs boiler model | Constants (L-09) | P3 |
+| Boiler model parameters | Shadow-mode fit | `crates/model` constants | P3 |
+| Drip lead time (stop-at-weight) | Shots with scale | Settings | P8 |
+| Scale counts/gram, zero | M1 weight wizard | Scale flash | P8 |
+| Steam injection budget | Steam sessions | Constant (L-16) | P6 |
+
+---
+
+## 11. Risk register
+
+| # | Risk | L | I | Mitigation |
+|---|---|---|---|---|
+| R-01 | Holiday shipping delays parts | H | H | Order Dec 9; software phases (P1/P2) don't need them; slack rule (§6.3) |
+| R-02 | Heater current exceeds fuse rating → nuisance trips (fuses in hand are 10 A; heater ≈ 11.25 A nominal; possible cause of past blown fuses) | M | M | V-01 before P5; 15 A fuses if needed |
+| R-03 | Internal heat exceeds FG304 / PSU / LED ratings | M | H | P3.3 temperature map; placement; ventilation |
+| R-04 | XDB401 over-temperature on the boiler side | M | M | V-02; PTFE thermal buffer loop if marginal |
+| R-05 | Hydraulic lock in steam heat-up causes faults or relief-valve venting | M | M | L-17 logic; observed in P3, verified P6 |
+| R-06 | Stuck SSR | L | H | L-11 alarm + thermal backstop (D-062); never leave the power rocker on unattended until P7 notifications work |
+| R-07 | Scope creep delays espresso | M | H | Scope tiers (§2); slack only from P7/P8 |
+| R-08 | Embassy / esp-hal version churn | M | M | Pin versions in P0; CI builds every target |
+| R-09 | Galvanic / dezincification over years | L | M | D-021 fittings; DZR / lead-free brass; annual inspection |
+| R-10 | Mains wiring error at cutover | L | H | Schematic, checklist, continuity/insulation tests, supervised heat-up |
+| R-11 | Fit inside chassis tighter than expected | M | M | P3.5 measurement before CAD |
+| R-12 | BLE latency spoils stop-at-weight | L | M | Predictive stop; latency go/no-go in P8 |
+| R-13 | Public repo leaks secrets | L | H | D-006 policy + `.gitignore` + review |
+
+*L = likelihood, I = impact.*
+
+---
+
+## 12. Backlog
+
+| Item | Tier | Notes |
+|---|---|---|
+| Inlet vacuum sensor on spare ADS1015 channel | v1.1 | Empty tank / filter clog in ~200 ms; filter-change reminder (FG304 manual: clean at > 0.1 bar vacuum) |
+| Backflush routine | v1.1 | Pump pulsing against a blind basket within L-01 |
+| Flow-profile library + profile sharing | v1.1 | |
+| Custom controller PCB | v2 | From the P5 KiCad schematic |
+| Descale routine (lactic acid only; aluminium boiler) | v2 | |
+| VL53L0X reservoir level | Backlog | Refill indication only |
+| GaggiaScale grinder-dose calibration mode | Backlog | From GaggiaScale planned features |
+| GaggiaScale auto-start timer on first drip | Backlog | |
+| GaggiaScale 200 g cell + overload stop | Backlog | Pending P8.5 decision |
+| Usage-learned pre-heat schedule | Backlog | |
+
+---
+
+## 13. Decision log
+
+All decisions accepted 2026-12-08 unless noted. Full records live in `docs/decisions/D-###.md` (created in P0.3); this index is authoritative.
+
+### Process
+
+| ID | Decision | Supersedes |
+|---|---|---|
+| D-001 | `ROADMAP.md` is the single source of truth; change control per §0.2 | Old `ROADMAP.md`, `soul.md` files |
+| D-002 | Engineering standard (§4) adopted from GaggiaScale | — |
+| D-003 | Claude implements; Jesse owns design, edge cases, features, acceptance | Teaching-mode rules in `soul.md` |
+| D-004 | One repository at the top-level `Gaggia/` folder; per-target workspaces; GaggiaScale merged with history | Separate `ble-scale` repo; nested repo layout |
+| D-005 | Superseded docs are deleted (git history keeps them) | — |
+| D-006 | No secrets in git; `secrets.local.toml` is git-ignored | — |
+
+### Architecture
+
+| ID | Decision | Supersedes |
+|---|---|---|
+| D-007 | Blackpill is the sole control and safety authority; the coproc only sends requests | — |
+| D-008 | Standalone-first: full function without phone, tablet or scale | — |
+| D-009 | Stealth: stock rockers; power rocker stays the mains kill; brew/steam rockers become low-voltage inputs | — |
+| D-010 | XIAO ESP32-C3 runs custom Rust firmware (esp-hal + Embassy) | ESP8266 / ESP-01, AT-command firmware |
+| D-011 | Shared `crates/proto`; postcard + COBS + CRC-16 over UART | — |
+| D-012 | Connectivity after espresso (P7) | "Wi-Fi first" Phase 1 |
+| D-013 | Development order: host sim → sim-on-target → shadow mode → pump rig → single cutover | — |
+| D-014 | STM32F411 has no DAC; pump speed via external DAC | "STM32 DAC sufficient" claim in old docs |
+| D-015 | Toolchain and Embassy updated to current in P0 | Embassy 0.1 / executor 0.6 |
+| D-049 | Single cutover, no interim temperature-only install | — |
+
+### Hydraulics
+
+| ID | Decision | Supersedes |
+|---|---|---|
+| D-016 | FG304 gear pump with a check valve between pump and boiler | Stock Ulka |
+| D-017 | Pressure sensor and relief valve on the boiler side of the check valve | — |
+| D-018 | Relief valve 11.0 bar; firmware brew ceiling 10.0 bar | Relief valve ~12 bar; "software limit 12 bar" |
+| D-019 | XDB401 0–1.2 MPa via ADS1015 with ratiometric 5 V correction | "0–12 MPa" in old test-rig code |
+| D-020 | 10 µm large-area inlet filtration (in-tank preferred) | "Skip the pre-filter" |
+| D-021 | Wetted path: metal fittings + PTFE; silicone suction-side only; stainless/plastic at FG304 ports; nothing new into the aluminium boiler | Barb + clamp test-rig plumbing |
+| D-022 | FG304 sanitized (80 °C, ≥ 20 min, discard) before food use | — |
+
+### Thermal, electrical and safety
+
+| ID | Decision | Supersedes |
+|---|---|---|
+| D-023 | Two ungrounded M4 K-type TCs (side = control, top = cross-check) on MAX31855 ×2 *(superseded by D-058 and D-060)* | Single TC on MAX6675; stock steam thermostat |
+| D-024 | Six-layer safety stack (§3.4) incl. stuck-SSR detection; 184 °C fuses as the hardware last line *(relay removed by D-062)* | "185 °C resettable switch as safety" note |
+| D-025 | Fuse current rating must exceed measured heater current (15 A parts if needed) | — |
+| D-026 | High-temperature terminations near the boiler (ceramic blocks / high-temp crimps); no WAGO, no soldered fuses | — |
+| D-027 | 3-way solenoid driven by its own SSR with snubber; stock valve kept *(switch choice superseded by D-059)* | Brew switch switching pump + solenoid together |
+| D-028 | Enclosed certified 24 V PSU + 5 V supply inside the machine (dual-output unit in hand, pending V-15); FG304 wiring rules (§3.3) | Bench supplies |
+| D-029 | Fail-safe defaults: pull-downs, IWDG *(relay clause removed by D-062)* | — |
+| D-030 | Three addressable RGB status LEDs behind the rockers; patterns TBD | Stock neon lamps |
+| D-031 | v1 on perfboard; KiCad schematic before cutover; custom PCB in v2 | Stripboard / breadboard final build |
+| D-032 | All 3D parts redesigned in ASA/PETG | Existing PLA-era prints |
+| D-050 | Cold leak test before first heat; first heat-ups supervised | — |
+| D-051 | FG304 `0V` (brown) left unconnected: with one 24 V PSU and a common-ground 5 V (non-isolated buck or the dual-output supply), logic GND is PWR_GND, and joining brown to it is forbidden by the manual. Speed linearity (> ±5 %) is irrelevant because speed is closed-loop on tacho | Old test-rig wiring (brown to logic GND) |
+| D-052 | Divider standard: 10 kΩ / 20 kΩ for 5 V signals, 10 kΩ / 27 kΩ for the XDB401; pressure resolution ≈ 8.2 mbar per ADS1015 count | 10 kΩ / 27 kΩ on TACHO (3.65 V, over the 3.6 V limit); "6 mbar/count" figure |
+| D-053 | FG304 DIRECTION hard-wired forward; no reverse function. The check valve blocks backflow, so reversing only pulls a vacuum on the pump outlet, and a stray reverse would starve the boiler. Pressure release at shot end is the 3-way solenoid's job | Green wire "LOW = CW (default)" / GPIO-controlled direction |
+| D-054 | Relief-valve self-test as a firmware service mode (P2.8, L-23). The relief valve sits downstream of the check valve, so the pump can pressurize it through the check valve against the closed solenoid and steam knob | Manual bike-pump test only |
+| D-055 | No permanent brew-head sensor in v1. The GCP boiler bolts directly to the group, the boiler TCs track it closely, and P5 calibrates the puck offset. P3.7 measures the real lag; a group surface TC is added in v1.1 only if it exceeds 2 °C at Ready. A water-path probe is rejected (drilling, leak point, wiring in the hottest wettest spot) | — |
+| D-056 | *(Superseded by D-057)* Thread standard: 1/8" NPT at the two FG304 ports only (stainless, verified 27 TPI); 1/8" BSP everywhere downstream; a single stainless NPT × BSP transition at the pump outlet. NPT seals on the threads (no washer) | Unverified "1/8" fittings installed in the pump |
+| D-057 | Threads are measured, not assumed: NPT is confirmed only at the FG304 ports (model code D + gauge). Every other port (tee, relief valve, check valve, boiler inlet) is identified with the thread gauge and calipers in P0 and recorded in `docs/reference/parts.md`; adapters are added only where two identified standards meet | D-056 (assumed BSP for everything downstream) |
+| D-058 | MAX6675 (in hand) for the boiler TC and the measurement bead in v1: 0.25 °C steps, ≈4 Hz, plenty for a boiler with multi-second dynamics. It detects an open thermocouple but not a short; the heating-rate check (L-09) and the cutout (D-060) cover a sensor reading low. MAX31855 stays an optional upgrade | D-023 amplifier (MAX31855) |
+| D-059 | 3-way solenoid switched by the RobotDyn AC dimmer module (in hand), driven fully on/off with no phase control: triac + opto-isolation, ≈0.1 A coil is well within 1 A. Verify a snubber is present (add an RC snubber if not). The Songle 10 A relay is **not** used for the heater (below the ≈10.8 A load); it may serve on the test rig | D-027 switch (separate SSR) |
+| D-062 | **No shut-off relay** (owner decision). The ZGT-40DA SSR is the only heater switch. A stuck-on SSR is detected (L-11) and alarmed, but the disconnect is thermal: the manual-reset cutout on the boiler if fitted (D-060), then the 184 °C fuses in series (as stock). Trade-off accepted: a stuck SSR now ends at the cutout temperature instead of 165 °C; with a 185 °C cutout the boiler reaches ≈10 bar (P_sat) before tripping, so a 170 °C cutout (≈7 bar) is recommended. Same protection level as the stock machine | D-024 / D-029 relay clauses |
+| D-060 | **One boiler thermocouple** (ungrounded M4, side port) for control, as in Gaggiuino. Top port: manual-reset cutout (185 °C in hand; 170 °C recommended, ≈7 bar vs ≈10 bar at trip). The cross-check becomes a firmware heating-rate plausibility check (L-09). Accepted gap: a TC that slowly reads low is caught only by the cutout. One bead TC (on the second MAX6675) is a measurement tool for puck temperature and group lag, not a control sensor | D-023 second TC; option A/B |
+| D-061 | Brew pressure is dialed in by taste; what matters there is repeatability, which the XDB401 provides on its own. The reference gauge is an independent cross-check, not a calibration standard: it catches gross sensor-chain errors and sets the relief valve (L-03), where a wrong number is a safety issue. A ±2 % class gauge is sufficient | P4.3 five-point calibration to ±0.2 bar |
+
+### Control and behavior
+
+| ID | Decision | Supersedes |
+|---|---|---|
+| D-033 | Profiles mix pressure and flow phases in v1; default = flow-limited pre-infusion → 9 bar | "Flat 9 bar only" |
+| D-034 | Flow estimated from tacho with a rig-calibrated slip table | — |
+| D-035 | Brew temperature calibrated to the puck (basket probe) | Boiler-wall setpoint |
+| D-036 | Heater feed-forward at shot start | — |
+| D-037 | Steam controlled on boiler pressure (default 2.0 bar), 155 °C cap, 100 % heat below target, injection with budget | Stock 145 °C steam thermostat cycling |
+| D-038 | Shot end: pump stop → hold (L-20) → solenoid release (FG304 manual) | — |
+| D-039 | Hot water mode retained | — |
+| D-040 | Dry run: software detection in v1; inlet vacuum sensor v1.1; VL53L0X backlog | VL53L0X Phase 7 |
+| D-041 | Standby / Active modes; auto-off 45 min → Standby; remote and scheduled wake with fill check | Power-off-only auto-off |
+| D-042 | Settings in flash with version + CRC; export/import | — |
+| D-043 | OTA for both chips with rollback; accessible SWD port | USB-only flashing |
+
+### Connectivity
+
+| ID | Decision | Supersedes |
+|---|---|---|
+| D-044 | Roles: owner (login), approved devices, guests via NFC sticker; **no remote brewing** for any role | — |
+| D-045 | Shot logs on ESP32-C3 (~200, CSV); tablet is a browser only | SQLite API on tablet; Supabase |
+| D-046 | Time via NTP through the C3; schedules pause without it | — |
+
+### GaggiaScale
+
+| ID | Decision | Supersedes |
+|---|---|---|
+| D-047 | GaggiaScale = former `ble-scale`; one OLED; NAU7802 target chosen by A/B vs HX711; accuracy work first | 4-cell HX711 drip-tray scale; two-OLED design |
+| D-048 | Scale ↔ machine via BLE GATT to the ESP32-C3; predictive stop-at-weight | "Transport undecided" |
+
+---
+
+## 14. Documentation map
+
+Each fact has exactly one owner. Everything else links to it.
+
+| Fact / topic | Owner document |
+|---|---|
+| Plan, scope, decisions index, limits, schedule, status | `ROADMAP.md` |
+| Project overview, quick start | `README.md` |
+| Decision rationale (long form) | `docs/decisions/D-###.md` |
+| Control design: models, tuning, constants rationale | `docs/machine/control-design.md` |
+| Machine build log, bugs, procedures | `docs/machine/technical-reference.md` |
+| Electrical design (mains + LV), wiring rules | `docs/machine/electrical.md` + `hardware/schematics/` |
+| Plumbing design, fittings, materials | `docs/machine/plumbing.md` |
+| Pin assignments (only when wired) | `docs/machine/pinout.md` |
+| Cutover checklist | `docs/machine/commissioning.md` |
+| Message formats | `crates/proto` (rustdoc) |
+| Part specs and datasheet citations | `docs/reference/parts.md` |
+| Bench equipment and measurements | `docs/reference/bench.md` |
+| Stock Gaggia wiring (as found) | `docs/reference/gaggia-stock.md` |
+| GaggiaScale build log, design rationale | `docs/scale/technical-reference.md` |
+| GaggiaScale usage | `docs/scale/user-guide.md` |
+| Shot guide (guest page) | `web/` content, sourced from P5 notes |
+| Printable field reference | GaggiaMod Field Reference (Design artifact, 6 pages): derived from this roadmap and the datasheets; on any conflict, this roadmap wins and the sheet is corrected |
+
+---
+
+## 15. Reorganization plan
+
+Executed by Claude in P0.1. Nothing is permanently deleted without the owner's approval: items marked **remove** go to `_to_delete/` (git-ignored), which the owner empties.
+
+| Current location | Action | Destination |
+|---|---|---|
+| `Gaggia/` (inner repo: `.git`, Cargo, `runner/`, `drivers/`) | **Move up** to become the repository root | `/` |
+| `Gaggia/runner/`, `memory.x`, `.cargo/` | Move | `firmware/machine/` |
+| `Gaggia/drivers/{ads1015,xdb401,fg304}` (empty stubs) | Move; implement in P2 | `crates/drivers/` |
+| `Gaggia/drivers/max6675` (stub) | Move; implement in P2 (D-058) | `crates/drivers/` |
+| `Gaggia/drivers/{hx711,vl53l0x,esp32c3}` (stubs) | Remove (D-047, D-040, D-010) | — |
+| `Gaggia/docs/PARTS.md`, `components/*` | Merge (corrected) | `docs/reference/parts.md`, `docs/machine/*` |
+| `Gaggia/docs/firmware/*`, `hardware/bom.md`, `overview.md` | Superseded by this roadmap → remove (overview → `README.md`) | — |
+| `Gaggia/docs/hardware/wiring.md`, `pinout.md` | Rewrite per this roadmap | `docs/machine/electrical.md`, `pinout.md` |
+| `Gaggia/docs/bench/*`, `instrument_course.md` | Condense (results + setups) | `docs/reference/bench.md` |
+| `Gaggia/hardware/{images,datasheets}` | Keep; merge in GaggiaOLD's extra datasheets (Classic Pro parts diagram, manual). Datasheets stay git-ignored; a committed `hardware/datasheets/README.md` lists each file and its source | `hardware/…` |
+| `Gaggia/hardware/schematics/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf` | Keep | `hardware/datasheets/gaggia/` |
+| `Gaggia/hardware/schematics/*.key` | Superseded by KiCad + §3 diagrams → remove | — |
+| `Gaggia/hardware/3d-prints/*` | Keep as reference for the redesign | `hardware/cad/legacy/` |
+| `Gaggia/hardware/firmware/esp8266/` (SDK) | Remove (D-010) | — |
+| `Gaggia/archive/` | Remove (old C/PlatformIO) | — |
+| `GaggiaScale/` | `git subtree` merge with history | `firmware/scale/` |
+| `GaggiaScale/TECHNICAL_REFERENCE.md`, `USER_GUIDE.md` | Move (+ P0.10 fixes) | `docs/scale/` |
+| `GaggiScale_Soul.md`, `_Build_Guide.md`, `_TDD_Addendum.md` | Merge still-valid rationale into the scale technical reference → remove | — |
+| `soul.md`, `state_machine.md` (top level and repo copies) | Superseded (D-001, §3.6) → remove | — |
+| `ROADMAP.md` (old, top level and repo) | Superseded → remove (already moved to `_to_delete/`) | — |
+| `GaggiaOLD/` | Extract extra datasheets → remove | — |
+| `GaggiaOLD/media/*.mp4`, `stm32f4-hal.pdf` (34 MB) | Keep out of git | `media/` |
+| `.DS_Store` everywhere | Remove; add to `.gitignore` | — |
+
+---
+
+## 16. Glossary
+
+| Term | Meaning |
+|---|---|
+| **AD3** | Digilent Analog Discovery 3: USB scope, logic analyzer, signal generator |
+| **Basket probe** | Bead thermocouple in a modified basket under the shower screen; measures water temperature at the puck |
+| **COBS** | Consistent Overhead Byte Stuffing: framing that makes message boundaries unambiguous on a serial line |
+| **DZR brass** | Dezincification-resistant brass |
+| **Feed-forward** | Acting on a known disturbance (shot start, flow) before the error appears |
+| **GATT** | The BLE data model (services, characteristics) |
+| **Hydraulic lock** | Pressure rise from expanding water in a full, closed boiler, not from steam |
+| **IWDG** | STM32 independent watchdog: resets the chip if firmware stops responding |
+| **OPV / relief valve** | Over-pressure valve that vents to the reservoir |
+| **Puck** | The compacted coffee bed in the basket |
+| **Shadow mode** | Sensors fitted to the stock machine, read-only, to collect real data |
+| **Sim-on-target** | Real firmware on the Blackpill with the plant model replacing sensors |
+| **SSR** | Solid-state relay; typically fails stuck **on** |
+| **Stealth build** | Stock appearance and controls; no added screen |
+| **TC** | Thermocouple (K-type) |
+| **Tacho** | FG304 speed output: RPM = Hz × 60 / 32 |
+
+---
+
+## 17. Changelog
+
+| Version | Date | Change |
+|---|---|---|
+| 1.9.3 | 2026-12-10 | §3.7/§15: datasheets stay git-ignored (third-party copyright, public repo); `hardware/datasheets/README.md` lists sources instead (owner decision). |
+| 1.9.2 | 2026-12-10 | Level shifter in hand (SN74AHCT125N ×6). |
+| 1.9.1 | 2026-12-10 | Order status: P4 rig parts and bead TC ordered; terminal blocks, wear kit, bottomless portafilter ordering. Level shifter now needed; fuses in hand are 10 A (R-02, V-01). Chip/transistor stock added to inventory. |
+| 1.9.0 | 2026-12-09 | D-060: single boiler TC + manual-reset cutout in the top port; L-09 becomes a heating-rate plausibility check; second boiler TC removed from the order list; bead TC ×1 specified; 170 °C cutout recommended. |
+| 1.8.0 | 2026-12-09 | D-062: shut-off relay removed; thermal backstop (cutout + fuses) is the disconnect for a stuck SSR. Invariants, limits, state table, power diagram, P2/P5 tasks, order list and R-06 updated. |
+| 1.7.1 | 2026-12-09 | Order list: fuses, wiring kit, perfboard in hand; spring clamps added; compression fittings deferred to the P5 boiler line (Toyox TSI-6 silicone, rated 1.0 MPa / ≤100 °C water, used only for suction and atmospheric returns per D-021). |
+| 1.7.0 | 2026-12-09 | D-061: reference gauge is a cross-check, not a calibration standard; P4.3, P4 go/no-go, calibration register and order item 4 relaxed accordingly. |
+| 1.6.2 | 2026-12-09 | Check valve quantity 1 (owner decision). |
+| 1.6.1 | 2026-12-09 | Check valve respecified M×M (flow direction); XDB401 G1/4 adapter added (order 6a); V-14 notes sensor thread. |
+| 1.6.0 | 2026-12-09 | D-058 MAX6675 in v1 (supersedes the MAX31855 choice); D-059 solenoid via RobotDyn triac module (supersedes separate SSR); Songle relay ruled out for the heater; V-15 opened for the dual-output supply; inventory and order list updated (NFC stickers, test weight, filament, solenoid SSR removed; buck, level shifter, PSU conditional). |
+| 1.5.1 | 2026-12-09 | §8.2 order list rewritten to current decisions (stainless NPT check valve, NPT rig parts, PTFE paste, option A/B items) and grouped by the phase that needs each part. |
+| 1.5.0 | 2026-12-09 | Added P3.8 wear-part survey (group leak, steam hiss, overheat history), P5.6a wear-part refresh, order item 22 (gasket and seal kit). |
+| 1.4.2 | 2026-12-09 | V-13 closed: shallow NPT engagement accepted after a 20 bar static leak test. |
+| 1.4.1 | 2026-12-09 | V-14: rig fittings confirmed NPT from order records; check valve specified NPT M × NPT F. |
+| 1.4.0 | 2026-12-09 | D-057 supersedes D-056: only the pump ports are confirmed NPT; all other threads are identified before assembly (V-14 thread register). §3.2 rule rewritten. |
+| 1.3.2 | 2026-12-09 | V-13 updated: pump label and gauge readings confirm NPT on both sides; open issue is now the short engagement. |
+| 1.3.1 | 2026-12-09 | V-13 corrected: the fittings' thread type is unconfirmed (not established as BSP); verification methods added. |
+| 1.3.0 | 2026-12-09 | D-056 thread standard (NPT at pump, BSP downstream). V-06 closed from the model code (1/8" NPT); V-13 opened for the BSP fittings now in the pump. §8.1 pump model decoded; order #15 specified, #15a thread gauge added. |
+| 1.2.0 | 2026-12-09 | Added D-053 (pump direction hard-wired forward), D-054 (relief-valve self-test, P2.8, L-23) and D-055 (no permanent brew-head sensor in v1; P3.7 measures group lag). Backlog: group TC, self-test reminder. |
+| 1.1.0 | 2026-12-08 | Added D-051 (FG304 brown wire unconnected) and D-052 (divider standard, 8.2 mbar/count). §3.3 grounding and divider rules; P2 peripheral notes; P5 brown-wire check; field reference added to §14. Scope tiers renamed Required / Stretch / Backlog; status block reformatted. |
+| 1.0.0 | 2026-12-08 | Initial master roadmap. Supersedes all prior roadmaps, soul documents and design notes. Establishes D-001–D-050, limits L-01–L-22, phases P0–P9, engineering standard from GaggiaScale. |
