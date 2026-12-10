@@ -1,5 +1,5 @@
 [package]
-name = "esp8266"
+name = "esp32c3"
 version = "0.1.0"
 edition = "2021"
 

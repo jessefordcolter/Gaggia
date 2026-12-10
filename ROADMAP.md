@@ -33,22 +33,74 @@ Each phase produces a working, testable result.
 **Goal:** Get the tablet talking to the Blackpill over Wi-Fi before writing any sensor drivers.
 Wi-Fi comes first because every subsequent phase benefits from over-air logging and monitoring.
 
-**Deliverables:**
+---
 
-- Implement `drivers/esp8266/src/lib.rs`
-- AT command driver over UART
-- Connect to home Wi-Fi network
-- Send JSON payloads to Nexus 7 tablet
-- Full unit test suite
+### Step 1 — Siglent Module 1: Power Supply Characterisation *(do first)*
 
-**Testing:**
+> Siglent Module 1 was mapped to Phase 0 but not completed. Do it now before any driver work.
+> You need to know which supplies are safe for analog circuits before connecting sensors.
 
-- [ ] Driver builds against embedded-io traits
-- [ ] Unit tests pass on host machine
-- [ ] ESP8266 connects to Wi-Fi
-- [ ] STM32 can send a JSON payload visible on the Nexus 7
+- [ ] Set Siglent probe to each bench supply output under realistic load
+- [ ] AC couple the probe — removes DC offset, shows ripple only
+- [ ] Measure peak-to-peak ripple (Vpp) on each supply: Tacklife, SPD1168X, WX-DC2412S
+- [ ] Measure RMS ripple (Vrms) on each supply
+- [x] SPD1168X: 72mVpp / 16.26mV RMS high-freq noise, no low-freq ripple — SAFE
+- [ ] Tacklife: high-freq numbers at 50ns/div — PENDING
+- [ ] WX-DC2412S: pending mains wiring
+- [ ] Notebook entry (Bench Equipment page): record Vpp and Vrms per supply, conclusion on which are safe for analog circuits. Cite: [Measured, Siglent SDS1104X-E, 2026-06-09, 6.2Ω load]
 
-**Milestone:** Any data the firmware produces can be monitored on the tablet. All subsequent phases build on this.
+**Milestone:** Noise floor of every supply known and recorded.
+
+---
+
+### Step 2 — Siglent Module 2: UART Signal Verification
+
+> Verify the signal before writing the driver. This gives you ground truth —
+> when the driver sends something wrong, you can see it on the scope.
+
+- [ ] Probe ESP-01 TX line on tester board
+- [ ] Set trigger: rising edge, timebase ~20 µs/div
+- [ ] Send `AT` from CoolTerm
+- [ ] Measure one bit period — confirm 8.68 µs (1 ÷ 115200)
+- [ ] Identify start bit (low), 8 data bits, stop bit (high)
+- [ ] Notebook entry (ESP8266 page): bit period measured, matches 1/115200 ✓. Cite: [Measured, Siglent, date]
+
+**Milestone:** UART signal verified. Safe to write the driver.
+
+---
+
+### Step 3 — Write drivers/esp8266/src/lib.rs
+
+- [ ] Design the driver API (what functions does a caller need?)
+- [ ] Implement AT command send/receive over embedded-io UART traits
+- [ ] Implement Wi-Fi join (AT+CWJAP)
+- [ ] Implement JSON payload send over TCP
+- [ ] Write full unit test suite using embedded-hal-mock
+- [ ] All unit tests pass on host machine
+
+---
+
+### Step 4 — AD3 Module 1: UART Decoding
+
+> After the driver sends real AT commands, decode them byte-by-byte.
+> Catches subtle bugs — wrong byte order, missing terminators, encoding errors.
+
+- [ ] Connect AD3 DIO0 to ESP-01 TX line
+- [ ] Set up UART decoder at 115200 baud in Waveforms
+- [ ] Trigger from STM32 sending AT+CWJAP
+- [ ] Read decoded ASCII bytes — confirm they match what the driver intended
+- [ ] Notebook entry (ESP8266 page): AT+CWJAP decoded correctly. Cite: [AD3, date] — GREEN ink
+
+**Milestone:** Driver verified at the byte level.
+
+---
+
+### Step 5 — Integration Test
+
+- [ ] ESP8266 connects to home Wi-Fi network
+- [ ] STM32 sends a JSON payload visible on the Nexus 7
+
+**Phase 1 complete when:** Any data the firmware produces can be monitored on the tablet. All subsequent phases build on this.
 
 ---
 
@@ -72,6 +124,11 @@ Wi-Fi comes first because every subsequent phase benefits from over-air logging 
 - [ ] TACHO reads correct RPM from running pump
 - [ ] Fault pin detection works correctly
 - [ ] Pump stops and requires speed = 0 to restart after fault
+
+**Bench verification (oscilloscope_course.md):**
+
+- [ ] Siglent Module 4 — measure DAC output voltage at several RPM set points, record linearity
+- [ ] Siglent Module 5 — probe TACHO line, measure frequency, verify RPM = Hz × 60 / 32
 
 **Milestone:** Pump driver verified on bench. Safe to integrate.
 
@@ -97,6 +154,11 @@ Wi-Fi comes first because every subsequent phase benefits from over-air logging 
 - [ ] Open-circuit fault detected correctly
 - [ ] 250 ms minimum read interval enforced
 
+**Bench verification (oscilloscope_course.md):**
+
+- [ ] Siglent Module 3 — probe CLK/MISO/CS, capture one 16-bit SPI frame, decode manually against room temp
+- [ ] AD3 Module 2 — SPI decode MAX6675 transaction, verify decoded value matches expected temperature
+
 **Milestone:** Temperature driver verified on bench.
 
 ---
@@ -119,6 +181,11 @@ Wi-Fi comes first because every subsequent phase benefits from over-air logging 
 - [ ] Reads 0 bar correctly at rest
 - [ ] Reads known pressure correctly on bench
 - [ ] Unit tests pass on host machine
+
+**Bench verification (oscilloscope_course.md):**
+
+- [ ] AD3 Module 3 — I2C decode ADS1015 transaction, confirm address 0x48, config write, result read
+- [ ] AD3 Module 4 — inject known DC voltage into AIN0 via AD3 signal generator, verify driver reads correct value
 
 **Milestone:** Pressure driver verified on bench.
 
@@ -144,6 +211,10 @@ Wi-Fi comes first because every subsequent phase benefits from over-air logging 
 - [ ] Over-temperature FAULT triggers correctly
 - [ ] Thermocouple open-circuit FAULT triggers correctly
 - [ ] SSR switching verified with multimeter
+
+**Bench verification (oscilloscope_course.md):**
+
+- [ ] Siglent Module 6 — probe SSR control signal, measure on-time vs period, confirm duty cycle matches PID output
 
 **Milestone:** Machine makes espresso with PID temperature control.
 Pump is still stock Ulka at this phase.

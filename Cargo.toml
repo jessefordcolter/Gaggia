@@ -6,7 +6,7 @@ members = [
     "drivers/xdb401",
     "drivers/hx711",
     "drivers/vl53l0x",
-    "drivers/esp8266",
+    "drivers/esp32c3",
     "runner",
 ]
 resolver = "2"

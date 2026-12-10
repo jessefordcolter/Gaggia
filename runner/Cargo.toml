@@ -40,4 +40,4 @@ ads1015 = { path = "../drivers/ads1015" }
 xdb401 = { path = "../drivers/xdb401" }
 hx711 = { path = "../drivers/hx711" }
 vl53l0x = { path = "../drivers/vl53l0x" }
-esp8266 = { path = "../drivers/esp8266" }
+esp32c3 = { path = "../drivers/esp32c3" }
