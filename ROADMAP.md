@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.12.0** |
+| Version | **1.12.1** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -214,7 +214,7 @@ flowchart TB
 flowchart LR
   T[(Reservoir)] --> F["10 µm inlet filter<br/>large-area, in-tank"]
   F --> P["FG304 gear pump<br/>24 V BLDC, stainless"]
-  P --> CV["Check valve<br/>brass, 1/8 in BSP"]
+  P --> CV["Check valve<br/>316 stainless, 1/8 in NPT"]
   CV --> X(("Tee"))
   X --> OPV["Relief valve<br/>set 11.0 bar"]
   OPV -->|vent| T
@@ -966,7 +966,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | 3 | Inlet filter *(ordered 12-09)* | 10 µm, large area; in-tank pickup element (or generous inline), barb to suit the suction tube | P4 |
 | 4 | Reference pressure gauge *(ordered 12-09)* | 0–200 psi (0–14 bar), glycerin-filled, lower mount, 1/8" NPT; ±2 % class is enough (D-061) | P4 |
 | 5 | PTFE thread paste *(ordered 12-09)* | NSF-61 (drinking-water) rated | P4 |
-| 6a | XDB401 port adapter *(ordered 12-09)* | **1/8" NPT male × G1/4 female**, flat sealing face; seal the sensor with its O-ring or a bonded washer, no paste on the G thread (sensor thread G1/4, to confirm in V-14) | P4 |
+| 6a | XDB401 port adapter *(ordered 12-09)* | **1/8" NPT male × G1/4 female**, flat sealing face; seal the sensor with its O-ring or a bonded washer, no paste on the G thread (sensor thread 1/4" BSP, confirmed V-14) | P4 |
 | 6 | Compression fittings for PTFE tube | Tee → boiler line only (reuse the stock PTFE line if its fittings suit; V-14 boiler inlet). Rig needs none: every pressurized joint is threaded; suction and returns use Toyox TSI-6 silicone | P5 |
 | 6b | Spring hose clamps, stainless *(ordered 12-09)* | For TSI-6 silicone (6.3 × 12.3 mm) on 1/4" barbs: 11–13.5 mm range (relaxed ID ≈ 11 mm) | P4 |
 | 7 | MAX6675 board | Only if fewer than 2 (+1 spare) in hand | P2 (Dec 15) |
@@ -994,7 +994,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | V-04 | DAC model, interface, output range | Part marking | P2 | Open |
 | V-05 | Which PSUs exist; bench vs machine | Inventory | P0 | Open |
 | V-06 | FG304 port thread | Model code position 5 = D | — | ✅ Closed: 1/8" NPT female |
-| V-14 | Thread register. **Known NPT (order records):** brass tees (F×F×F, street F×M×F), caps, 1/4" F → 1/8" M reducers, brass and stainless 1/4" barbs. **Sensor:** XDB401 likely G1/4 (BSPP, 19 TPI, ≈13.2 mm, flat sealing shoulder; confirm vs 1/4" NPT: 18 TPI, tapered). **Still to identify:** relief valve (other espresso brand; check its 1/4" thread: 18 TPI = NPT, 19 = BSP), Gaggia boiler inlet fitting | 26/28 Whitworth + 0.9/1.0 mm blades (between = NPT 27 TPI; 28 exact = BSP) · calipers on male threads (NPT ≈ 10.2–10.4 mm, BSP ≈ 9.5–9.8 mm) · female ports: thread in a known NPT male (your confirmed stainless barb) by hand, ≈4–5 turns = NPT | P0 | Open |
+| V-14 | Thread register (D-057): result recorded in `docs/reference/parts.md` | Thread gauge + calipers; order records | P0 | ✅ Closed 2026-12-10: every port in the circuit is 1/8" NPT (pump, check valve, tees, relief valve, boiler inlet, rig fittings); the only BSP thread is the XDB401 (1/4" BSP), joined by the 1/4" BSP → 1/8" NPT adapter (order 6a). Owner-identified |
 | V-15 | 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A) | Label / datasheet; P3.3 temperature map | P3 | Open |
 | V-13 | NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks** | Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body | — | ✅ Closed |
 | V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | Open |
@@ -1254,6 +1254,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.12.1 | 2026-12-10 | V-14 closed: all ports 1/8" NPT except the XDB401 (1/4" BSP, via adapter 6a). §3.2 diagram corrected (check valve is 316 stainless NPT, per §8.2). |
 | 1.12.0 | 2026-12-10 | D-064: L-10 (TC open) acts on the boiler TC only; an open or absent bead TC never latches a fault (owner decision). |
 | 1.11.0 | 2026-12-10 | D-063: L-07 acts on the boiler TC only (owner decision; wording left over from two boiler TCs, D-023/D-060). Value unchanged. |
 | 1.10.4 | 2026-12-10 | Ticked P0.3; status updated (L-07 wording question raised to owner). |

@@ -48,7 +48,7 @@ No datasheet on file yet (add one; V-02 also needs it).
 | Output | 0.5–4.5 V, ratiometric | *unverified*: label / seller |
 | Supply | 5–12 V | *unverified* |
 | Wires | Red VCC, black GND, yellow signal | *unverified*: check at the part |
-| Process thread | Likely G1/4 | V-14 (to confirm) |
+| Process thread | 1/4" BSP; joined to the NPT circuit by a 1/4" BSP → 1/8" NPT adapter | [Measured, 2026-12-10, owner, thread gauge] (V-14) |
 | Media / operating temperature | — | V-02 open |
 
 ## TI ADS1015: 12-bit I²C ADC
@@ -116,7 +116,8 @@ Measured, never assumed. Method: §9 V-14.
 | Port | Thread | How identified |
 |---|---|---|
 | FG304 inlet and outlet | 1/8" NPT female | Model code position 5 = D (V-06) |
+| Check valve | 1/8" NPT (male × male) | §8.2 order spec |
 | Brass tees, caps, reducers, barbs (rig) | NPT | Order records (V-14) |
-| XDB401 process port | Likely G1/4 | To confirm (V-14) |
-| Relief valve | — | To identify (V-14) |
-| Gaggia boiler inlet fitting | — | To identify (V-14) |
+| Relief valve | 1/8" NPT | [Measured, 2026-12-10, owner] (V-14) |
+| Gaggia boiler inlet fitting | 1/8" NPT | [Measured, 2026-12-10, owner] (V-14) |
+| XDB401 process port | 1/4" BSP, the only BSP thread in the circuit; 1/4" BSP → 1/8" NPT adapter | [Measured, 2026-12-10, owner] (V-14) |
