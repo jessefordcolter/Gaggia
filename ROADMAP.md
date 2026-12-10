@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.14.2** |
+| Version | **1.15.0** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -307,7 +307,7 @@ flowchart TB
 
 | Link | Transport | Format |
 |---|---|---|
-| Blackpill ↔ ESP32-C3 | USART1, PA9/PA10 *(also the STM32 ROM bootloader port, which enables OTA reflashing; verify in §9)* | `postcard` + COBS framing + CRC-16, versioned |
+| Blackpill ↔ ESP32-C3 | USART1, PA9/PA10 *(also the STM32 ROM bootloader port, which enables OTA reflashing; confirmed V-07)* | `postcard` + COBS framing + CRC-16, versioned |
 | ESP32-C3 ↔ GaggiaScale | BLE GATT, custom service | Weight notify at sample rate; tare/timer commands |
 | ESP32-C3 ↔ browser | HTTP + WebSocket on LAN, `gaggia.local` | JSON |
 | Blackpill ↔ Mac | SWD + defmt RTT | Telemetry stream → CSV (tools) |
@@ -687,7 +687,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 
 | Function | STM32F411 peripheral | Notes |
 |---|---|---|
-| ESP32-C3 link | USART1 (PA9/PA10) | ROM bootloader port → OTA reflash (verify AN2606, §9) |
+| ESP32-C3 link | USART1 (PA9/PA10) | ROM bootloader port → OTA reflash (RX PA10 / TX PA9, AN2606; V-07) |
 | Boiler TC + bead TC (measurement) | SPI1 + 2 CS | MAX6675 ×2 (read ≤ 4 Hz), read-only |
 | Pressure ADC + pump DAC | I2C1 | ADS1015 @ 0x48 (A0 sensor, A2 5 V rail, A1 reserved); DAC address per model |
 | Tacho | Timer input capture | 10 kΩ / 20 kΩ divider (5 V → 3.33 V), D-052 |
@@ -982,7 +982,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
 | 23 | *(optional)* Inch 60° thread-pitch gauge | Includes 27 TPI; for identifying future fittings | — |
 | 24 | Bottomless portafilter, 58 mm, Gaggia Classic lugs *(ordering)* | Diagnosing channeling | Dial-in |
-| 25 | RC snubber for the solenoid triac module *(in hand: generic snubbers)* | The RobotDyn module has none (owner, 2026-12-10; D-059). Before use, read the marking: capacitor must be X2-class and rated for 120 VAC mains (≥ 250 VAC is typical); record R and C values in P2.5. **Markings read 2026-12-10 (owner):** C1 `CBB22 104J630V` = polypropylene film, 0.1 µF ±5 %, 630 V DC, **not X2-marked**; R1 `10D471K` = 10 mm varistor (MOV), 470 V ±10 %; R2 5-band brown-black-black-red-red reads 10 kΩ ±2 % one way or 220 Ω ±1 % the other: **measure with a multimeter** | P2 (Dec 15) |
+| 25 | RC snubber for the solenoid triac module *(in hand: generic snubbers)* | The RobotDyn module has none (owner, 2026-12-10; D-059). **Used as supplied (D-067).** Future upgrade: replace C1 with a 0.1 µF X2 capacitor rated ≥ 275 VAC. Record the measured R2 in P2.5. **Markings read 2026-12-10 (owner):** C1 `CBB22 104J630V` = polypropylene film, 0.1 µF ±5 %, 630 V DC, **not X2-marked**; R1 `10D471K` = 10 mm varistor (MOV), 470 V ±10 %; R2 5-band brown-black-black-red-red reads 10 kΩ ±2 % one way or 220 Ω ±1 % the other: **measure with a multimeter** | P2 (Dec 15) |
 
 ---
 
@@ -991,16 +991,16 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | # | Check | Method | Needed by | Status |
 |---|---|---|---|---|
 | V-01 | Heater resistance → current (120 V ÷ R) vs 10 A fuse rating | Multimeter, machine unplugged | P5.5 | **Measured 2026-12-10** (owner, cold): two elements, 22.0 Ω and 21.5 Ω. Only a parallel connection matches the 1350 W rating: 10.87 Ω → **11.0 A at 120 V** (11.5 A at 125 V), 1.32 kW; each element alone 5.5 / 5.6 A. The single fuse carries both elements (V-09), so 15 A (D-066) |
-| V-02 | XDB401 media/operating temperature rating | Datasheet | P3 | Open |
-| V-03 | Addressable LED model (data voltage, temperature rating) | Part marking | P2 | Open |
+| V-02 | XDB401 media/operating temperature rating | Datasheet | P3 | Rating found 2026-12-10: maker's product page (XDB401 Pro SS316L) gives operating temperature **−40 to 105 °C**, compensated range −20 to 80 °C; no separate media temperature and no PDF datasheet (`docs/reference/parts.md`). Open: measure the sensor body in steam mode in P3 and keep it ≤ 105 °C (R-04) |
+| V-03 | Addressable LED model (data voltage, temperature rating) | Part marking | P2 | Open: model TBD by owner (2026-12-10) |
 | V-04 | DAC model, interface, output range | Part marking | P2 | Open |
-| V-05 | Which PSUs exist; bench vs machine | Inventory | P0 | Open |
+| V-05 | Which PSUs exist; bench vs machine | Inventory | P0 | Partial 2026-12-10: machine supply is the **WX-DC2412S** (24 V 4 A / 5 V 1 A, label, owner); bench: SPD1168X (bench.md) |
 | V-06 | FG304 port thread | Model code position 5 = D | — | ✅ Closed: 1/8" NPT female |
 | V-14 | Thread register (D-057): result recorded in `docs/reference/parts.md` | Thread gauge + calipers; order records | P0 | ✅ Closed 2026-12-10: every port in the circuit is 1/8" NPT (pump, check valve, tees, relief valve, boiler inlet, rig fittings); the only BSP thread is the XDB401 (1/4" BSP), joined by the 1/4" BSP → 1/8" NPT adapter (order 6a). Owner-identified |
-| V-15 | 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A) | Label / datasheet; P3.3 temperature map | P3 | Open |
+| V-15 | 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A) | Label / datasheet; P3.3 temperature map | P3 | Open. Model: WX-DC2412S (label, owner 2026-12-10); certification, enclosure, common ground and heat still to check |
 | V-13 | NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks** | Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body | — | ✅ Closed |
-| V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | Open |
-| V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open |
+| V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | ✅ Closed 2026-12-10: USART1, **RX PA10, TX PA9**, 8 bits even parity, baud auto-detected; entry by Pattern 1 (BOOT0 = 1, BOOT1/PB2 = 0) [AN2606 Rev 71, Table 84, p.190; Table 2]. USART2 uses PD5/PD6, which the 48-pin package lacks [DS10314 Rev 8, Figure 10, p.35], so USART1 is the only bootloader UART on the Blackpill. **P2.1 notes:** the bootloader also listens on SPI1 (PA4–PA7, PA6 driven as output) and I2C1 (PB6/PB7) [AN2606 Table 84, p.191]; keep the MAX6675 chip selects pulled high so no sensor drives MISO while the bootloader runs; OTA needs the C3 to drive BOOT0 and NRST |
+| V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open. Owner has several ESP32 boards; the board is chosen in P2 (2026-12-10). Applies if the XIAO ESP32-C3 (D-010) is kept |
 | V-09 | Stock fuse location and wiring; cause of prior fuse failures | Stock schematic (`hardware/datasheets/gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf`, p. 6/8) + inspection in P3 | P3 | Wiring answered 2026-12-10: **one** inline 184 °C fuse, laid on the boiler, in the **common feed** after the brew (107 °C) / steam (145 °C) thermostats; a splice then feeds each element's top terminal separately; both elements return on a shared grey wire. So it carries the full 11.0 A (V-01). Open: cause of prior failures (P3.8) |
 | V-10 | Hot-water behavior on the stock machine (rocker combination) | Observe in P3 | P3 | Open |
 | V-11 | FG304 food certification | Confirmed by owner | — | ✅ Closed |
@@ -1138,6 +1138,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-064 | L-10 (TC open) acts on the boiler TC only; an open or absent bead TC marks its reading invalid and never latches a fault. Accepted 2026-12-10, owner decision | L-10 "TC open" without a sensor named |
 | D-065 | Wetted path: threaded metal fittings pump → check valve → tee (relief valve, XDB401); **stock braided silicone hose tee → boiler**; food-grade silicone on the suction side; Toyox TSI-6 only for suction and atmospheric returns (1.0 MPa / ≤ 100 °C: below L-03, L-23 and boiler-side temperatures); stainless or plastic at the FG304 ports, no sealant into the pump; nothing new threads into the aluminium boiler. Accepted 2026-12-10, owner decision | D-021 (PTFE pressure line) |
 | D-066 | **Thermal backstop parts** (owner decision, 2026-12-10). One 184 °C / **15 A** thermal fuse in the common heater feed, on the stock bracket (there is one bracket and screw), high-temp crimps (D-026). Top port: a **170 °C, ≥ 16 A, manual-reset** cutout (§8.2 #17). Manual reset, never auto-reset: with no relay (D-062) an auto-reset cutout would cycle a stuck-SSR boiler like a thermostat and hide the fault. The KSD301 185 °C / 10 A in hand is not used in the heater feed (10 A < 11.5 A; trips at the fuse temperature) | D-060 cutout rating (185 °C in hand / 170 °C recommended); D-062 "if fitted" |
+| D-067 | Solenoid RC snubber used as supplied (owner decision, 2026-12-10): C1 CBB22 0.1 µF 630 V DC film (not X2-marked), MOV 10D471K. It sits across the triac in series with the coil, so a shorted C1 holds the solenoid on rather than shorting the line. Upgrade path: 0.1 µF X2 ≥ 275 VAC (§8.2 #25) | §8.2 #25 "capacitor must be X2-class" |
 
 ### Control and behavior
 
@@ -1258,6 +1259,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.15.0 | 2026-12-10 | D-067: snubber used as supplied, X2 swap noted as an upgrade. V-07 closed (AN2606 Rev 71: USART1 PA10/PA9; SPI1/I2C1 notes for P2.1). V-02 rating found (−40 to 105 °C, maker's page). V-05/V-15: machine PSU is WX-DC2412S. V-03 LEDs TBD; V-08 ESP32 board chosen in P2. |
 | 1.14.2 | 2026-12-10 | §8.2 #25: snubber markings recorded (C1 not X2-marked; R2 to be measured). V-01 fuse note points to D-066. |
 | 1.14.1 | 2026-12-10 | §8.2: #7 MAX6675, #17 170 °C cutout, #18 ceramic terminal blocks ordered; cutout marking check on arrival. |
 | 1.14.0 | 2026-12-10 | D-066: one 184 °C / 15 A fuse on the stock bracket; 170 °C ≥ 16 A manual-reset cutout bought for the top port (amends D-060 rating, D-062 "if fitted"); KSD301 185 °C / 10 A not used in the heater feed. Diagrams, P5.7, §8.1, §8.2 #16/#17, R-02 updated; P3.8 stock 145 °C thermostat fitted. |

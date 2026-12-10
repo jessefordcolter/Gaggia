@@ -13,6 +13,7 @@ The PDFs in this folder are third-party copyright, so they are **git-ignored** a
 | `Pump/mg300_gear_pump_manual.pdf` | MG300 series gear pump, manual | Fluid-o-Tech | 11/22 Ed. |
 | `STM32/STM32f411ce_Datasheet.pdf` | STM32F411xC/xE datasheet | STMicroelectronics | DS10314 Rev 8 |
 | `STM32/STM32F411CEU6_ReferenceManual.pdf` | STM32F411xC/E reference manual | STMicroelectronics | RM0383 Rev 3 |
+| `STM32/AN2606.pdf` | STM32 microcontroller system memory boot mode (ROM bootloader); STM32F411xx in §38 | STMicroelectronics | AN2606 Rev 71 |
 | `STM32/STM32F4x1 v2.0+ Pin Layout.pdf` | Blackpill v2.0+ pinout | WeAct Studio (board vendor) | — |
 | `TOF/TOF_vl53l0x.pdf`, `TOF/UserManual.pdf`, `TOF/TOF_API.pdf`, `TOF/VL53L0X_API_v1.0.4.4960_externalx.pdf` | VL53L0X datasheet, user manual (UM2039) and API docs (DocID029184, DocID029105) | STMicroelectronics | Backlog part (D-040) |
 | `gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf` | Classic (2019) wiring schematic | Gaggia | — |
@@ -21,4 +22,4 @@ The PDFs in this folder are third-party copyright, so they are **git-ignored** a
 
 Kept in git-ignored `media/` instead (34 MB): `stm32f4-hal.pdf`, the STM32CubeF4 HAL/LL user manual (ST UM1725).
 
-**Missing:** each part listed under *Not yet on file* in `docs/reference/parts.md` (XDB401, ZGT-40DA, DAC module, XIAO ESP32-C3, PSU, …).
+**Missing:** each part listed under *Not yet on file* in `docs/reference/parts.md` (ZGT-40DA, DAC module, XIAO ESP32-C3, PSU, …).

@@ -40,16 +40,19 @@ Sources: `Pump/fg-gear-pump-motor-unit-manual.pdf` (MANUAL - FG en - 04/16), `Pu
 
 ## XDB401 pressure transmitter
 
-No datasheet on file yet (add one; V-02 also needs it).
+No PDF datasheet exists. Source: the maker's product page, XDB401 Pro SS316L (`xdbsensor.com/product/xdb401-pro-ss316l-pressure-transducer-for-coffee-machine/`), retrieved 2026-12-10, cited as [XDB401 Pro page]. Thread option G1/4 matches the measured 1/4" BSP.
 
 | Parameter | Value | Source |
 |---|---|---|
 | Range | 0–1.2 MPa (0–12 bar) | Label; V-12 closed |
-| Output | 0.5–4.5 V, ratiometric | *unverified*: label / seller |
-| Supply | 5–12 V | *unverified* |
+| Output | 0.5–4.5 V (order code C) | [XDB401 Pro page]; ratiometric *unverified* (not stated) |
+| Supply | DC 5–12 V; order code 0 = 5 V, 1 = 12 V, 3 = 3.3 V | [XDB401 Pro page]; which code is in hand *unverified* |
+| Accuracy | ±1 % FS; temperature drift ≤ ±0.03 % FS/°C | [XDB401 Pro page] |
+| Overload / burst | 150 % FS (18 bar) / 300 % FS (36 bar) | [XDB401 Pro page] |
+| Protection | IP65 / IP67 | [XDB401 Pro page] |
 | Wires | Red VCC, black GND, yellow signal | *unverified*: check at the part |
 | Process thread | 1/4" BSP; joined to the NPT circuit by a 1/4" BSP → 1/8" NPT adapter | [Measured, 2026-12-10, owner, thread gauge] (V-14) |
-| Media / operating temperature | — | V-02 open |
+| Operating temperature | −40 to 105 °C; compensated −20 to 80 °C; media temperature not stated | [XDB401 Pro page] (V-02) |
 
 ## TI ADS1015: 12-bit I²C ADC
 
@@ -85,7 +88,7 @@ Source: `MAX6675.pdf` (8 pages).
 
 ## ST STM32F411CEU6 (WeAct Blackpill v3.1)
 
-Sources: `STM32/STM32f411ce_Datasheet.pdf` (DS10314 Rev 8), `STM32/STM32F411CEU6_ReferenceManual.pdf`, `STM32/STM32F4x1 v2.0+ Pin Layout.pdf`.
+Sources: `STM32/STM32f411ce_Datasheet.pdf` (DS10314 Rev 8), `STM32/AN2606.pdf` (AN2606 Rev 71), `STM32/STM32F411CEU6_ReferenceManual.pdf`, `STM32/STM32F4x1 v2.0+ Pin Layout.pdf`.
 
 | Parameter | Value | Source |
 |---|---|---|
@@ -93,6 +96,8 @@ Sources: `STM32/STM32f411ce_Datasheet.pdf` (DS10314 Rev 8), `STM32/STM32F411CEU6
 | Memory | 512 KB flash, 128 KB SRAM | [STM32F411 datasheet DS10314, p.1] |
 | Supply and I/O | 1.7–3.6 V | [STM32F411 datasheet DS10314, p.1] |
 | Analog | 1 × 12-bit ADC; **no DAC** (an external DAC drives SPEED_IN, V-04) | [STM32F411 datasheet DS10314, p.1] |
+| ROM bootloader UART | USART1: RX PA10, TX PA9; 8 bits, even parity, auto baud; entry BOOT0 = 1, BOOT1 (PB2) = 0. USART2 (PD5/PD6) is not bonded on the 48-pin package | [AN2606 Rev 71, Table 84, p.190; Table 2]; [DS10314, Figure 10, p.35] (V-07) |
+| Bootloader also probes | SPI1 PA4–PA7 (PA6 as output), SPI2 PB12–PB15, I2C1 PB6/PB7, I2C2 PB10/PB3, I2C3 PA8/PB4, USB DFU PA11/PA12 | [AN2606 Rev 71, Table 84, p.190–192] |
 
 ## Not yet on file
 
