@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.11.0** |
+| Version | **1.12.0** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -19,7 +19,7 @@
 ## Current status
 
 - **Current phase:** P0: Reset & Foundation
-- **Next action:** owner: L-10 scope (does an open bead TC latch a fault?) · Claude: P0.6 toolchain, then P0.7 CI (include the decision-record check), P0.8 secrets template · owner: review `docs/reorganization-report.md`, empty `_to_delete/`, P0.4 ETAs, P0.5. Done: P0.1, P0.2, P0.3, P0.10, P0.11 (2026-12-10)
+- **Next action:** Claude: P0.6 toolchain, then P0.7 CI (include the decision-record check), P0.8 secrets template · owner: review `docs/reorganization-report.md`, empty `_to_delete/`, P0.4 ETAs, P0.5. Done: P0.1, P0.2, P0.3, P0.10, P0.11 (2026-12-10)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** nothing
@@ -483,7 +483,7 @@ Initial values: a value marked *(tune)* is finalized in the named phase and the 
 | L-07 | Over-temperature fault | > **165 °C** on the boiler TC (D-063) | Heater off, latch, alarm |
 | L-08 | Thermal fuses | **184 °C** | Hardware, one-shot |
 | L-09 | TC implausible (heating-rate check) | Heater ≥ 50 % for 30 s and measured rise < 50 % of the boiler model's prediction; or reading frozen (no change) for 20 s while heating *(tune P3)* | Heater off, latch |
-| L-10 | TC open (MAX6675 fault bit D2); frozen or slow readings caught by L-09 | any | Heater off, latch, immediately |
+| L-10 | Boiler TC open (MAX6675 fault bit D2; D-064); frozen or slow readings caught by L-09 | any | Heater off, latch, immediately |
 | L-11 | Stuck SSR | SSR commanded off, temp rise > 2 °C in 20 s *(tune P2)* | Latch; pump 0; fast-blink alarm + phone notification "switch the machine off" (D-062) |
 | L-12 | Heater not heating | SSR 100 % for 90 s, rise < 1 °C | Fault "check fuses" |
 | L-13 | Dry run | Pumped volume > expected fill + 40 mL with pressure < 0.3 bar *(tune P4)* | Pump 0, latch |
@@ -1133,6 +1133,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-060 | **One boiler thermocouple** (ungrounded M4, side port) for control, as in Gaggiuino. Top port: manual-reset cutout (185 °C in hand; 170 °C recommended, ≈7 bar vs ≈10 bar at trip). The cross-check becomes a firmware heating-rate plausibility check (L-09). Accepted gap: a TC that slowly reads low is caught only by the cutout. One bead TC (on the second MAX6675) is a measurement tool for puck temperature and group lag, not a control sensor | D-023 second TC; option A/B |
 | D-061 | Brew pressure is dialed in by taste; what matters there is repeatability, which the XDB401 provides on its own. The reference gauge is an independent cross-check, not a calibration standard: it catches gross sensor-chain errors and sets the relief valve (L-03), where a wrong number is a safety issue. A ±2 % class gauge is sufficient | P4.3 five-point calibration to ±0.2 bar |
 | D-063 | L-07 (over-temperature) acts on the boiler TC only; the bead TC is measurement-only (D-060) and never part of the safety path. Accepted 2026-12-10, owner decision | L-07 "either TC" wording (two boiler TCs, D-023) |
+| D-064 | L-10 (TC open) acts on the boiler TC only; an open or absent bead TC marks its reading invalid and never latches a fault. Accepted 2026-12-10, owner decision | L-10 "TC open" without a sensor named |
 
 ### Control and behavior
 
@@ -1253,6 +1254,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.12.0 | 2026-12-10 | D-064: L-10 (TC open) acts on the boiler TC only; an open or absent bead TC never latches a fault (owner decision). |
 | 1.11.0 | 2026-12-10 | D-063: L-07 acts on the boiler TC only (owner decision; wording left over from two boiler TCs, D-023/D-060). Value unchanged. |
 | 1.10.4 | 2026-12-10 | Ticked P0.3; status updated (L-07 wording question raised to owner). |
 | 1.10.3 | 2026-12-10 | §13: records only for decisions with more than one line of rationale; rule added for new decisions (owner decision). |
