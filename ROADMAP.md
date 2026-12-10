@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.17.0** |
+| Version | **1.18.0** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -20,10 +20,10 @@
 
 - **Current phase:** P0: Reset & Foundation
 - **Machine:** disassembled since 2026-12-10 to find a brew-time leak above the group; stays apart until the new parts arrive (D-069)
-- **Next action:** Claude: P0.8 secrets template · owner: teardown survey (P3.6 wiring photos, P3.8 leak + wear parts, P3.5 chassis measurements; checklist in P3.8), decide how the stock baseline gets logged (D-069), review `docs/reorganization-report.md`, empty `_to_delete/`, P0.4 ETAs, P0.5. Done: P0.1, P0.2, P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10)
+- **Next action:** Claude: P0.8 secrets template, then P1 core logic · owner: teardown survey (checklist in P3.8: wiring photos, leak, wear parts, chassis measurements); order the 15 A fuse (§8.2 #16) and confirm the wear-part kit (#14) is ordered; P0.4 ETAs; P0.5 leftovers (measure snubber R2, V-15 label details); review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1, P0.2, P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
-- **Blocked on:** nothing
+- **Blocked on:** nothing for P0/P1. The semi-working reassembly and P3 logging (D-070) wait for the leak fix (wear parts, §8.2 #14) and the P2 drivers
 
 *Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
 
@@ -715,7 +715,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 ### P3 — Shadow mode and fit check
 
 **Goal:** Real data from the stock machine, read-only and reversible, to fit the models. Physical layout settled.
-*D-069: the machine was disassembled early (2026-12-10). P3.5, P3.6 and P3.8 run during the teardown now. The stock-baseline tasks (P3.1–P3.4, P3.7, V-10) need a running machine: **owner decides** whether to reassemble it stock after the leak fix or to log on the rebuilt machine.*
+*D-069: the machine was disassembled early (2026-12-10). P3.5, P3.6 and P3.8 run during the teardown now. D-070: after the leak fix it is reassembled **semi-working** to log the boiler model and the puck temperature offset (P3.1, P3.2, P3.4). P3.3, P3.7 and V-10 remain open.*
 **Window:** Dec 30–Jan 4 (optionally before the trip, if parts arrive by ~Dec 18) · **Depends on:** P2
 
 | ID | Task |
@@ -1044,7 +1044,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | R-11 | Fit inside chassis tighter than expected | M | M | P3.5 measurement before CAD |
 | R-12 | BLE latency spoils stop-at-weight | L | M | Predictive stop; latency go/no-go in P8 |
 | R-13 | Public repo leaks secrets | L | H | D-006 policy + `.gitignore` + review |
-| R-14 | No stock baseline: the model fit, puck offset and group lag lack stock-machine data after the early teardown (D-069) | M | M | Owner decision: reassemble stock after the leak fix and log P3, or fit on the rebuilt machine in P5 |
+| R-14 | No stock baseline: the model fit, puck offset and group lag lack stock-machine data after the early teardown (D-069) | M | M | D-070: semi-working reassembly after the leak fix, logged before the cutover |
 
 *L = likelihood, I = impact.*
 
@@ -1145,6 +1145,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-067 | Solenoid RC snubber used as supplied (owner decision, 2026-12-10): C1 CBB22 0.1 µF 630 V DC film (not X2-marked), MOV 10D471K. It sits across the triac in series with the coil, so a shorted C1 holds the solenoid on rather than shorting the line. Upgrade path: 0.1 µF X2 ≥ 275 VAC (§8.2 #25) | §8.2 #25 "capacitor must be X2-class" |
 | D-068 | Pump speed (FG304 SPEED_IN) from a timer PWM through an RC low-pass filter, no DAC (owner decision, 2026-12-10). Full scale is 3.3 V, so speed tops out near 3100–3300 rpm (1000 rpm/V above 0.3 V; the filter resistor and the 162 kΩ input divide slightly); the owner does not need more. Pull-down on the PWM pin keeps the pump stopped through reset. The DAC module stays an upgrade for the full 300–5000 rpm range | D-014 drive (external DAC) |
 | D-069 | **Early teardown** (owner decision, 2026-12-10): the machine is disassembled now to find a leak above the group during brew, and stays apart until the new parts arrive. P3.5, P3.6 and P3.8 move to the teardown; the stock-baseline tasks (P3.1–P3.4, P3.7, V-10) wait for an owner decision: stock reassembly after the leak fix, or logging on the rebuilt machine. Any reassembly passes a cold leak test (P5.10 method) before heat | P3 assumption that the machine stays assembled and stock until shadow mode |
+| D-070 | Stock baseline (resolves D-069's open point; owner decision, 2026-12-10): after the leak fix the machine is reassembled semi-working to log data for the boiler model and the puck temperature offset (P3.1, P3.2, P3.4), before the cutover. Cold leak test first (D-069) | D-069 "owner decides" |
 
 ### Control and behavior
 
@@ -1265,6 +1266,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.18.0 | 2026-12-10 | D-070: semi-working reassembly after the leak fix to log the boiler model and puck offset (resolves D-069's open point); R-14 mitigation; Current status (session end: next actions, blockers). |
 | 1.17.0 | 2026-12-10 | D-069: machine disassembled early to find a brew-time leak above the group; P3.5/P3.6/P3.8 pulled forward with a teardown checklist; stock baseline (P3.1–P3.4, P3.7, V-10) pending an owner decision; R-14 added; Current status and week 1 updated. |
 | 1.16.2 | 2026-12-10 | P0.7 done: `.github/workflows/ci.yml` (host, machine, scale, coproc, decision records) green on `main`; check script in `tools/check_decisions.py`. |
 | 1.16.1 | 2026-12-10 | P0.6 done: Rust 1.100.1 pinned (`rust-toolchain.toml`); machine on Embassy executor 0.10 / embassy-stm32 0.6 / time 0.5 / defmt 1; scale unchanged (current; embassy-nrf 0.11 holds embassy-sync at 0.8); `firmware/coproc` skeleton (esp-hal 1.3, esp-rtos 0.5, esp-log defmt) builds; probe-rs 0.32 and espflash 4.7 installed. |
