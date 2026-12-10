@@ -1,0 +1,9 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+load-cell = { path = "../drivers/load-cell" }
+embedded-graphics = { workspace = true }
+heapless = { workspace = true }

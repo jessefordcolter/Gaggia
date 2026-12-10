@@ -1,0 +1,9 @@
+[package]
+name = "hx711"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+load-cell = { path = "../load-cell" }
+embedded-hal = { workspace = true }
+embedded-hal-async = { workspace = true }
