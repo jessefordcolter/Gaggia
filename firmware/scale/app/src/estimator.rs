@@ -244,7 +244,11 @@ mod tests {
         // Some lag is inherent; it must stay small enough to stop a pour on
         // target (well under a gram, ~2416 counts).
         let truth = 400.0 * 60.0;
-        assert!((truth - estimate).abs() < 500.0, "lagging by {}", truth - estimate);
+        assert!(
+            (truth - estimate).abs() < 500.0,
+            "lagging by {}",
+            truth - estimate
+        );
     }
 
     #[test]

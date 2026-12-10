@@ -35,17 +35,25 @@ pub fn shut_down(wake_port: pac::gpio::Gpio, wake_pin: usize) {
     // Cutting their power removes the pin that does the waking, and this
     // blanket disarm may then be reducible to just clearing the latch.
     for pin in 0..P0_PINS {
-        pac::P0.pin_cnf(pin).modify(|w| w.set_sense(Sense::Disabled));
+        pac::P0
+            .pin_cnf(pin)
+            .modify(|w| w.set_sense(Sense::Disabled));
     }
     for pin in 0..P1_PINS {
-        pac::P1.pin_cnf(pin).modify(|w| w.set_sense(Sense::Disabled));
+        pac::P1
+            .pin_cnf(pin)
+            .modify(|w| w.set_sense(Sense::Disabled));
     }
 
     // Embassy runs the ports in LDETECT mode, where detect events latch. A
     // stale latch bit holds DETECT asserted regardless of pin state, so the
     // disarm above is only half the job.
-    pac::P0.latch().write_value(pac::gpio::regs::Latch(LATCH_CLEAR_ALL));
-    pac::P1.latch().write_value(pac::gpio::regs::Latch(LATCH_CLEAR_ALL));
+    pac::P0
+        .latch()
+        .write_value(pac::gpio::regs::Latch(LATCH_CLEAR_ALL));
+    pac::P1
+        .latch()
+        .write_value(pac::gpio::regs::Latch(LATCH_CLEAR_ALL));
 
     // ...and hand DETECT back to the pins. System OFF wakes on the plain
     // DETECT signal, which in LDETECT mode is routed through the latch rather

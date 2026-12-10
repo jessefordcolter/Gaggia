@@ -12,8 +12,13 @@ pub enum TimerState {
     Idle,
     /// Counting. `carried_ms` is time banked by earlier runs, so resuming a
     /// stopped shot continues the total instead of starting over.
-    Running { since_ms: u64, carried_ms: u64 },
-    Stopped { total_ms: u64 },
+    Running {
+        since_ms: u64,
+        carried_ms: u64,
+    },
+    Stopped {
+        total_ms: u64,
+    },
 }
 
 #[derive(Debug, Clone, Copy)]

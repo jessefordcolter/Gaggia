@@ -259,7 +259,10 @@ async fn main(spawner: Spawner) {
             (counts_per_gram, zero_counts)
         }
         None => {
-            info!("no saved calibration; using placeholder {}", COUNTS_PER_GRAM);
+            info!(
+                "no saved calibration; using placeholder {}",
+                COUNTS_PER_GRAM
+            );
             (COUNTS_PER_GRAM, 0)
         }
     };
@@ -326,9 +329,13 @@ async fn load_cell_task(
                 // estimate is also tighter than any capture window, and taring
                 // from it keeps the filter converged — only the zero moves.
                 CaptureKind::Tare => {
-                    let counts =
-                        settle_for_tare(&mut adc, &mut estimator, &calibration, &mut latest_reading)
-                            .await;
+                    let counts = settle_for_tare(
+                        &mut adc,
+                        &mut estimator,
+                        &calibration,
+                        &mut latest_reading,
+                    )
+                    .await;
                     calibration.tare(counts);
                     flow.reset();
                     info!("tare at {} counts", counts);
@@ -457,7 +464,7 @@ async fn settle_for_tare(
                     flow_g_s: 0.0,
                     precise: false,
                     settled: false,
-                    };
+                };
                 READING.signal(*latest_reading);
             }
             Either::First(Err(e)) => warn!("adc read failed while settling: {:?}", e),
@@ -786,41 +793,39 @@ fn reboot_to_bootloader() -> ! {
 
 #[embassy_executor::task]
 async fn power_task(mut switch: Input<'static>) {
-    loop {
-        // Deliberately edge-triggered, not level-triggered: acting on the
-        // level at boot would shut the scale down instantly if the switch
-        // were miswired or left floating, which reads as a dead board.
-        // Arm only from a *settled* closed state. `wait_for_rising_edge` is
-        // level-based, so a pin that reads low for an instant at boot before
-        // its pull-up settles counts as an edge and powers the scale straight
-        // back down.
-        while switch.is_high() {
-            switch.wait_for_low().await;
-            Timer::after(input::DEBOUNCE).await;
-        }
-        loop {
-            switch.wait_for_high().await;
-            Timer::after(input::DEBOUNCE).await;
-            if switch.is_high() {
-                break;
-            }
-        }
-
-        info!("power switch opened; shutting down");
-        SHUTDOWN_ADC.signal(());
-        SHUTDOWN_UI.signal(());
-        // The ADC parks in microseconds; the farewell takes over a second.
-        let _ = select(ADC_PARKED.wait(), Timer::after(ADC_PARK_GRACE)).await;
-        let _ = select(SHUTDOWN_DONE.wait(), Timer::after(SHUTDOWN_GRACE)).await;
-
-        power::shut_down(POWER_SWITCH_PORT, POWER_SWITCH_PIN);
-
-        // Only reached if System OFF was refused, which USB VBUS does. Both
-        // other tasks are now parked for a power-down that isn't coming, and
-        // disarming every pin left their GPIO waits spuriously complete, so
-        // there is nothing sane to resume into. Reset into a clean boot
-        // instead — the switch is edge-triggered, so this can't loop.
-        warn!("System OFF refused (USB attached?); resetting");
-        cortex_m::peripheral::SCB::sys_reset();
+    // Deliberately edge-triggered, not level-triggered: acting on the
+    // level at boot would shut the scale down instantly if the switch
+    // were miswired or left floating, which reads as a dead board.
+    // Arm only from a *settled* closed state. `wait_for_rising_edge` is
+    // level-based, so a pin that reads low for an instant at boot before
+    // its pull-up settles counts as an edge and powers the scale straight
+    // back down.
+    while switch.is_high() {
+        switch.wait_for_low().await;
+        Timer::after(input::DEBOUNCE).await;
     }
+    loop {
+        switch.wait_for_high().await;
+        Timer::after(input::DEBOUNCE).await;
+        if switch.is_high() {
+            break;
+        }
+    }
+
+    info!("power switch opened; shutting down");
+    SHUTDOWN_ADC.signal(());
+    SHUTDOWN_UI.signal(());
+    // The ADC parks in microseconds; the farewell takes over a second.
+    let _ = select(ADC_PARKED.wait(), Timer::after(ADC_PARK_GRACE)).await;
+    let _ = select(SHUTDOWN_DONE.wait(), Timer::after(SHUTDOWN_GRACE)).await;
+
+    power::shut_down(POWER_SWITCH_PORT, POWER_SWITCH_PIN);
+
+    // Only reached if System OFF was refused, which USB VBUS does. Both
+    // other tasks are now parked for a power-down that isn't coming, and
+    // disarming every pin left their GPIO waits spuriously complete, so
+    // there is nothing sane to resume into. Reset into a clean boot
+    // instead — the switch is edge-triggered, so this can't loop.
+    warn!("System OFF refused (USB attached?); resetting");
+    cortex_m::peripheral::SCB::sys_reset()
 }

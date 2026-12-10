@@ -1,13 +1,15 @@
 #![no_std]
 #![no_main]
 
-use embassy_executor::Spawner;
 use defmt_rtt as _;
+use embassy_executor::Spawner;
 use panic_probe as _;
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
     let _p = embassy_stm32::init(Default::default());
 
-    loop {}
+    // Skeleton until P2.3 adds tasks: park main without busy-spinning, so the
+    // executor can sleep the core (WFE) instead of burning cycles.
+    core::future::pending::<()>().await;
 }

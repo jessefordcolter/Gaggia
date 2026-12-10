@@ -65,11 +65,14 @@ impl FlowMeter {
 
         if self.populated >= 2 {
             let newest = (self.cursor + DEPTH - 1) % DEPTH;
-            let oldest = if self.populated == DEPTH { self.cursor } else { 0 };
+            let oldest = if self.populated == DEPTH {
+                self.cursor
+            } else {
+                0
+            };
             let span_ms = self.times_ms[newest].saturating_sub(self.times_ms[oldest]);
             if span_ms > 0 {
-                let measured =
-                    (self.grams[newest] - self.grams[oldest]) * 1_000.0 / span_ms as f32;
+                let measured = (self.grams[newest] - self.grams[oldest]) * 1_000.0 / span_ms as f32;
                 self.rate += RATE_ALPHA * (measured - self.rate);
             }
         }
