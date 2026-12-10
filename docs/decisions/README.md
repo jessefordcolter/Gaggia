@@ -9,7 +9,7 @@ Records never restate limit values. They link to `L-##` in §5.2, which owns the
 | Record | Topic |
 |---|---|
 | [D-016](D-016.md) | Check valve between pump and boiler |
-| [D-021](D-021.md) | Wetted-path materials |
+| [D-021](D-021.md) | Wetted-path materials *(superseded by D-065)* |
 | [D-051](D-051.md) | FG304 brown wire left unconnected |
 | [D-053](D-053.md) | FG304 direction hard-wired forward |
 | [D-054](D-054.md) | Relief-valve self-test service mode |
@@ -21,3 +21,4 @@ Records never restate limit values. They link to `L-##` in §5.2, which owns the
 | [D-060](D-060.md) | One boiler thermocouple + manual-reset cutout |
 | [D-061](D-061.md) | Reference gauge is a cross-check |
 | [D-062](D-062.md) | No shut-off relay; thermal backstop |
+| [D-065](D-065.md) | Wetted path with the stock braided hose |

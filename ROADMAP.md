@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.12.2** |
+| Version | **1.13.0** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -180,7 +180,7 @@ A Gaggia Classic Pro that pulls **consistently excellent espresso** and **steams
 | Group-head surface thermocouple (third MAX6675) for Ready and puck-offset model | v1.1 if P3.7 shows lag > 2 °C at Ready | — |
 | Scheduled relief-valve self-test reminder (every 6 months) | v1.1 | — |
 
-**Out of scope:** cloud services, remote brewing (D-044), modification of the aluminium boiler (D-021).
+**Out of scope:** cloud services, remote brewing (D-044), modification of the aluminium boiler (D-065).
 
 ---
 
@@ -231,9 +231,9 @@ flowchart LR
 |---|---|---|
 | Check valve between pump and boiler | A gear pump leaks backward when stopped. Without the check valve, boiler steam would push hot water back through the FG304, which is rated to 95 °C fluid at reduced torque, 55 °C at max torque. | D-016 |
 | Sensor and relief valve on the **boiler side** of the check valve | The relief valve then protects the boiler, and the sensor reads boiler pressure during steam | D-017 |
-| Wetted path: metal fittings + PTFE; silicone only on the suction side | Pressure + temperature ratings; PTFE runs electrically isolate dissimilar metals | D-021 |
-| Nothing new threads into the aluminium boiler | Aluminium is the only severe galvanic pairing in the system | D-021 |
-| Stainless or plastic fittings on the FG304 ports; no sealant or PTFE tape may enter the pump | FG304 manual | D-021 |
+| Wetted path: threaded metal fittings from pump to tee; **stock braided silicone hose** from tee to boiler; food-grade silicone on the suction side; TSI-6 only on suction and atmospheric returns | Pressure + temperature ratings: the tee → boiler line sees up to L-23 and boiler heat; the stock hose is the factory part for that position, TSI-6 (1.0 MPa, ≤ 100 °C) is not rated for it | D-065 |
+| Nothing new threads into the aluminium boiler | Aluminium is the only severe galvanic pairing in the system | D-065 |
+| Stainless or plastic fittings on the FG304 ports; no sealant or PTFE tape may enter the pump | FG304 manual | D-065 |
 | Pump ports are **1/8" NPT** (27 TPI, 60°). Every other port is **identified before assembly** (gauge + calipers) and recorded in the thread register; an adapter goes only where the standard actually changes. Never mate NPT with BSP | D-057 |
 
 ### 3.3 Electrical power
@@ -241,7 +241,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   MAINS["Mains 120 V AC"] --> PSW["Power rocker<br/>mains kill"]
-  PSW --> TF["Thermal backstop (D-062)<br/>2× 184 °C fuses, one-shot<br/>+ manual-reset cutout if fitted"]
+  PSW --> TF["Thermal backstop (D-062)<br/>184 °C thermal fuse, one-shot<br/>+ manual-reset cutout if fitted"]
   TF --> HSSR["Heater SSR<br/>ZGT-40DA + heatsink"]
   HSSR --> HTR["Boiler heater<br/>≈ 1.3 kW"]
   PSW --> SSSR["Solenoid switch<br/>RobotDyn triac module, on/off"]
@@ -271,7 +271,7 @@ flowchart TB
   L2["2 · Sensor plausibility<br/>open-TC detect · heating-rate check (L-09)"] --> L3
   L3["3 · Fault thresholds<br/>over-temp 165 °C · over-pressure 10.8 bar · dry-run · stall"] --> L4
   L4["4 · Detect and alarm<br/>stuck-SSR detection + IWDG<br/>(no relay: D-062)"] --> L5
-  L5["5 · Hardware thermal<br/>manual-reset cutout (if fitted) + 184 °C fuses"] --> L6
+  L5["5 · Hardware thermal<br/>manual-reset cutout (if fitted) + 184 °C fuse"] --> L6
   L6["6 · Hardware pressure<br/>relief valve 11.0 bar"]
 ```
 
@@ -481,11 +481,11 @@ Initial values: a value marked *(tune)* is finalized in the named phase and the 
 | L-05 | Steam pressure target | **2.0 bar** default, settable 1.0–2.5 bar *(tune P6)* | Control |
 | L-06 | Boiler temperature cap (steam) | **155 °C** | Control clamp |
 | L-07 | Over-temperature fault | > **165 °C** on the boiler TC (D-063) | Heater off, latch, alarm |
-| L-08 | Thermal fuses | **184 °C** | Hardware, one-shot |
+| L-08 | Thermal fuse (one, inline) | **184 °C** | Hardware, one-shot |
 | L-09 | TC implausible (heating-rate check) | Heater ≥ 50 % for 30 s and measured rise < 50 % of the boiler model's prediction; or reading frozen (no change) for 20 s while heating *(tune P3)* | Heater off, latch |
 | L-10 | Boiler TC open (MAX6675 fault bit D2; D-064); frozen or slow readings caught by L-09 | any | Heater off, latch, immediately |
 | L-11 | Stuck SSR | SSR commanded off, temp rise > 2 °C in 20 s *(tune P2)* | Latch; pump 0; fast-blink alarm + phone notification "switch the machine off" (D-062) |
-| L-12 | Heater not heating | SSR 100 % for 90 s, rise < 1 °C | Fault "check fuses" |
+| L-12 | Heater not heating | SSR 100 % for 90 s, rise < 1 °C | Fault "check fuse" |
 | L-13 | Dry run | Pumped volume > expected fill + 40 mL with pressure < 0.3 bar *(tune P4)* | Pump 0, latch |
 | L-14 | Pump stall / driver trip | Commanded ≥ 300 RPM, no tacho edge for 1 s | Speed 0 (manual: restart requires 0), latch |
 | L-15 | Shot timeout | 120 s | End shot |
@@ -508,7 +508,7 @@ Each fault maps to an RGB status pattern (patterns TBD in P5) and a reason strin
 | F02 | TC implausible | L-09 |
 | F03 | TC open / short | L-10 |
 | F04 | Stuck SSR | L-11 |
-| F05 | Heater not heating (check fuses) | L-12 |
+| F05 | Heater not heating (check fuse) | L-12 |
 | F06 | Over-pressure | L-02 |
 | F07 | Dry run / empty tank | L-13 |
 | F08 | Pump stall / driver protection | L-14 |
@@ -795,7 +795,7 @@ flowchart LR
 | ID | Task |
 |---|---|
 | P5.6a | **Refresh wear parts while the machine is open:** group gasket (thickness matched to the precision basket), shower screen, boiler gasket, steam valve seals; descale (lactic acid) and inspect the boiler interior |
-| P5.7 | Mains rework per schematic: fuses on ceramic blocks / high-temp crimps, cutout (if fitted), heater SSR, solenoid module, PSU; re-crimp every boiler connection |
+| P5.7 | Mains rework per schematic: thermal fuse on ceramic blocks / high-temp crimps, cutout (if fitted), heater SSR, solenoid module, PSU; re-crimp every boiler connection |
 | P5.8 | Plumbing: filter, FG304, check valve, tee (relief valve + XDB401), PTFE runs |
 | P5.9 | Earth continuity and insulation check **before first power** |
 | P5.10 | **Cold leak test** at 11 bar for 10 min, with the heater disabled |
@@ -943,8 +943,8 @@ flowchart LR
 | ZGT-40DA SSR + heatsink | Heater; preconditioned |
 | Relief valve, brass, adjustable | From another espresso brand; previously opened at ~12 bar → reset to 11 |
 | M4 K-type thermocouple, **ungrounded** (verified) | ×1 |
-| 184 °C thermal fuses (10 A / 250 V) + spares | Rating vs heater current: §9 |
-| PTFE tubing, fittings | Final fitting set per D-021 |
+| 184 °C thermal fuses (10 A / 250 V) + spares | Machine has one inline fuse; 10 A is below the measured heater current (§8.2 #16) |
+| PTFE tubing, fittings | Final fitting set per D-065 |
 | Addressable LEDs | Model to confirm (§9) |
 | Power supplies (bench + others) | Machine PSU choice: §9 |
 | Nexus 7 (2013), LineageOS 14.1, Fully Kiosk | Tablet |
@@ -967,7 +967,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | 4 | Reference pressure gauge *(ordered 12-09)* | 0–200 psi (0–14 bar), glycerin-filled, lower mount, 1/8" NPT; ±2 % class is enough (D-061) | P4 |
 | 5 | PTFE thread paste *(ordered 12-09)* | NSF-61 (drinking-water) rated | P4 |
 | 6a | XDB401 port adapter *(ordered 12-09)* | **1/8" NPT male × G1/4 female**, flat sealing face; seal the sensor with its O-ring or a bonded washer, no paste on the G thread (sensor thread 1/4" BSP, confirmed V-14) | P4 |
-| 6 | Compression fittings for PTFE tube | Tee → boiler line only. The stock line is orange fabric-braided silicone, not PTFE (owner, 2026-12-10); its use on the pressure side needs a D-021 update. Rig needs none: every pressurized joint is threaded; suction and returns use Toyox TSI-6 silicone | P5 |
+| 6 | ~~Compression fittings for PTFE tube~~ *(not needed, D-065)* | The tee → boiler line is the stock braided silicone hose. Identify its end fittings in P3 (V-14 method) and adapt only where they meet the 1/8" NPT tee. Replace with a new OEM hose if the P3.8 survey finds it worn | P3 / P5 |
 | 6b | Spring hose clamps, stainless *(ordered 12-09)* | For TSI-6 silicone (6.3 × 12.3 mm) on 1/4" barbs: 11–13.5 mm range (relaxed ID ≈ 11 mm) | P4 |
 | 7 | MAX6675 board | Only if fewer than 2 (+1 spare) in hand | P2 (Dec 15) |
 | 8 | Bead K-type TC ×1 *(ordered 12-09)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
@@ -975,13 +975,13 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | 13 | Buck converter 24 → 5 V | Only if the dual-output 24 V 4 A / 5 V 1 A supply in hand is not used (V-15) | P2 |
 | 14 | Wear-part kit (Classic Pro) *(ordering)* | Group gasket (8.5 mm stock; check basket fit), shower screen, boiler gasket, steam valve seal kit | P3.8 survey → P5 |
 | 15 | 24 V enclosed PSU | Only if the 24 V 4 A / 5 V 1 A supply fails V-15 (certification, enclosure, heat) | P5 (Jan 5) |
-| 16 | Thermal fuses 184 °C / 15 A | In hand: SF184E 184 °C **10 A** ×10 (plus the 185 °C cutout). V-01 measured 11.0 A total (11.5 A at 125 V): buy 15 A if a fuse carries both elements; 10 A suffices only if each fuse carries one element (5.5 A). Decided by V-09 | P5 |
+| 16 | Thermal fuse 184 °C / **15 A** | **Buy.** The machine has one inline thermal fuse (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Confirm in V-09 that it sits in the common heater feed | P5 |
 | 17 | *(recommended)* Manual-reset cutout | NC, M4 stud, **170 °C, 16 A** (trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand; D-060) | P5 |
 | 18 | Mains wiring kit *(in hand except ceramic terminal blocks: ordering)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
 | 23 | *(optional)* Inch 60° thread-pitch gauge | Includes 27 TPI; for identifying future fittings | — |
 | 24 | Bottomless portafilter, 58 mm, Gaggia Classic lugs *(ordering)* | Diagnosing channeling | Dial-in |
-| 25 | RC snubber for the solenoid triac module | The RobotDyn module has none (owner, 2026-12-10; D-059). Mains-rated (X2-class capacitor); values chosen for the solenoid coil in P2.5 | P2 (Dec 15) |
+| 25 | RC snubber for the solenoid triac module *(in hand: generic snubbers)* | The RobotDyn module has none (owner, 2026-12-10; D-059). Before use, read the marking: capacitor must be X2-class and rated for 120 VAC mains (≥ 250 VAC is typical); record R and C values in P2.5 | P2 (Dec 15) |
 
 ---
 
@@ -1000,7 +1000,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | V-13 | NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks** | Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body | — | ✅ Closed |
 | V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | Open |
 | V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open |
-| V-09 | Stock fuse location and wiring; cause of prior fuse failures | Inspection in P3 | P3 | Open |
+| V-09 | Stock fuse location and wiring; cause of prior fuse failures | Inspection in P3 | P3 | Partly answered 2026-12-10: **one** inline thermal fuse (owner). Open: confirm it is in the common heater feed; prior failures consistent with a 10 A fuse carrying 11.0 A (V-01) |
 | V-10 | Hot-water behavior on the stock machine (rocker combination) | Observe in P3 | P3 | Open |
 | V-11 | FG304 food certification | Confirmed by owner | — | ✅ Closed |
 | V-12 | XDB401 range | 0–1.2 MPa confirmed | — | ✅ Closed |
@@ -1028,14 +1028,14 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | # | Risk | L | I | Mitigation |
 |---|---|---|---|---|
 | R-01 | Holiday shipping delays parts | H | H | Order Dec 9; software phases (P1/P2) don't need them; slack rule (§6.3) |
-| R-02 | Heater current exceeds fuse rating → nuisance trips (fuses in hand are 10 A; heater measured 11.0 A total, V-01; possible cause of past blown fuses) | M | M | V-01 before P5; 15 A fuses if needed |
+| R-02 | Heater current exceeds fuse rating → nuisance trips (the single inline fuse sees the full 11.0 A, V-01; 10 A parts in hand; likely cause of past blown fuses) | M | M | 15 A fuse (§8.2 #16) |
 | R-03 | Internal heat exceeds FG304 / PSU / LED ratings | M | H | P3.3 temperature map; placement; ventilation |
 | R-04 | XDB401 over-temperature on the boiler side | M | M | V-02; PTFE thermal buffer loop if marginal |
 | R-05 | Hydraulic lock in steam heat-up causes faults or relief-valve venting | M | M | L-17 logic; observed in P3, verified P6 |
 | R-06 | Stuck SSR | L | H | L-11 alarm + thermal backstop (D-062); never leave the power rocker on unattended until P7 notifications work |
 | R-07 | Scope creep delays espresso | M | H | Scope tiers (§2); slack only from P7/P8 |
 | R-08 | Embassy / esp-hal version churn | M | M | Pin versions in P0; CI builds every target |
-| R-09 | Galvanic / dezincification over years | L | M | D-021 fittings; DZR / lead-free brass; annual inspection |
+| R-09 | Galvanic / dezincification over years | L | M | D-065 fittings; DZR / lead-free brass; annual inspection |
 | R-10 | Mains wiring error at cutover | L | H | Schematic, checklist, continuity/insulation tests, supervised heat-up |
 | R-11 | Fit inside chassis tighter than expected | M | M | P3.5 measurement before CAD |
 | R-12 | BLE latency spoils stop-at-weight | L | M | Predictive stop; latency go/no-go in P8 |
@@ -1103,7 +1103,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-018 | Relief valve 11.0 bar; firmware brew ceiling 10.0 bar | Relief valve ~12 bar; "software limit 12 bar" |
 | D-019 | XDB401 0–1.2 MPa via ADS1015 with ratiometric 5 V correction | "0–12 MPa" in old test-rig code |
 | D-020 | 10 µm large-area inlet filtration (in-tank preferred) | "Skip the pre-filter" |
-| D-021 | Wetted path: metal fittings + PTFE; silicone suction-side only; stainless/plastic at FG304 ports; nothing new into the aluminium boiler | Barb + clamp test-rig plumbing |
+| D-021 | *(Superseded by D-065)* Wetted path: metal fittings + PTFE; silicone suction-side only; stainless/plastic at FG304 ports; nothing new into the aluminium boiler | Barb + clamp test-rig plumbing |
 | D-022 | FG304 sanitized (80 °C, ≥ 20 min, discard) before food use | — |
 
 ### Thermal, electrical and safety
@@ -1111,7 +1111,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | ID | Decision | Supersedes |
 |---|---|---|
 | D-023 | Two ungrounded M4 K-type TCs (side = control, top = cross-check) on MAX31855 ×2 *(superseded by D-058 and D-060)* | Single TC on MAX6675; stock steam thermostat |
-| D-024 | Six-layer safety stack (§3.4) incl. stuck-SSR detection; 184 °C fuses as the hardware last line *(relay removed by D-062)* | "185 °C resettable switch as safety" note |
+| D-024 | Six-layer safety stack (§3.4) incl. stuck-SSR detection; 184 °C fuses as the hardware last line *(relay removed by D-062; one fuse in this machine, V-09)* | "185 °C resettable switch as safety" note |
 | D-025 | Fuse current rating must exceed measured heater current (15 A parts if needed) | — |
 | D-026 | High-temperature terminations near the boiler (ceramic blocks / high-temp crimps); no WAGO, no soldered fuses | — |
 | D-027 | 3-way solenoid driven by its own SSR with snubber; stock valve kept *(switch choice superseded by D-059)* | Brew switch switching pump + solenoid together |
@@ -1130,11 +1130,12 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-057 | Threads are measured, not assumed: NPT is confirmed only at the FG304 ports (model code D + gauge). Every other port (tee, relief valve, check valve, boiler inlet) is identified with the thread gauge and calipers in P0 and recorded in `docs/reference/parts.md`; adapters are added only where two identified standards meet | D-056 (assumed BSP for everything downstream) |
 | D-058 | MAX6675 (in hand) for the boiler TC and the measurement bead in v1: 0.25 °C steps, ≈4 Hz, plenty for a boiler with multi-second dynamics. It detects an open thermocouple but not a short; the heating-rate check (L-09) and the cutout (D-060) cover a sensor reading low. MAX31855 stays an optional upgrade | D-023 amplifier (MAX31855) |
 | D-059 | 3-way solenoid switched by the RobotDyn AC dimmer module (in hand), driven fully on/off with no phase control: triac + opto-isolation, ≈0.1 A coil is well within 1 A. Verify a snubber is present (add an RC snubber if not). The Songle 10 A relay is **not** used for the heater (below the ≈10.8 A load); it may serve on the test rig | D-027 switch (separate SSR) |
-| D-062 | **No shut-off relay** (owner decision). The ZGT-40DA SSR is the only heater switch. A stuck-on SSR is detected (L-11) and alarmed, but the disconnect is thermal: the manual-reset cutout on the boiler if fitted (D-060), then the 184 °C fuses in series (as stock). Trade-off accepted: a stuck SSR now ends at the cutout temperature instead of 165 °C; with a 185 °C cutout the boiler reaches ≈10 bar (P_sat) before tripping, so a 170 °C cutout (≈7 bar) is recommended. Same protection level as the stock machine | D-024 / D-029 relay clauses |
+| D-062 | **No shut-off relay** (owner decision). The ZGT-40DA SSR is the only heater switch. A stuck-on SSR is detected (L-11) and alarmed, but the disconnect is thermal: the manual-reset cutout on the boiler if fitted (D-060), then the 184 °C fuses in series (as stock) *(one inline fuse in this machine, V-09)*. Trade-off accepted: a stuck SSR now ends at the cutout temperature instead of 165 °C; with a 185 °C cutout the boiler reaches ≈10 bar (P_sat) before tripping, so a 170 °C cutout (≈7 bar) is recommended. Same protection level as the stock machine | D-024 / D-029 relay clauses |
 | D-060 | **One boiler thermocouple** (ungrounded M4, side port) for control, as in Gaggiuino. Top port: manual-reset cutout (185 °C in hand; 170 °C recommended, ≈7 bar vs ≈10 bar at trip). The cross-check becomes a firmware heating-rate plausibility check (L-09). Accepted gap: a TC that slowly reads low is caught only by the cutout. One bead TC (on the second MAX6675) is a measurement tool for puck temperature and group lag, not a control sensor | D-023 second TC; option A/B |
 | D-061 | Brew pressure is dialed in by taste; what matters there is repeatability, which the XDB401 provides on its own. The reference gauge is an independent cross-check, not a calibration standard: it catches gross sensor-chain errors and sets the relief valve (L-03), where a wrong number is a safety issue. A ±2 % class gauge is sufficient | P4.3 five-point calibration to ±0.2 bar |
 | D-063 | L-07 (over-temperature) acts on the boiler TC only; the bead TC is measurement-only (D-060) and never part of the safety path. Accepted 2026-12-10, owner decision | L-07 "either TC" wording (two boiler TCs, D-023) |
 | D-064 | L-10 (TC open) acts on the boiler TC only; an open or absent bead TC marks its reading invalid and never latches a fault. Accepted 2026-12-10, owner decision | L-10 "TC open" without a sensor named |
+| D-065 | Wetted path: threaded metal fittings pump → check valve → tee (relief valve, XDB401); **stock braided silicone hose tee → boiler**; food-grade silicone on the suction side; Toyox TSI-6 only for suction and atmospheric returns (1.0 MPa / ≤ 100 °C: below L-03, L-23 and boiler-side temperatures); stainless or plastic at the FG304 ports, no sealant into the pump; nothing new threads into the aluminium boiler. Accepted 2026-12-10, owner decision | D-021 (PTFE pressure line) |
 
 ### Control and behavior
 
@@ -1255,6 +1256,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.13.0 | 2026-12-10 | D-065 supersedes D-021: stock braided silicone hose tee → boiler; TSI-6 suction/returns only. One inline thermal fuse (V-09 partial): 15 A part required (§8.2 #16, R-02); diagrams, L-08 wording, F05 updated. Generic snubbers in hand (#25). |
 | 1.12.2 | 2026-12-10 | V-01 measured (22.0 / 21.5 Ω, 11.0 A total); fuse sizing tied to V-09. Stock pump→boiler line is braided silicone, not PTFE. Solenoid module needs an RC snubber (§8.2 #25, P2.5). |
 | 1.12.1 | 2026-12-10 | V-14 closed: all ports 1/8" NPT except the XDB401 (1/4" BSP, via adapter 6a). §3.2 diagram corrected (check valve is 316 stainless NPT, per §8.2). |
 | 1.12.0 | 2026-12-10 | D-064: L-10 (TC open) acts on the boiler TC only; an open or absent bead TC never latches a fault (owner decision). |
