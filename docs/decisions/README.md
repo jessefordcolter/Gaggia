@@ -1,0 +1,23 @@
+# Decision records
+
+`ROADMAP.md` §13 is the authoritative index of every decision (`D-###`). A decision gets a record here only when its rationale is longer than one line (§13 rule, roadmap v1.10.3). If this folder and §13 disagree, §13 wins and the record is fixed.
+
+Each record has: **Status** (accepted, amended, superseded, with dates and roadmap versions) · **Decision** (pointer to §13) · **Context** · **Rationale** · **Consequences** (where it shows up: sections, limits `L-##`, tasks) · **Alternatives rejected**.
+
+Records never restate limit values. They link to `L-##` in §5.2, which owns the numbers.
+
+| Record | Topic |
+|---|---|
+| [D-016](D-016.md) | Check valve between pump and boiler |
+| [D-021](D-021.md) | Wetted-path materials |
+| [D-051](D-051.md) | FG304 brown wire left unconnected |
+| [D-053](D-053.md) | FG304 direction hard-wired forward |
+| [D-054](D-054.md) | Relief-valve self-test service mode |
+| [D-055](D-055.md) | No permanent brew-head sensor in v1 |
+| [D-056](D-056.md) | Thread standard *(superseded by D-057)* |
+| [D-057](D-057.md) | Threads measured, not assumed |
+| [D-058](D-058.md) | MAX6675 as the thermocouple amplifier |
+| [D-059](D-059.md) | Solenoid switched by the RobotDyn triac module |
+| [D-060](D-060.md) | One boiler thermocouple + manual-reset cutout |
+| [D-061](D-061.md) | Reference gauge is a cross-check |
+| [D-062](D-062.md) | No shut-off relay; thermal backstop |
