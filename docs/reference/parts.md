@@ -3,7 +3,7 @@
 Owner of: part specs and where each comes from (§14), and the thread register (D-057).
 What is in hand or on order is in `ROADMAP.md` §8; open questions are in §9. Wiring rules (grounding, dividers, brown wire) are in §3.3 and are not repeated here.
 
-**Citations:** "PDF p. N" is the page in the file under `hardware/datasheets/` (git-ignored; sources in its `README.md`). A value with no datasheet citation is marked *unverified* and must not be used in code until it is cited.
+**Citations** follow §4.4: `[Datasheet Table X, p.Y]` or `[Measured, date, conditions]`. Page numbers are PDF pages of the files in `hardware/datasheets/` (git-ignored; listed with document IDs in its `README.md`); a table number is given where the datasheet numbers its tables. A value with no citation is marked *unverified* and must not be used in code until it is cited.
 
 ## Fluid-o-Tech FG304XD0PT10000: pump-motor unit (integrated driver)
 
@@ -11,32 +11,32 @@ Sources: `Pump/fg-gear-pump-motor-unit-manual.pdf` (MANUAL - FG en - 04/16), `Pu
 
 | Parameter | Value | Source |
 |---|---|---|
-| Supply, functional range | 20–29 V DC, 24 V typ | Manual PDF p. 3 |
-| Supply, absolute max | ±35 V | Manual PDF p. 3 |
-| Current, continuous duty (> 30 min) | 2.5 A max (60 W), at 25 °C ambient and fluid | Manual PDF p. 3 |
-| Current, intermittent | 3.5 A max (84 W); derate above 25 °C air/fluid or without ventilation | Manual PDF p. 3 |
-| Speed range | 300–5000 rpm | Manual PDF p. 1 |
-| SPEED_IN (orange) | < 0.2 V → stopped; 0.3–5 V → 300–5000 rpm, linear ±5 % (no load, brown connected); input impedance 162 kΩ; abs. max −5 to 15 V | Manual PDF p. 2–3 |
-| Brown not connected | Allowed; speed linearity may exceed ±5 % (our configuration, D-051) | Manual PDF p. 2 |
-| TACHO OUT (yellow) | 0–5 V square wave, TTL push-pull through 390 Ω, max 5 mA source, max 2.7 kHz; Voh 3.8 V min | Manual PDF p. 2–3 |
-| Tacho formula | rpm = Hz × 60 / 32 | Manual PDF p. 2 |
-| DIRECTION (green) | < 2 V clockwise (pump side); > 4 V counter-clockwise | Manual PDF p. 2 |
-| Thermal protection | Stops at 120 °C internal; restarts when < 110 °C **and** speed input = 0 | Manual PDF p. 3 |
-| Under-voltage | Stops < 15.5 V; restarts > 16.5 V **and** speed input = 0 | Manual PDF p. 3 |
-| Over-voltage | Stops > 30 V; restarts < 29 V **and** speed input = 0 | Manual PDF p. 3 |
-| Stall | Stops if it cannot rotate for 1 s; restarts when speed input = 0 | Manual PDF p. 3 |
-| Discharge pressure | **Must not exceed 12 bar** in any event; discharge piping rated 12 bar, 1.5 safety factor suggested | Manual PDF p. 3 |
-| Static pressure (pump head) | 20 bar max | MG300 datasheet PDF p. 1 |
-| Ambient temperature | 5–40 °C at max torque (70 °C at 70 mNm) | Manual PDF p. 1 |
-| Fluid temperature | 55 °C at max torque (95 °C at lower torque) | Manual PDF p. 1 |
-| Gear material temperature | PEEK −45 to 120 °C | MG300 datasheet PDF p. 1 |
-| Displacement | 0.3 mL/rev (04 gear size, nominal) | MG300 datasheet |
-| Inlet filter | ≥ 10 µm, large area; vacuum gauge after it, clean when vacuum rises > 0.1 bar | Manual PDF p. 3 |
-| Dry running | Not allowed (accelerated wear) | Manual PDF p. 1, 3 |
-| Solenoid valves | Only after the pump, operated only after the pump has stopped | Manual PDF p. 3 |
-| Overpressure | Mag coupling does not limit discharge pressure: a relief valve after the pump is required | Manual PDF p. 1 |
-| Thread sealant | Must not enter the pump | Manual PDF p. 1 |
-| Protection | IP52 (driver version) | Manual PDF p. 1 |
+| Supply, functional range | 20–29 V DC, 24 V typ | [FG304 manual, p.3] |
+| Supply, absolute max | ±35 V | [FG304 manual, p.3] |
+| Current, continuous duty (> 30 min) | 2.5 A max (60 W), at 25 °C ambient and fluid | [FG304 manual, p.3] |
+| Current, intermittent | 3.5 A max (84 W); derate above 25 °C air/fluid or without ventilation | [FG304 manual, p.3] |
+| Speed range | 300–5000 rpm | [FG304 manual, p.1] |
+| SPEED_IN (orange) | < 0.2 V → stopped; 0.3–5 V → 300–5000 rpm, linear ±5 % (no load, brown connected); input impedance 162 kΩ; abs. max −5 to 15 V | [FG304 manual, p.2–3] |
+| Brown not connected | Allowed; speed linearity may exceed ±5 % (our configuration, D-051) | [FG304 manual, p.2] |
+| TACHO OUT (yellow) | 0–5 V square wave, TTL push-pull through 390 Ω, max 5 mA source, max 2.7 kHz; Voh 3.8 V min | [FG304 manual, p.2–3] |
+| Tacho formula | rpm = Hz × 60 / 32 | [FG304 manual, p.2] |
+| DIRECTION (green) | < 2 V clockwise (pump side); > 4 V counter-clockwise | [FG304 manual, p.2] |
+| Thermal protection | Stops at 120 °C internal; restarts when < 110 °C **and** speed input = 0 | [FG304 manual, p.3] |
+| Under-voltage | Stops < 15.5 V; restarts > 16.5 V **and** speed input = 0 | [FG304 manual, p.3] |
+| Over-voltage | Stops > 30 V; restarts < 29 V **and** speed input = 0 | [FG304 manual, p.3] |
+| Stall | Stops if it cannot rotate for 1 s; restarts when speed input = 0 | [FG304 manual, p.3] |
+| Discharge pressure | **Must not exceed 12 bar** in any event; discharge piping rated 12 bar, 1.5 safety factor suggested | [FG304 manual, p.3] |
+| Static pressure (pump head) | 20 bar max | [MG300 datasheet, p.1] |
+| Ambient temperature | 5–40 °C at max torque (70 °C at 70 mNm) | [FG304 manual, p.1] |
+| Fluid temperature | 55 °C at max torque (95 °C at lower torque) | [FG304 manual, p.1] |
+| Gear material temperature | PEEK −45 to 120 °C | [MG300 datasheet, p.1] |
+| Displacement | 0.3 mL/rev (04 gear size, nominal) | [MG300 datasheet, p.4] |
+| Inlet filter | ≥ 10 µm, large area; vacuum gauge after it, clean when vacuum rises > 0.1 bar | [FG304 manual, p.3] |
+| Dry running | Not allowed (accelerated wear) | [FG304 manual, p.1,3] |
+| Solenoid valves | Only after the pump, operated only after the pump has stopped | [FG304 manual, p.3] |
+| Overpressure | Mag coupling does not limit discharge pressure: a relief valve after the pump is required | [FG304 manual, p.1] |
+| Thread sealant | Must not enter the pump | [FG304 manual, p.1] |
+| Protection | IP52 (driver version) | [FG304 manual, p.1] |
 
 ## XDB401 pressure transmitter
 
@@ -57,12 +57,12 @@ Source: `ads1015.pdf` (33 pages).
 
 | Parameter | Value | Source |
 |---|---|---|
-| Supply (VDD) | 2.0–5.5 V | PDF p. 4 |
-| Analog input range | GND to VDD; never more than VDD + 0.3 V on any input | PDF p. 2–3 |
-| Full-scale range (PGA) | ±6.144, ±4.096, ±2.048, ±1.024, ±0.512, ±0.256 V | PDF p. 3, 10 |
-| Data rate | 128, 250, 490, 920, 1600, 2400, 3300 SPS; ±10 % variation | PDF p. 3 |
-| Digital pins (SDA, SCL, ADDR) | −0.5 to 5.5 V abs. max; VIH 0.7 VDD | PDF p. 2–3 |
-| I²C address | 0x48 with ADDR to GND (4 addresses via GND/VDD/SDA/SCL) | PDF p. 8, 14 |
+| Supply (VDD) | 2.0–5.5 V | [ADS1015 datasheet, p.4] |
+| Analog input range | GND to VDD; never more than VDD + 0.3 V on any input | [ADS1015 datasheet, p.2–3] |
+| Full-scale range (PGA) | ±6.144, ±4.096, ±2.048, ±1.024, ±0.512, ±0.256 V | [ADS1015 datasheet, p.3,10] |
+| Data rate | 128, 250, 490, 920, 1600, 2400, 3300 SPS; ±10 % variation | [ADS1015 datasheet, p.3] |
+| Digital pins (SDA, SCL, ADDR) | −0.5 to 5.5 V abs. max; VIH 0.7 VDD | [ADS1015 datasheet, p.2–3] |
+| I²C address | 0x48 with ADDR to GND (4 addresses via GND/VDD/SDA/SCL) | [ADS1015 datasheet, p.8,14] |
 
 Pressure resolution with the XDB401 and divider: D-052.
 
@@ -72,16 +72,16 @@ Source: `MAX6675.pdf` (8 pages).
 
 | Parameter | Value | Source |
 |---|---|---|
-| Supply | 3.0–5.5 V; 0.7 mA typ, 1.5 mA max | PDF p. 2 |
-| Range | 0 to +1023.75 °C | PDF p. 4 |
-| Resolution | 0.25 °C (12 bit) | PDF p. 1–2 |
-| Thermocouple error, 0–700 °C, TA = 25 °C | ±8 LSB at 3.3 V (±9 LSB at 5 V) | PDF p. 2 |
-| Cold-junction compensation error, TA −20 to +85 °C | ±3.0 °C | PDF p. 2 |
-| Conversion time | 0.17 typ, 0.22 s max (sets the minimum read interval) | PDF p. 2 |
-| SPI clock | 4.3 MHz max | PDF p. 3 |
-| Frame (16 bit) | D15 dummy sign (0) · D14–D3 temperature, MSB first · D2 = 1 when the thermocouple is open · D1 device ID (0) · D0 three-state | PDF p. 5–6 |
-| Open-TC detection | Works only with T− grounded | PDF p. 5 |
-| Accuracy notes | Sensitive to supply noise and board self-heating; see layout guidance | PDF p. 5 |
+| Supply | 3.0–5.5 V; 0.7 mA typ, 1.5 mA max | [MAX6675 datasheet, p.2] |
+| Range | 0 to +1023.75 °C | [MAX6675 datasheet, p.4] |
+| Resolution | 0.25 °C (12 bit) | [MAX6675 datasheet, p.1–2] |
+| Thermocouple error, 0–700 °C, TA = 25 °C | ±8 LSB at 3.3 V (±9 LSB at 5 V) | [MAX6675 datasheet, p.2] |
+| Cold-junction compensation error, TA −20 to +85 °C | ±3.0 °C | [MAX6675 datasheet, p.2] |
+| Conversion time | 0.17 typ, 0.22 s max (sets the minimum read interval) | [MAX6675 datasheet, p.2] |
+| SPI clock | 4.3 MHz max | [MAX6675 datasheet, p.3] |
+| Frame (16 bit) | D15 dummy sign (0) · D14–D3 temperature, MSB first · D2 = 1 when the thermocouple is open · D1 device ID (0) · D0 three-state | [MAX6675 datasheet, p.5–6] |
+| Open-TC detection | Works only with T− grounded | [MAX6675 datasheet, p.5] |
+| Accuracy notes | Sensitive to supply noise and board self-heating; see layout guidance | [MAX6675 datasheet, p.5] |
 
 ## ST STM32F411CEU6 (WeAct Blackpill v3.1)
 
@@ -89,10 +89,10 @@ Sources: `STM32/STM32f411ce_Datasheet.pdf` (DS10314 Rev 8), `STM32/STM32F411CEU6
 
 | Parameter | Value | Source |
 |---|---|---|
-| Core | Cortex-M4F, up to 100 MHz | DS10314 PDF p. 1 |
-| Memory | 512 KB flash, 128 KB SRAM | DS10314 PDF p. 1 |
-| Supply and I/O | 1.7–3.6 V | DS10314 PDF p. 1 |
-| Analog | 1 × 12-bit ADC; **no DAC** (an external DAC drives SPEED_IN, V-04) | DS10314 PDF p. 1 |
+| Core | Cortex-M4F, up to 100 MHz | [STM32F411 datasheet DS10314, p.1] |
+| Memory | 512 KB flash, 128 KB SRAM | [STM32F411 datasheet DS10314, p.1] |
+| Supply and I/O | 1.7–3.6 V | [STM32F411 datasheet DS10314, p.1] |
+| Analog | 1 × 12-bit ADC; **no DAC** (an external DAC drives SPEED_IN, V-04) | [STM32F411 datasheet DS10314, p.1] |
 
 ## Not yet on file
 
