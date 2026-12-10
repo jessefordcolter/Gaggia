@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.14.0** |
+| Version | **1.14.1** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -970,15 +970,15 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | 6a | XDB401 port adapter *(ordered 12-09)* | **1/8" NPT male × G1/4 female**, flat sealing face; seal the sensor with its O-ring or a bonded washer, no paste on the G thread (sensor thread 1/4" BSP, confirmed V-14) | P4 |
 | 6 | ~~Compression fittings for PTFE tube~~ *(not needed, D-065)* | The tee → boiler line is the stock braided silicone hose. Identify its end fittings in P3 (V-14 method) and adapt only where they meet the 1/8" NPT tee. Replace with a new OEM hose if the P3.8 survey finds it worn | P3 / P5 |
 | 6b | Spring hose clamps, stainless *(ordered 12-09)* | For TSI-6 silicone (6.3 × 12.3 mm) on 1/4" barbs: 11–13.5 mm range (relaxed ID ≈ 11 mm) | P4 |
-| 7 | MAX6675 board | Only if fewer than 2 (+1 spare) in hand | P2 (Dec 15) |
+| 7 | MAX6675 board *(ordered 12-10)* | Only if fewer than 2 (+1 spare) in hand | P2 (Dec 15) |
 | 8 | Bead K-type TC ×1 *(ordered 12-09)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
 | 12 | 74AHCT125 level shifter *(in hand: SN74AHCT125N ×6)* | Powered from 5 V; LED data through one buffer, OE tied low; V-03 closed for the shifter | P2 |
 | 13 | Buck converter 24 → 5 V | Only if the dual-output 24 V 4 A / 5 V 1 A supply in hand is not used (V-15) | P2 |
 | 14 | Wear-part kit (Classic Pro) *(ordering)* | Group gasket (8.5 mm stock; check basket fit), shower screen, boiler gasket, steam valve seal kit | P3.8 survey → P5 |
 | 15 | 24 V enclosed PSU | Only if the 24 V 4 A / 5 V 1 A supply fails V-15 (certification, enclosure, heat) | P5 (Jan 5) |
 | 16 | Thermal fuse 184 °C / **15 A** | **Buy** (D-066). The machine has one inline thermal fuse on a single bracket and screw (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
-| 17 | Manual-reset cutout | **Buy** (owner, 2026-12-10; D-066). NC, M4 stud, **170 °C, ≥ 16 A**, **manual reset** (not auto-reset). Trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand. Check the listing's trip tolerance: the lowest trip point must stay above the 155 °C steam cap (L-06) | P5 |
-| 18 | Mains wiring kit *(in hand except ceramic terminal blocks: ordering)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
+| 17 | Manual-reset cutout *(ordered 12-10)* | KSD301, M4, 16 A / 250 V, NC, manual reset, 170 °C variant (D-066). **On arrival:** the body marking must read 170 °C (the listing title says 185 °C) and 16 A; the listing gives no trip tolerance, and the lowest trip point must stay above the 155 °C steam cap (L-06). Trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand | P5 |
+| 18 | Mains wiring kit *(in hand; ceramic terminal blocks ordered 12-10)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
 | 23 | *(optional)* Inch 60° thread-pitch gauge | Includes 27 TPI; for identifying future fittings | — |
 | 24 | Bottomless portafilter, 58 mm, Gaggia Classic lugs *(ordering)* | Diagnosing channeling | Dial-in |
@@ -1258,6 +1258,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.14.1 | 2026-12-10 | §8.2: #7 MAX6675, #17 170 °C cutout, #18 ceramic terminal blocks ordered; cutout marking check on arrival. |
 | 1.14.0 | 2026-12-10 | D-066: one 184 °C / 15 A fuse on the stock bracket; 170 °C ≥ 16 A manual-reset cutout bought for the top port (amends D-060 rating, D-062 "if fitted"); KSD301 185 °C / 10 A not used in the heater feed. Diagrams, P5.7, §8.1, §8.2 #16/#17, R-02 updated; P3.8 stock 145 °C thermostat fitted. |
 | 1.13.1 | 2026-12-10 | V-09: stock schematic shows the single 184 °C fuse in the common heater feed; elements fed separately, shared return. |
 | 1.13.0 | 2026-12-10 | D-065 supersedes D-021: stock braided silicone hose tee → boiler; TSI-6 suction/returns only. One inline thermal fuse (V-09 partial): 15 A part required (§8.2 #16, R-02); diagrams, L-08 wording, F05 updated. Generic snubbers in hand (#25). |
