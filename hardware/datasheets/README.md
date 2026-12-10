@@ -1,0 +1,24 @@
+# Datasheets
+
+The PDFs in this folder are third-party copyright, so they are **git-ignored** and kept locally (ROADMAP §3.7, v1.9.3). This list says what each file is, so a fresh clone can get it back from the publisher. Search by the document ID.
+
+`docs/reference/parts.md` cites these files by path and PDF page.
+
+| File | Document | Publisher | ID / revision |
+|---|---|---|---|
+| `MAX6675.pdf` | MAX6675 cold-junction-compensated K-thermocouple-to-digital converter | Maxim Integrated (Analog Devices) | 19-2235 Rev 3 |
+| `ads1015.pdf` | ADS1013/4/5 ultra-small 12-bit ADC | Texas Instruments | SBAS473C |
+| `Pump/fg-gear-pump-motor-unit-manual.pdf` | FG series pump-motor unit, instruction manual | Fluid-o-Tech | MANUAL - FG en - 04/16 Ed. |
+| `Pump/mg300-gear-pump-datasheet.pdf` | MG300 series mag-drive gear pump, datasheet | Fluid-o-Tech | 08/21 Ed. |
+| `Pump/mg300_gear_pump_manual.pdf` | MG300 series gear pump, manual | Fluid-o-Tech | 11/22 Ed. |
+| `STM32/STM32f411ce_Datasheet.pdf` | STM32F411xC/xE datasheet | STMicroelectronics | DS10314 Rev 8 |
+| `STM32/STM32F411CEU6_ReferenceManual.pdf` | STM32F411xC/E reference manual | STMicroelectronics | RM0383 Rev 3 |
+| `STM32/STM32F4x1 v2.0+ Pin Layout.pdf` | Blackpill v2.0+ pinout | WeAct Studio (board vendor) | — |
+| `TOF/TOF_vl53l0x.pdf`, `TOF/UserManual.pdf`, `TOF/TOF_API.pdf`, `TOF/VL53L0X_API_v1.0.4.4960_externalx.pdf` | VL53L0X datasheet, user manual (UM2039) and API docs (DocID029184, DocID029105) | STMicroelectronics | Backlog part (D-040) |
+| `gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf` | Classic (2019) wiring schematic | Gaggia | — |
+| `gaggia/Classic_Pro_Parts_Diagram.pdf` | Classic Pro exploded parts diagram | Gaggia | Rev.01 |
+| `gaggia/Classic_Pro_User_Manual.pdf` | Classic Pro user manual | Gaggia | — |
+
+Kept in git-ignored `media/` instead (34 MB): `stm32f4-hal.pdf`, the STM32CubeF4 HAL/LL user manual (ST UM1725).
+
+**Missing:** each part listed under *Not yet on file* in `docs/reference/parts.md` (XDB401, ZGT-40DA, DAC module, XIAO ESP32-C3, PSU, …).
