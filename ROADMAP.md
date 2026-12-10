@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.10.2** |
+| Version | **1.10.3** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -1063,7 +1063,9 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 
 ## 13. Decision log
 
-All decisions accepted 2026-12-08 unless noted. Full records live in `docs/decisions/D-###.md` (created in P0.3); this index is authoritative.
+All decisions accepted 2026-12-08 unless noted. This index is authoritative. A decision whose written rationale is longer than one line also has a long-form record in `docs/decisions/D-###.md` (context, rationale, consequences, alternatives); a one-line decision lives only here.
+
+**Rule:** a new decision gets a record when its rationale is more than one line. The record is written in the same commit as the §13 entry; a superseding decision updates the old record's status.
 
 ### Process
 
@@ -1250,6 +1252,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.10.3 | 2026-12-10 | §13: records only for decisions with more than one line of rationale; rule added for new decisions (owner decision). |
 | 1.10.2 | 2026-12-10 | Ticked P0.1, P0.2 (method noted), P0.10, P0.11; status updated. |
 | 1.10.1 | 2026-12-10 | P0.1, P0.2, P0.10 executed; reorganization report added to §14; status updated. |
 | 1.10.0 | 2026-12-10 | §15: old `wiring.md`/`pinout.md` removed instead of rewritten in P0.1; `pinout.md` is written in P2.1 when wired, `electrical.md` moves into P5.1 (owner decision). |
