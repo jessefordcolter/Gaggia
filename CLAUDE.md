@@ -44,6 +44,6 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
 ## Current layout (P0.1 in progress)
 
 - This folder is the git repo root (`github.com/jessefordcolter/Gaggia`). Target layout: §3.7.
-- Done: `crates/drivers/`, `firmware/machine/` (own workspace), `firmware/scale/` (GaggiaScale, history merged), `docs/scale/`, `hardware/cad/legacy/`.
+- Done: `docs/reference/bench.md`, `media/` (git-ignored), `crates/drivers/`, `firmware/machine/` (own workspace), `firmware/scale/` (GaggiaScale, history merged), `docs/scale/`, `hardware/cad/legacy/`.
 - Builds: `cargo check` / `cargo test` at the root (host); `cargo build` inside `firmware/machine` and `firmware/scale`.
-- Still to mine and remove per §15: `GaggiaOLD/`, `GaggiScale_*.md`, top-level `soul.md`, `state_machine.md`, and the old docs in `docs/` (`PARTS.md`, `components/`, `bench/`, `hardware/`, `overview.md`, `instrument_course.md`).
+- Still to mine and remove per §15: `GaggiScale_*.md` and the old docs in `docs/` (`PARTS.md`, `components/`, `hardware/`, `overview.md`).
