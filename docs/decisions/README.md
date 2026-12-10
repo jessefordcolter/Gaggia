@@ -24,3 +24,4 @@ Records never restate limit values. They link to `L-##` in §5.2, which owns the
 | [D-065](D-065.md) | Wetted path with the stock braided hose |
 | [D-066](D-066.md) | Thermal backstop parts: 15 A fuse, 170 °C manual-reset cutout |
 | [D-068](D-068.md) | Pump speed by PWM + RC filter (DAC as upgrade) |
+| [D-069](D-069.md) | Early teardown of the machine |

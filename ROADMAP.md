@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.16.2** |
+| Version | **1.17.0** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -19,7 +19,8 @@
 ## Current status
 
 - **Current phase:** P0: Reset & Foundation
-- **Next action:** Claude: P0.8 secrets template · owner: review `docs/reorganization-report.md`, empty `_to_delete/`, P0.4 ETAs, P0.5. Done: P0.1, P0.2, P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10)
+- **Machine:** disassembled since 2026-12-10 to find a brew-time leak above the group; stays apart until the new parts arrive (D-069)
+- **Next action:** Claude: P0.8 secrets template · owner: teardown survey (P3.6 wiring photos, P3.8 leak + wear parts, P3.5 chassis measurements; checklist in P3.8), decide how the stock baseline gets logged (D-069), review `docs/reorganization-report.md`, empty `_to_delete/`, P0.4 ETAs, P0.5. Done: P0.1, P0.2, P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** nothing
@@ -582,7 +583,7 @@ flowchart LR
 
 | Week | Dates | Focus | Exit |
 |---|---|---|---|
-| 1 | Dec 8–14 | P0 complete · P1 started | Parts ordered, repo restructured, CI green |
+| 1 | Dec 8–14 | P0 complete · P1 started · machine teardown survey (D-069) | Parts ordered, repo restructured, CI green |
 | 2 | Dec 15–21 | P1 core logic · P2 drivers on bench | Drivers mock-tested; first sim scenarios pass |
 | 3 | Dec 22–29 | **Travel week:** P1 finish, P2 sim-on-target, web UI skeleton, KiCad, CAD | Sim-on-target 30-min run clean |
 | 4 | Dec 30–Jan 4 | P3 shadow mode · P4 rig build | Logged real data; rig pressurized |
@@ -714,6 +715,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 ### P3 — Shadow mode and fit check
 
 **Goal:** Real data from the stock machine, read-only and reversible, to fit the models. Physical layout settled.
+*D-069: the machine was disassembled early (2026-12-10). P3.5, P3.6 and P3.8 run during the teardown now. The stock-baseline tasks (P3.1–P3.4, P3.7, V-10) need a running machine: **owner decides** whether to reassemble it stock after the leak fix or to log on the rebuilt machine.*
 **Window:** Dec 30–Jan 4 (optionally before the trip, if parts arrive by ~Dec 18) · **Depends on:** P2
 
 | ID | Task |
@@ -725,14 +727,14 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P3.5 | Physical fit: measure the chassis for CAD; place FG304, filter, PSU, controller, SSR, cutout |
 | P3.6 | Photograph and document stock wiring (as-found) in `docs/reference/gaggia-stock.md`; inspect crimps (prior fuse failures) |
 | P3.7 | **Group-head lag:** clamp the bead TC to the group during warm-ups and back-to-back shots; record how far the group trails the boiler once Ready (D-055) |
-| P3.8 | **Wear-part survey** (known symptoms: leak around the group during shots, hiss in steam mode with the knob closed, history of blown fuses, and a 185 °C thermostat used in the steam circuit): locate each leak (portafilter seam vs boiler/group joint; wand tip, drip tray, tank return, boiler joint); inspect the boiler gasket for mineral trails; refit the stock 145 °C steam thermostat until cutover *(fitted, owner 2026-12-10)* |
+| P3.8 | **Wear-part survey** (known symptoms: leak around the group during shots, hiss in steam mode with the knob closed, history of blown fuses, and a 185 °C thermostat used in the steam circuit): locate each leak (portafilter seam vs boiler/group joint; wand tip, drip tray, tank return, boiler joint); inspect the boiler gasket for mineral trails; refit the stock 145 °C steam thermostat until cutover *(fitted, owner 2026-12-10)*. **Teardown checklist (D-069; leak re-reported 2026-12-10 as coming from above the group during brew):** photograph and label all wiring first (P3.6); look for scale trails at the boiler–group joint, the 3-way solenoid valve (seal, fittings, exhaust), the pump hose's boiler fitting and the steam valve; confirm by continuity that the fuse sits between the thermostat-side wire and the element splice (V-09); identify the braided hose end fittings (§8.2 #6); note how the top-port thermostat mounts, so the 170 °C cutout fits (§8.2 #17); measure the group gasket thickness (§8.2 #14); drain and dry the boiler while apart (aluminium) |
 
 | Go/no-go | Target |
 |---|---|
 | Data logged | ≥ 1 cold warm-up, ≥ 10 shots, ≥ 3 steam sessions |
 | Model fit | Simulated warm-up matches logged within 1.5 °C RMS |
 | Internal temperatures | All planned components within ratings at their locations (FG304 ≤ 40 °C ambient at max torque, or placement changed) |
-| Reversibility | Machine stock-functional after every session |
+| Reversibility | Machine stock-functional after every session *(n/a while disassembled, D-069)* |
 | Layout | Placement drawing agreed |
 
 ---
@@ -1042,6 +1044,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | R-11 | Fit inside chassis tighter than expected | M | M | P3.5 measurement before CAD |
 | R-12 | BLE latency spoils stop-at-weight | L | M | Predictive stop; latency go/no-go in P8 |
 | R-13 | Public repo leaks secrets | L | H | D-006 policy + `.gitignore` + review |
+| R-14 | No stock baseline: the model fit, puck offset and group lag lack stock-machine data after the early teardown (D-069) | M | M | Owner decision: reassemble stock after the leak fix and log P3, or fit on the rebuilt machine in P5 |
 
 *L = likelihood, I = impact.*
 
@@ -1141,6 +1144,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-066 | **Thermal backstop parts** (owner decision, 2026-12-10). One 184 °C / **15 A** thermal fuse in the common heater feed, on the stock bracket (there is one bracket and screw), high-temp crimps (D-026). Top port: a **170 °C, ≥ 16 A, manual-reset** cutout (§8.2 #17). Manual reset, never auto-reset: with no relay (D-062) an auto-reset cutout would cycle a stuck-SSR boiler like a thermostat and hide the fault. The KSD301 185 °C / 10 A in hand is not used in the heater feed (10 A < 11.5 A; trips at the fuse temperature) | D-060 cutout rating (185 °C in hand / 170 °C recommended); D-062 "if fitted" |
 | D-067 | Solenoid RC snubber used as supplied (owner decision, 2026-12-10): C1 CBB22 0.1 µF 630 V DC film (not X2-marked), MOV 10D471K. It sits across the triac in series with the coil, so a shorted C1 holds the solenoid on rather than shorting the line. Upgrade path: 0.1 µF X2 ≥ 275 VAC (§8.2 #25) | §8.2 #25 "capacitor must be X2-class" |
 | D-068 | Pump speed (FG304 SPEED_IN) from a timer PWM through an RC low-pass filter, no DAC (owner decision, 2026-12-10). Full scale is 3.3 V, so speed tops out near 3100–3300 rpm (1000 rpm/V above 0.3 V; the filter resistor and the 162 kΩ input divide slightly); the owner does not need more. Pull-down on the PWM pin keeps the pump stopped through reset. The DAC module stays an upgrade for the full 300–5000 rpm range | D-014 drive (external DAC) |
+| D-069 | **Early teardown** (owner decision, 2026-12-10): the machine is disassembled now to find a leak above the group during brew, and stays apart until the new parts arrive. P3.5, P3.6 and P3.8 move to the teardown; the stock-baseline tasks (P3.1–P3.4, P3.7, V-10) wait for an owner decision: stock reassembly after the leak fix, or logging on the rebuilt machine. Any reassembly passes a cold leak test (P5.10 method) before heat | P3 assumption that the machine stays assembled and stock until shadow mode |
 
 ### Control and behavior
 
@@ -1261,6 +1265,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.17.0 | 2026-12-10 | D-069: machine disassembled early to find a brew-time leak above the group; P3.5/P3.6/P3.8 pulled forward with a teardown checklist; stock baseline (P3.1–P3.4, P3.7, V-10) pending an owner decision; R-14 added; Current status and week 1 updated. |
 | 1.16.2 | 2026-12-10 | P0.7 done: `.github/workflows/ci.yml` (host, machine, scale, coproc, decision records) green on `main`; check script in `tools/check_decisions.py`. |
 | 1.16.1 | 2026-12-10 | P0.6 done: Rust 1.100.1 pinned (`rust-toolchain.toml`); machine on Embassy executor 0.10 / embassy-stm32 0.6 / time 0.5 / defmt 1; scale unchanged (current; embassy-nrf 0.11 holds embassy-sync at 0.8); `firmware/coproc` skeleton (esp-hal 1.3, esp-rtos 0.5, esp-log defmt) builds; probe-rs 0.32 and espflash 4.7 installed. |
 | 1.16.0 | 2026-12-10 | D-068 supersedes the D-014 drive: pump speed by PWM + RC filter (≈3100–3300 rpm max), DAC kept as an upgrade. Diagram, layout, P2.2, P2.4, pin table, P2 go/no-go, §8.1, V-04 (deferred), calibration table updated. |
