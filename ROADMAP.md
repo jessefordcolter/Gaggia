@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.13.0** |
+| Version | **1.13.1** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -975,7 +975,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | 13 | Buck converter 24 → 5 V | Only if the dual-output 24 V 4 A / 5 V 1 A supply in hand is not used (V-15) | P2 |
 | 14 | Wear-part kit (Classic Pro) *(ordering)* | Group gasket (8.5 mm stock; check basket fit), shower screen, boiler gasket, steam valve seal kit | P3.8 survey → P5 |
 | 15 | 24 V enclosed PSU | Only if the 24 V 4 A / 5 V 1 A supply fails V-15 (certification, enclosure, heat) | P5 (Jan 5) |
-| 16 | Thermal fuse 184 °C / **15 A** | **Buy.** The machine has one inline thermal fuse (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Confirm in V-09 that it sits in the common heater feed | P5 |
+| 16 | Thermal fuse 184 °C / **15 A** | **Buy.** The machine has one inline thermal fuse (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
 | 17 | *(recommended)* Manual-reset cutout | NC, M4 stud, **170 °C, 16 A** (trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand; D-060) | P5 |
 | 18 | Mains wiring kit *(in hand except ceramic terminal blocks: ordering)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
@@ -1000,7 +1000,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | V-13 | NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks** | Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body | — | ✅ Closed |
 | V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | Open |
 | V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open |
-| V-09 | Stock fuse location and wiring; cause of prior fuse failures | Inspection in P3 | P3 | Partly answered 2026-12-10: **one** inline thermal fuse (owner). Open: confirm it is in the common heater feed; prior failures consistent with a 10 A fuse carrying 11.0 A (V-01) |
+| V-09 | Stock fuse location and wiring; cause of prior fuse failures | Stock schematic (`hardware/datasheets/gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf`, p. 6/8) + inspection in P3 | P3 | Wiring answered 2026-12-10: **one** inline 184 °C fuse, laid on the boiler, in the **common feed** after the brew (107 °C) / steam (145 °C) thermostats; a splice then feeds each element's top terminal separately; both elements return on a shared grey wire. So it carries the full 11.0 A (V-01). Open: cause of prior failures (P3.8) |
 | V-10 | Hot-water behavior on the stock machine (rocker combination) | Observe in P3 | P3 | Open |
 | V-11 | FG304 food certification | Confirmed by owner | — | ✅ Closed |
 | V-12 | XDB401 range | 0–1.2 MPa confirmed | — | ✅ Closed |
@@ -1256,6 +1256,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.13.1 | 2026-12-10 | V-09: stock schematic shows the single 184 °C fuse in the common heater feed; elements fed separately, shared return. |
 | 1.13.0 | 2026-12-10 | D-065 supersedes D-021: stock braided silicone hose tee → boiler; TSI-6 suction/returns only. One inline thermal fuse (V-09 partial): 15 A part required (§8.2 #16, R-02); diagrams, L-08 wording, F05 updated. Generic snubbers in hand (#25). |
 | 1.12.2 | 2026-12-10 | V-01 measured (22.0 / 21.5 Ω, 11.0 A total); fuse sizing tied to V-09. Stock pump→boiler line is braided silicone, not PTFE. Solenoid module needs an RC snubber (§8.2 #25, P2.5). |
 | 1.12.1 | 2026-12-10 | V-14 closed: all ports 1/8" NPT except the XDB401 (1/4" BSP, via adapter 6a). §3.2 diagram corrected (check valve is 316 stainless NPT, per §8.2). |
