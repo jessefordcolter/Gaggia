@@ -62,7 +62,8 @@ jobs:
       - run: cargo clippy -- -D warnings
       # Host-testable crates run on the runner's own target (the workspace
       # default is the embedded target).
-      - run: echo "HOST=$(rustc -vV | sed -n 's/^host: //p')" >> "$GITHUB_ENV"
+      - run: |
+          echo "HOST=$(rustc -vV | sed -n 's/^host: //p')" >> "$GITHUB_ENV"
       - run: cargo clippy --target "$HOST" -p app -p hx711 -p load-cell --all-targets -- -D warnings
       - run: cargo test --target "$HOST" -p app -p hx711 -p load-cell
       - run: cargo build --release --bin runner
