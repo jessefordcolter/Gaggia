@@ -107,7 +107,7 @@ These parts need a datasheet (or a label photo) in `hardware/datasheets/` before
 | 24 V 4 A / 5 V 1 A supply | V-15 |
 | Addressable LEDs | V-03 |
 | SN74AHCT125N level shifter | P2 |
-| Thermal fuses, manual-reset cutout | V-01, D-060 |
+| Thermal fuse (15 A), manual-reset cutout (170 °C) | V-01, D-066 |
 
 ## Thread register (D-057)
 

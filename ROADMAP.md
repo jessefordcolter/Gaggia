@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.13.1** |
+| Version | **1.14.0** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -241,7 +241,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   MAINS["Mains 120 V AC"] --> PSW["Power rocker<br/>mains kill"]
-  PSW --> TF["Thermal backstop (D-062)<br/>184 °C thermal fuse, one-shot<br/>+ manual-reset cutout if fitted"]
+  PSW --> TF["Thermal backstop (D-062)<br/>170 °C manual-reset cutout (D-066)<br/>+ 184 °C / 15 A thermal fuse, one-shot"]
   TF --> HSSR["Heater SSR<br/>ZGT-40DA + heatsink"]
   HSSR --> HTR["Boiler heater<br/>≈ 1.3 kW"]
   PSW --> SSSR["Solenoid switch<br/>RobotDyn triac module, on/off"]
@@ -271,7 +271,7 @@ flowchart TB
   L2["2 · Sensor plausibility<br/>open-TC detect · heating-rate check (L-09)"] --> L3
   L3["3 · Fault thresholds<br/>over-temp 165 °C · over-pressure 10.8 bar · dry-run · stall"] --> L4
   L4["4 · Detect and alarm<br/>stuck-SSR detection + IWDG<br/>(no relay: D-062)"] --> L5
-  L5["5 · Hardware thermal<br/>manual-reset cutout (if fitted) + 184 °C fuse"] --> L6
+  L5["5 · Hardware thermal<br/>170 °C manual-reset cutout + 184 °C fuse"] --> L6
   L6["6 · Hardware pressure<br/>relief valve 11.0 bar"]
 ```
 
@@ -724,7 +724,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P3.5 | Physical fit: measure the chassis for CAD; place FG304, filter, PSU, controller, SSR, cutout |
 | P3.6 | Photograph and document stock wiring (as-found) in `docs/reference/gaggia-stock.md`; inspect crimps (prior fuse failures) |
 | P3.7 | **Group-head lag:** clamp the bead TC to the group during warm-ups and back-to-back shots; record how far the group trails the boiler once Ready (D-055) |
-| P3.8 | **Wear-part survey** (known symptoms: leak around the group during shots, hiss in steam mode with the knob closed, history of blown fuses, and a 185 °C thermostat used in the steam circuit): locate each leak (portafilter seam vs boiler/group joint; wand tip, drip tray, tank return, boiler joint); inspect the boiler gasket for mineral trails; refit the stock 145 °C steam thermostat until cutover |
+| P3.8 | **Wear-part survey** (known symptoms: leak around the group during shots, hiss in steam mode with the knob closed, history of blown fuses, and a 185 °C thermostat used in the steam circuit): locate each leak (portafilter seam vs boiler/group joint; wand tip, drip tray, tank return, boiler joint); inspect the boiler gasket for mineral trails; refit the stock 145 °C steam thermostat until cutover *(fitted, owner 2026-12-10)* |
 
 | Go/no-go | Target |
 |---|---|
@@ -795,7 +795,7 @@ flowchart LR
 | ID | Task |
 |---|---|
 | P5.6a | **Refresh wear parts while the machine is open:** group gasket (thickness matched to the precision basket), shower screen, boiler gasket, steam valve seals; descale (lactic acid) and inspect the boiler interior |
-| P5.7 | Mains rework per schematic: thermal fuse on ceramic blocks / high-temp crimps, cutout (if fitted), heater SSR, solenoid module, PSU; re-crimp every boiler connection |
+| P5.7 | Mains rework per schematic: 15 A thermal fuse on the stock bracket (ceramic blocks / high-temp crimps), 170 °C cutout in the top port (D-066), heater SSR, solenoid module, PSU; re-crimp every boiler connection |
 | P5.8 | Plumbing: filter, FG304, check valve, tee (relief valve + XDB401), PTFE runs |
 | P5.9 | Earth continuity and insulation check **before first power** |
 | P5.10 | **Cold leak test** at 11 bar for 10 min, with the heater disabled |
@@ -941,6 +941,7 @@ flowchart LR
 | ADS1015 | Pressure ADC |
 | DAC module(s) | Model to confirm (§9) |
 | ZGT-40DA SSR + heatsink | Heater; preconditioned |
+| KSD301 thermal switch, 185 °C, 10 A / 250 V (marking, owner 2026-12-10) | **Not** used in the heater feed: 10 A is below the 11.5 A heater current and it trips at the fuse temperature (D-066). Spare |
 | Relief valve, brass, adjustable | From another espresso brand; previously opened at ~12 bar → reset to 11 |
 | M4 K-type thermocouple, **ungrounded** (verified) | ×1 |
 | 184 °C thermal fuses (10 A / 250 V) + spares | Machine has one inline fuse; 10 A is below the measured heater current (§8.2 #16) |
@@ -975,8 +976,8 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | 13 | Buck converter 24 → 5 V | Only if the dual-output 24 V 4 A / 5 V 1 A supply in hand is not used (V-15) | P2 |
 | 14 | Wear-part kit (Classic Pro) *(ordering)* | Group gasket (8.5 mm stock; check basket fit), shower screen, boiler gasket, steam valve seal kit | P3.8 survey → P5 |
 | 15 | 24 V enclosed PSU | Only if the 24 V 4 A / 5 V 1 A supply fails V-15 (certification, enclosure, heat) | P5 (Jan 5) |
-| 16 | Thermal fuse 184 °C / **15 A** | **Buy.** The machine has one inline thermal fuse (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
-| 17 | *(recommended)* Manual-reset cutout | NC, M4 stud, **170 °C, 16 A** (trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand; D-060) | P5 |
+| 16 | Thermal fuse 184 °C / **15 A** | **Buy** (D-066). The machine has one inline thermal fuse on a single bracket and screw (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
+| 17 | Manual-reset cutout | **Buy** (owner, 2026-12-10; D-066). NC, M4 stud, **170 °C, ≥ 16 A**, **manual reset** (not auto-reset). Trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand. Check the listing's trip tolerance: the lowest trip point must stay above the 155 °C steam cap (L-06) | P5 |
 | 18 | Mains wiring kit *(in hand except ceramic terminal blocks: ordering)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
 | 23 | *(optional)* Inch 60° thread-pitch gauge | Includes 27 TPI; for identifying future fittings | — |
@@ -1028,7 +1029,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | # | Risk | L | I | Mitigation |
 |---|---|---|---|---|
 | R-01 | Holiday shipping delays parts | H | H | Order Dec 9; software phases (P1/P2) don't need them; slack rule (§6.3) |
-| R-02 | Heater current exceeds fuse rating → nuisance trips (the single inline fuse sees the full 11.0 A, V-01; 10 A parts in hand; likely cause of past blown fuses) | M | M | 15 A fuse (§8.2 #16) |
+| R-02 | Heater current exceeds fuse rating → nuisance trips (the single inline fuse sees the full 11.0 A, V-01; 10 A parts in hand; likely cause of past blown fuses) | M | M | 15 A fuse (§8.2 #16, D-066) |
 | R-03 | Internal heat exceeds FG304 / PSU / LED ratings | M | H | P3.3 temperature map; placement; ventilation |
 | R-04 | XDB401 over-temperature on the boiler side | M | M | V-02; PTFE thermal buffer loop if marginal |
 | R-05 | Hydraulic lock in steam heat-up causes faults or relief-valve venting | M | M | L-17 logic; observed in P3, verified P6 |
@@ -1130,12 +1131,13 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-057 | Threads are measured, not assumed: NPT is confirmed only at the FG304 ports (model code D + gauge). Every other port (tee, relief valve, check valve, boiler inlet) is identified with the thread gauge and calipers in P0 and recorded in `docs/reference/parts.md`; adapters are added only where two identified standards meet | D-056 (assumed BSP for everything downstream) |
 | D-058 | MAX6675 (in hand) for the boiler TC and the measurement bead in v1: 0.25 °C steps, ≈4 Hz, plenty for a boiler with multi-second dynamics. It detects an open thermocouple but not a short; the heating-rate check (L-09) and the cutout (D-060) cover a sensor reading low. MAX31855 stays an optional upgrade | D-023 amplifier (MAX31855) |
 | D-059 | 3-way solenoid switched by the RobotDyn AC dimmer module (in hand), driven fully on/off with no phase control: triac + opto-isolation, ≈0.1 A coil is well within 1 A. Verify a snubber is present (add an RC snubber if not). The Songle 10 A relay is **not** used for the heater (below the ≈10.8 A load); it may serve on the test rig | D-027 switch (separate SSR) |
-| D-062 | **No shut-off relay** (owner decision). The ZGT-40DA SSR is the only heater switch. A stuck-on SSR is detected (L-11) and alarmed, but the disconnect is thermal: the manual-reset cutout on the boiler if fitted (D-060), then the 184 °C fuses in series (as stock) *(one inline fuse in this machine, V-09)*. Trade-off accepted: a stuck SSR now ends at the cutout temperature instead of 165 °C; with a 185 °C cutout the boiler reaches ≈10 bar (P_sat) before tripping, so a 170 °C cutout (≈7 bar) is recommended. Same protection level as the stock machine | D-024 / D-029 relay clauses |
-| D-060 | **One boiler thermocouple** (ungrounded M4, side port) for control, as in Gaggiuino. Top port: manual-reset cutout (185 °C in hand; 170 °C recommended, ≈7 bar vs ≈10 bar at trip). The cross-check becomes a firmware heating-rate plausibility check (L-09). Accepted gap: a TC that slowly reads low is caught only by the cutout. One bead TC (on the second MAX6675) is a measurement tool for puck temperature and group lag, not a control sensor | D-023 second TC; option A/B |
+| D-062 | **No shut-off relay** (owner decision). The ZGT-40DA SSR is the only heater switch. A stuck-on SSR is detected (L-11) and alarmed, but the disconnect is thermal: the manual-reset cutout on the boiler if fitted (D-060), then the 184 °C fuses in series (as stock) *(one inline fuse in this machine, V-09)*. Trade-off accepted: a stuck SSR now ends at the cutout temperature instead of 165 °C; with a 185 °C cutout the boiler reaches ≈10 bar (P_sat) before tripping, so a 170 °C cutout (≈7 bar) is recommended. Same protection level as the stock machine *(cutout fitted, 170 °C: D-066)* | D-024 / D-029 relay clauses |
+| D-060 | **One boiler thermocouple** (ungrounded M4, side port) for control, as in Gaggiuino. Top port: manual-reset cutout (185 °C in hand; 170 °C recommended, ≈7 bar vs ≈10 bar at trip). The cross-check becomes a firmware heating-rate plausibility check (L-09). Accepted gap: a TC that slowly reads low is caught only by the cutout. One bead TC (on the second MAX6675) is a measurement tool for puck temperature and group lag, not a control sensor *(cutout rating: D-066)* | D-023 second TC; option A/B |
 | D-061 | Brew pressure is dialed in by taste; what matters there is repeatability, which the XDB401 provides on its own. The reference gauge is an independent cross-check, not a calibration standard: it catches gross sensor-chain errors and sets the relief valve (L-03), where a wrong number is a safety issue. A ±2 % class gauge is sufficient | P4.3 five-point calibration to ±0.2 bar |
 | D-063 | L-07 (over-temperature) acts on the boiler TC only; the bead TC is measurement-only (D-060) and never part of the safety path. Accepted 2026-12-10, owner decision | L-07 "either TC" wording (two boiler TCs, D-023) |
 | D-064 | L-10 (TC open) acts on the boiler TC only; an open or absent bead TC marks its reading invalid and never latches a fault. Accepted 2026-12-10, owner decision | L-10 "TC open" without a sensor named |
 | D-065 | Wetted path: threaded metal fittings pump → check valve → tee (relief valve, XDB401); **stock braided silicone hose tee → boiler**; food-grade silicone on the suction side; Toyox TSI-6 only for suction and atmospheric returns (1.0 MPa / ≤ 100 °C: below L-03, L-23 and boiler-side temperatures); stainless or plastic at the FG304 ports, no sealant into the pump; nothing new threads into the aluminium boiler. Accepted 2026-12-10, owner decision | D-021 (PTFE pressure line) |
+| D-066 | **Thermal backstop parts** (owner decision, 2026-12-10). One 184 °C / **15 A** thermal fuse in the common heater feed, on the stock bracket (there is one bracket and screw), high-temp crimps (D-026). Top port: a **170 °C, ≥ 16 A, manual-reset** cutout (§8.2 #17). Manual reset, never auto-reset: with no relay (D-062) an auto-reset cutout would cycle a stuck-SSR boiler like a thermostat and hide the fault. The KSD301 185 °C / 10 A in hand is not used in the heater feed (10 A < 11.5 A; trips at the fuse temperature) | D-060 cutout rating (185 °C in hand / 170 °C recommended); D-062 "if fitted" |
 
 ### Control and behavior
 
@@ -1256,6 +1258,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.14.0 | 2026-12-10 | D-066: one 184 °C / 15 A fuse on the stock bracket; 170 °C ≥ 16 A manual-reset cutout bought for the top port (amends D-060 rating, D-062 "if fitted"); KSD301 185 °C / 10 A not used in the heater feed. Diagrams, P5.7, §8.1, §8.2 #16/#17, R-02 updated; P3.8 stock 145 °C thermostat fitted. |
 | 1.13.1 | 2026-12-10 | V-09: stock schematic shows the single 184 °C fuse in the common heater feed; elements fed separately, shared return. |
 | 1.13.0 | 2026-12-10 | D-065 supersedes D-021: stock braided silicone hose tee → boiler; TSI-6 suction/returns only. One inline thermal fuse (V-09 partial): 15 A part required (§8.2 #16, R-02); diagrams, L-08 wording, F05 updated. Generic snubbers in hand (#25). |
 | 1.12.2 | 2026-12-10 | V-01 measured (22.0 / 21.5 Ω, 11.0 A total); fuse sizing tied to V-09. Stock pump→boiler line is braided silicone, not PTFE. Solenoid module needs an RC snubber (§8.2 #25, P2.5). |

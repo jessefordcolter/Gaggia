@@ -22,3 +22,4 @@ Records never restate limit values. They link to `L-##` in §5.2, which owns the
 | [D-061](D-061.md) | Reference gauge is a cross-check |
 | [D-062](D-062.md) | No shut-off relay; thermal backstop |
 | [D-065](D-065.md) | Wetted path with the stock braided hose |
+| [D-066](D-066.md) | Thermal backstop parts: 15 A fuse, 170 °C manual-reset cutout |
