@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.10.0** |
+| Version | **1.10.1** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -19,7 +19,7 @@
 ## Current status
 
 - **Current phase:** P0: Reset & Foundation
-- **Next action:** order all parts in §8.2 · finish P0.1 (README, parts.md, scale rationale merge, wiring/pinout, datasheet sources, §15 report); P0.2 done
+- **Next action:** owner reviews `docs/reorganization-report.md` and empties `_to_delete/` · push `main` + roadmap tags · P0.3 decision records, P0.6 toolchain, P0.7 CI, P0.8 secrets template, P0.11 media check. P0.1, P0.2, P0.10 done (2026-12-10)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** nothing
@@ -1182,6 +1182,7 @@ Each fact has exactly one owner. Everything else links to it.
 | Message formats | `crates/proto` (rustdoc) |
 | Part specs and datasheet citations | `docs/reference/parts.md` |
 | Bench equipment and measurements | `docs/reference/bench.md` |
+| P0.1 reorganization record (one-time) | `docs/reorganization-report.md` |
 | Stock Gaggia wiring (as found) | `docs/reference/gaggia-stock.md` |
 | GaggiaScale build log, design rationale | `docs/scale/technical-reference.md` |
 | GaggiaScale usage | `docs/scale/user-guide.md` |
@@ -1249,6 +1250,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.10.1 | 2026-12-10 | P0.1, P0.2, P0.10 executed; reorganization report added to §14; status updated. |
 | 1.10.0 | 2026-12-10 | §15: old `wiring.md`/`pinout.md` removed instead of rewritten in P0.1; `pinout.md` is written in P2.1 when wired, `electrical.md` moves into P5.1 (owner decision). |
 | 1.9.3 | 2026-12-10 | §3.7/§15: datasheets stay git-ignored (third-party copyright, public repo); `hardware/datasheets/README.md` lists sources instead (owner decision). |
 | 1.9.2 | 2026-12-10 | Level shifter in hand (SN74AHCT125N ×6). |

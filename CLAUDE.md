@@ -41,9 +41,9 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
 - Show a plan before large or structural changes (reorganization, crate moves, anything touching safety code).
 - **End of session:** update *Current status* in `ROADMAP.md`, tick finished tasks, add any bug found to the technical reference.
 
-## Current layout (P0.1 in progress)
+## Current layout
 
-- This folder is the git repo root (`github.com/jessefordcolter/Gaggia`). Target layout: §3.7.
-- Done: `docs/reference/bench.md`, `media/` (git-ignored), `crates/drivers/`, `firmware/machine/` (own workspace), `firmware/scale/` (GaggiaScale, history merged), `docs/scale/`, `hardware/cad/legacy/`.
-- Builds: `cargo check` / `cargo test` at the root (host); `cargo build` inside `firmware/machine` and `firmware/scale`.
-- Still to mine and remove per §15: `GaggiScale_*.md` and the old docs in `docs/` (`PARTS.md`, `components/`, `hardware/`, `overview.md`).
+- This folder is the git repo root (`github.com/jessefordcolter/Gaggia`), laid out per §3.7. P0.1 is done; see `docs/reorganization-report.md`.
+- Builds: `cargo check` / `cargo test` at the root (host workspace: `crates/`); `cargo build` inside `firmware/machine` and `firmware/scale` (own workspaces, `thumbv7em-none-eabihf`).
+- Git-ignored and local only: `hardware/datasheets/*` (listed in its `README.md`), `media/`, `_to_delete/`, `target/`.
+- Reading datasheet PDFs: no poppler on this Mac; extract text with a small PDFKit Swift tool (`swiftc`), cite "PDF p. N".
