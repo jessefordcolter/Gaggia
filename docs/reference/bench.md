@@ -14,11 +14,11 @@ Limits, divider values, wiring rules and pass criteria live in `ROADMAP.md`; thi
 
 | Instrument | Use |
 |---|---|
-| Siglent SDS1104X-E (4 ch, 100 MHz) | Analog quality: supply ripple, DAC output, tacho frequency, multi-channel timing |
+| Siglent SDS1104X-E (4 ch, 100 MHz) | Analog quality: supply ripple, pump speed voltage (PWM + RC), tacho frequency, multi-channel timing |
 | Digilent Analog Discovery 3 | Protocol decode (SPI, I²C, UART), DC/waveform source for driver tests, network analyzer |
 | Siglent SPD1168X | Bench supply |
 | Tacklife MDC01, WX-DC2412S | Other supplies; ripple not yet measured |
-| Multimeter (Fluke 107) | DC reference for the AD3 source and DAC checks |
+| Multimeter (Fluke 107) | DC reference for the AD3 source and pump speed voltage checks |
 
 ## Results
 
@@ -41,12 +41,12 @@ Each setup checks one driver against the real part before it is trusted. Pass cr
 | MAX6675 (SPI) | Siglent CH1 CS, CH2 SCK, CH3 MISO, trigger CS falling; **or** AD3 SPI decoder on DIO0–2 | Capture one 16-bit read; decode by hand and with the driver; TC in hot water vs reference thermometer | Clock rate, CS setup time, decoded temperature vs reference, fault bit position |
 | ADS1015 (I²C) | AD3 I²C decoder (DIO0 SDA, DIO1 SCL), trigger on start | Capture config write + conversion read | Address, config word (PGA, MUX), result bytes → volts |
 | ADS1015 chain | AD3 DC source → divider → AIN0; Fluke on the source | Step 0.5 → 3.0 V in 0.5 V steps | Table: setpoint, Fluke, ADS1015 reading, error (mV) |
-| DAC → FG304 speed | Siglent DC-coupled, Fluke | Step the DAC through 0 → 3.3 V | Commanded vs measured; max error (LSB, mV) |
+| PWM + RC → FG304 speed (D-068) | Siglent DC-coupled on the filter output, Fluke | Step the duty 0 → 100 % with the FG304 input (162 kΩ) connected | Commanded vs measured mean (mV), ripple (mVpp), settling time after a step |
 | FG304 tacho | AD3 square wave first (no pump), then Siglent frequency counter with the pump | Three pump speeds | Hz, RPM by the §16 tacho formula, divider output voltage |
 | Divider frequency response | AD3 network analyzer, 100 Hz → 10 MHz | Divider values from §3.3 (D-052) | DC ratio vs calculated, −3 dB point vs max tacho frequency |
 | SSR control side | Siglent on the control input only | 1 Hz, 3.3 V square wave from GPIO or AD3 | Trigger voltage reached, switching delay. **Never probe the mains side** |
 
-Capstone (P3+): AD3 on SPI, I²C and the SSR GPIO, Siglent on DAC and tacho, long record across a full shot; correlate state transitions with pressure and temperature.
+Capstone (P3+): AD3 on SPI, I²C and the SSR GPIO, Siglent on the speed voltage and tacho, long record across a full shot; correlate state transitions with pressure and temperature.
 
 ## Pump and pressure rig: method notes
 

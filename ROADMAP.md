@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.15.0** |
+| Version | **1.16.0** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -195,7 +195,7 @@ flowchart TB
     BP["STM32F411 Blackpill<br/><b>sole control + safety authority</b>"]
     C3["XIAO ESP32-C3<br/>Wi-Fi · BLE · web · logs · clock · OTA"]
     SENS["Sensors<br/>Boiler K-type TC → MAX6675<br/>(bead TC on 2nd MAX6675: measurement only)<br/>XDB401 → ADS1015<br/>FG304 tacho · brew/steam rockers"]
-    ACT["Actuators<br/>Heater SSR<br/>Solenoid triac module · FG304 speed via DAC<br/>3× RGB status LEDs"]
+    ACT["Actuators<br/>Heater SSR<br/>Solenoid triac module · FG304 speed via PWM + RC filter<br/>3× RGB status LEDs"]
     SENS --> BP
     BP --> ACT
     BP <-->|"UART · framed, CRC-checked<br/>requests only"| C3
@@ -372,7 +372,7 @@ Gaggia/                         ← git repository root
 │   ├── proto/                  ← shared message types + framing
 │   ├── control/                ← state machine, profiles, PID, estimators, safety
 │   ├── model/                  ← plant models (host only)
-│   └── drivers/                ← max6675, ads1015, xdb401, dac, fg304, ws2812, nau7802, hx711, load-cell
+│   └── drivers/                ← max6675, ads1015, xdb401, fg304, ws2812, nau7802, hx711, load-cell
 ├── firmware/
 │   ├── machine/                ← Blackpill runner (own workspace)
 │   ├── coproc/                 ← ESP32-C3 (own workspace)
@@ -675,10 +675,10 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | ID | Task |
 |---|---|
 | P2.1 | Peripheral allocation (below). Pins are committed to `docs/machine/pinout.md` only when wired. |
-| P2.2 | Drivers with mock tests: `max6675`, `ads1015`, `xdb401` (pure math, ratiometric), `dac` (model per §9), `fg304` (speed + tacho capture), `ws2812` (+ level shifter), rocker inputs (debounced), outputs (heater SSR, relay, solenoid SSR) |
+| P2.2 | Drivers with mock tests: `max6675`, `ads1015`, `xdb401` (pure math, ratiometric), `fg304` (speed by PWM duty, D-068; tacho capture), `ws2812` (+ level shifter), rocker inputs (debounced), outputs (heater SSR, relay, solenoid SSR) |
 | P2.3 | `firmware/machine`: Embassy tasks, IWDG, boot self-test, defmt telemetry, settings store (§4.6); `sim` feature runs `crates/model` on-chip in place of sensors |
 | P2.8 | **Relief-valve self-test** service mode (D-054): owner-only, started locally, boiler below 40 °C, steam knob closed, no portafilter; ramps to L-23, logs the opening pressure, pass = 11.0 ± 0.3 bar |
-| P2.4 | Bench verification: TC in a hot-water mug vs a reference thermometer; ADS1015 with AD3-injected voltages; DAC output vs multimeter; tacho with an AD3 square wave |
+| P2.4 | Bench verification: TC in a hot-water mug vs a reference thermometer; ADS1015 with AD3-injected voltages; PWM + RC speed voltage vs multimeter and its ripple on the scope (D-068); tacho with an AD3 square wave |
 | P2.5 | Dummy-load tests: heater SSR switching a ~1.3 kW resistive load (kettle) for 30 min; solenoid triac module, with its added RC snubber (§8.2 #25), on the real solenoid coil: confirm full release when off |
 | P2.6 | `tools/rtt-log`: probe-rs RTT → CSV, and `tools/plot` |
 | P2.7 | ESP32-C3 bring-up: `firmware/coproc` skeleton, UART link with `proto`, error-injection test |
@@ -689,7 +689,8 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 |---|---|---|
 | ESP32-C3 link | USART1 (PA9/PA10) | ROM bootloader port → OTA reflash (RX PA10 / TX PA9, AN2606; V-07) |
 | Boiler TC + bead TC (measurement) | SPI1 + 2 CS | MAX6675 ×2 (read ≤ 4 Hz), read-only |
-| Pressure ADC + pump DAC | I2C1 | ADS1015 @ 0x48 (A0 sensor, A2 5 V rail, A1 reserved); DAC address per model |
+| Pressure ADC | I2C1 | ADS1015 @ 0x48 (A0 sensor, A2 5 V rail, A1 reserved) |
+| Pump speed (FG304 SPEED_IN) | Timer PWM channel → RC low-pass (D-068) | Pull-down on the PWM pin: reset or crash = 0 V = pump stopped. R and C chosen and measured in P2.4 |
 | Tacho | Timer input capture | 10 kΩ / 20 kΩ divider (5 V → 3.33 V), D-052 |
 | Heater SSR · solenoid module | GPIO ×2 | Pull-downs |
 | Rockers (brew, steam) | GPIO + EXTI ×2 | Debounced; low-voltage after rewiring |
@@ -701,7 +702,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | Drivers | All mock tests pass |
 | TC accuracy | ±1 °C vs reference at ~25 °C and ~90 °C |
 | Pressure chain | Voltage→counts error ≤ 2 counts across 0.5–4.5 V |
-| DAC | ±10 mV of command |
+| Pump speed voltage (PWM + RC) | Filtered mean ±10 mV of command; ripple recorded (D-068) |
 | Tacho | RPM within ±1 % of injected frequency |
 | Sim-on-target | 30-min scenario run, zero watchdog resets, control-loop jitter < 1 ms |
 | Watchdog | Forced hang → heater SSR off within IWDG period (hardware observed) |
@@ -939,7 +940,7 @@ flowchart LR
 | Fluid-o-Tech FG304XD0PT10000 | **Food-certified (NSF)**; 300–5000 RPM; 0.3 mL/rev; 12 bar max. Model code: 316L housing (X) · **2× 1/8" NPT female ports (D)** · no internal relief valve (0) · PEEK gears, 120 °C (P) · PTFE static seals (T) |
 | XDB401, 0–1.2 MPa, 0.5–4.5 V | Pressure |
 | ADS1015 | Pressure ADC |
-| DAC module(s) | Model to confirm (§9) |
+| DAC module(s) | Not used in v1 (D-068); upgrade path for pump speed. Model to confirm only for that upgrade (V-04) |
 | ZGT-40DA SSR + heatsink | Heater; preconditioned |
 | KSD301 thermal switch, 185 °C, 10 A / 250 V (marking, owner 2026-12-10) | **Not** used in the heater feed: 10 A is below the 11.5 A heater current and it trips at the fuse temperature (D-066). Spare |
 | Relief valve, brass, adjustable | From another espresso brand; previously opened at ~12 bar → reset to 11 |
@@ -993,7 +994,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | V-01 | Heater resistance → current (120 V ÷ R) vs 10 A fuse rating | Multimeter, machine unplugged | P5.5 | **Measured 2026-12-10** (owner, cold): two elements, 22.0 Ω and 21.5 Ω. Only a parallel connection matches the 1350 W rating: 10.87 Ω → **11.0 A at 120 V** (11.5 A at 125 V), 1.32 kW; each element alone 5.5 / 5.6 A. The single fuse carries both elements (V-09), so 15 A (D-066) |
 | V-02 | XDB401 media/operating temperature rating | Datasheet | P3 | Rating found 2026-12-10: maker's product page (XDB401 Pro SS316L) gives operating temperature **−40 to 105 °C**, compensated range −20 to 80 °C; no separate media temperature and no PDF datasheet (`docs/reference/parts.md`). Open: measure the sensor body in steam mode in P3 and keep it ≤ 105 °C (R-04) |
 | V-03 | Addressable LED model (data voltage, temperature rating) | Part marking | P2 | Open: model TBD by owner (2026-12-10) |
-| V-04 | DAC model, interface, output range | Part marking | P2 | Open |
+| V-04 | DAC model, interface, output range | Part marking | — | Deferred (D-068): needed only for the DAC upgrade |
 | V-05 | Which PSUs exist; bench vs machine | Inventory | P0 | Partial 2026-12-10: machine supply is the **WX-DC2412S** (24 V 4 A / 5 V 1 A, label, owner); bench: SPD1168X (bench.md) |
 | V-06 | FG304 port thread | Model code position 5 = D | — | ✅ Closed: 1/8" NPT female |
 | V-14 | Thread register (D-057): result recorded in `docs/reference/parts.md` | Thread gauge + calipers; order records | P0 | ✅ Closed 2026-12-10: every port in the circuit is 1/8" NPT (pump, check valve, tees, relief valve, boiler inlet, rig fittings); the only BSP thread is the XDB401 (1/4" BSP), joined by the 1/4" BSP → 1/8" NPT adapter (order 6a). Owner-identified |
@@ -1014,7 +1015,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 |---|---|---|---|
 | Pressure zero (+ ratiometric); gain = factory | Zero at atmosphere; gauge cross-check (D-061) | Settings (flash) | P4 |
 | Flow slip table (RPM × bar → mL/s) | Weighed output on rig | Settings | P4 |
-| Pump DAC → RPM | Tacho vs command sweep | Settings | P4 |
+| Pump PWM duty → RPM | Tacho vs command sweep | Settings | P4 |
 | Puck temperature offset | Basket probe vs side TC | Settings | P5 |
 | TC heating-rate thresholds | Shadow-mode logs vs boiler model | Constants (L-09) | P3 |
 | Boiler model parameters | Shadow-mode fit | `crates/model` constants | P3 |
@@ -1091,7 +1092,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-011 | Shared `crates/proto`; postcard + COBS + CRC-16 over UART | — |
 | D-012 | Connectivity after espresso (P7) | "Wi-Fi first" Phase 1 |
 | D-013 | Development order: host sim → sim-on-target → shadow mode → pump rig → single cutover | — |
-| D-014 | STM32F411 has no DAC; pump speed via external DAC | "STM32 DAC sufficient" claim in old docs |
+| D-014 | STM32F411 has no DAC; pump speed via external DAC *(drive superseded by D-068)* | "STM32 DAC sufficient" claim in old docs |
 | D-015 | Toolchain and Embassy updated to current in P0 | Embassy 0.1 / executor 0.6 |
 | D-049 | Single cutover, no interim temperature-only install | — |
 
@@ -1139,6 +1140,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-065 | Wetted path: threaded metal fittings pump → check valve → tee (relief valve, XDB401); **stock braided silicone hose tee → boiler**; food-grade silicone on the suction side; Toyox TSI-6 only for suction and atmospheric returns (1.0 MPa / ≤ 100 °C: below L-03, L-23 and boiler-side temperatures); stainless or plastic at the FG304 ports, no sealant into the pump; nothing new threads into the aluminium boiler. Accepted 2026-12-10, owner decision | D-021 (PTFE pressure line) |
 | D-066 | **Thermal backstop parts** (owner decision, 2026-12-10). One 184 °C / **15 A** thermal fuse in the common heater feed, on the stock bracket (there is one bracket and screw), high-temp crimps (D-026). Top port: a **170 °C, ≥ 16 A, manual-reset** cutout (§8.2 #17). Manual reset, never auto-reset: with no relay (D-062) an auto-reset cutout would cycle a stuck-SSR boiler like a thermostat and hide the fault. The KSD301 185 °C / 10 A in hand is not used in the heater feed (10 A < 11.5 A; trips at the fuse temperature) | D-060 cutout rating (185 °C in hand / 170 °C recommended); D-062 "if fitted" |
 | D-067 | Solenoid RC snubber used as supplied (owner decision, 2026-12-10): C1 CBB22 0.1 µF 630 V DC film (not X2-marked), MOV 10D471K. It sits across the triac in series with the coil, so a shorted C1 holds the solenoid on rather than shorting the line. Upgrade path: 0.1 µF X2 ≥ 275 VAC (§8.2 #25) | §8.2 #25 "capacitor must be X2-class" |
+| D-068 | Pump speed (FG304 SPEED_IN) from a timer PWM through an RC low-pass filter, no DAC (owner decision, 2026-12-10). Full scale is 3.3 V, so speed tops out near 3100–3300 rpm (1000 rpm/V above 0.3 V; the filter resistor and the 162 kΩ input divide slightly); the owner does not need more. Pull-down on the PWM pin keeps the pump stopped through reset. The DAC module stays an upgrade for the full 300–5000 rpm range | D-014 drive (external DAC) |
 
 ### Control and behavior
 
@@ -1259,6 +1261,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.16.0 | 2026-12-10 | D-068 supersedes the D-014 drive: pump speed by PWM + RC filter (≈3100–3300 rpm max), DAC kept as an upgrade. Diagram, layout, P2.2, P2.4, pin table, P2 go/no-go, §8.1, V-04 (deferred), calibration table updated. |
 | 1.15.0 | 2026-12-10 | D-067: snubber used as supplied, X2 swap noted as an upgrade. V-07 closed (AN2606 Rev 71: USART1 PA10/PA9; SPI1/I2C1 notes for P2.1). V-02 rating found (−40 to 105 °C, maker's page). V-05/V-15: machine PSU is WX-DC2412S. V-03 LEDs TBD; V-08 ESP32 board chosen in P2. |
 | 1.14.2 | 2026-12-10 | §8.2 #25: snubber markings recorded (C1 not X2-marked; R2 to be measured). V-01 fuse note points to D-066. |
 | 1.14.1 | 2026-12-10 | §8.2: #7 MAX6675, #17 170 °C cutout, #18 ceramic terminal blocks ordered; cutout marking check on arrival. |

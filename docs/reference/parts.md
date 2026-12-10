@@ -95,7 +95,7 @@ Sources: `STM32/STM32f411ce_Datasheet.pdf` (DS10314 Rev 8), `STM32/AN2606.pdf` (
 | Core | Cortex-M4F, up to 100 MHz | [STM32F411 datasheet DS10314, p.1] |
 | Memory | 512 KB flash, 128 KB SRAM | [STM32F411 datasheet DS10314, p.1] |
 | Supply and I/O | 1.7–3.6 V | [STM32F411 datasheet DS10314, p.1] |
-| Analog | 1 × 12-bit ADC; **no DAC** (an external DAC drives SPEED_IN, V-04) | [STM32F411 datasheet DS10314, p.1] |
+| Analog | 1 × 12-bit ADC; **no DAC**; SPEED_IN is driven by timer PWM + RC filter (D-068) | [STM32F411 datasheet DS10314, p.1] |
 | ROM bootloader UART | USART1: RX PA10, TX PA9; 8 bits, even parity, auto baud; entry BOOT0 = 1, BOOT1 (PB2) = 0. USART2 (PD5/PD6) is not bonded on the 48-pin package | [AN2606 Rev 71, Table 84, p.190; Table 2]; [DS10314, Figure 10, p.35] (V-07) |
 | Bootloader also probes | SPI1 PA4–PA7 (PA6 as output), SPI2 PB12–PB15, I2C1 PB6/PB7, I2C2 PB10/PB3, I2C3 PA8/PB4, USB DFU PA11/PA12 | [AN2606 Rev 71, Table 84, p.190–192] |
 
@@ -106,7 +106,7 @@ These parts need a datasheet (or a label photo) in `hardware/datasheets/` before
 | Part | Needed for |
 |---|---|
 | ZGT-40DA SSR (control input range, load rating, leakage) | P2.5, heater; the 3–32 V input range in old notes is *unverified* |
-| DAC module | V-04 |
+| DAC module (upgrade only, D-068) | V-04 |
 | XIAO ESP32-C3 | P2.7 |
 | RobotDyn AC dimmer (solenoid, D-059) | P2.5 |
 | 24 V 4 A / 5 V 1 A supply | V-15 |
