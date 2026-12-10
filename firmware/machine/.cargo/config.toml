@@ -8,3 +8,7 @@ rustflags = [
     "-C", "link-arg=-Tlink.x",
     "-C", "link-arg=-Tdefmt.x",
 ]
+
+[env]
+# defmt compiles out every level below this one (default: error only).
+DEFMT_LOG = "info"
