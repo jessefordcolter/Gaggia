@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.10.3** |
+| Version | **1.10.4** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -19,7 +19,7 @@
 ## Current status
 
 - **Current phase:** P0: Reset & Foundation
-- **Next action:** P0.3 decision records (`docs/decisions/`) · then P0.6 toolchain, P0.7 CI, P0.8 secrets template · owner: review `docs/reorganization-report.md`, empty `_to_delete/`, P0.4 ETAs, P0.5. Done: P0.1, P0.2, P0.10, P0.11; all workspaces pass fmt + clippy `-D warnings` + host tests (2026-12-10)
+- **Next action:** owner: decide L-07 wording ("either TC" vs one boiler TC since D-060) · Claude: P0.6 toolchain, then P0.7 CI (include the decision-record check), P0.8 secrets template · owner: review `docs/reorganization-report.md`, empty `_to_delete/`, P0.4 ETAs, P0.5. Done: P0.1, P0.2, P0.3, P0.10, P0.11 (2026-12-10)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** nothing
@@ -612,7 +612,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 |---|---|---|
 | P0.1 | ✅ 2026-12-10 · Execute the reorganization (§15); deliver the move/merge/remove report (`docs/reorganization-report.md`) | Claude |
 | P0.2 | ✅ 2026-12-10 · Merge GaggiaScale into `firmware/scale/` with full history (done as a path-prefix history rewrite + merge rather than `git subtree add`, so `git log -- firmware/scale` shows the 7 commits) | Claude |
-| P0.3 | Create `docs/decisions/` records from §13 | Claude |
+| P0.3 | ✅ 2026-12-10 · Create `docs/decisions/` records from §13 (13 records, per the §13 rule) | Claude |
 | P0.4 | **Order every part in §8.2. Target Dec 9.** Holiday shipping is the top schedule risk. | Jesse |
 | P0.5 | Resolve the §9 checks that need no new parts | Jesse + Claude |
 | P0.6 | Toolchain: current stable Rust, probe-rs, current Embassy (`embassy-stm32`, `embassy-nrf`), `esp-hal`; root + per-firmware workspaces | Claude |
@@ -1252,6 +1252,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.10.4 | 2026-12-10 | Ticked P0.3; status updated (L-07 wording question raised to owner). |
 | 1.10.3 | 2026-12-10 | §13: records only for decisions with more than one line of rationale; rule added for new decisions (owner decision). |
 | 1.10.2 | 2026-12-10 | Ticked P0.1, P0.2 (method noted), P0.10, P0.11; status updated. |
 | 1.10.1 | 2026-12-10 | P0.1, P0.2, P0.10 executed; reorganization report added to §14; status updated. |
