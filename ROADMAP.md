@@ -19,7 +19,7 @@
 ## Current status
 
 - **Current phase:** P0: Reset & Foundation
-- **Next action:** order all parts in §8.2 (target: by 2026-12-09) · run the reorganization in §15
+- **Next action:** order all parts in §8.2 · finish P0.1 (§15 stages 5–6: GaggiaOLD assets, doc merges, report); P0.2 done
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** nothing

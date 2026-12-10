@@ -41,10 +41,9 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
 - Show a plan before large or structural changes (reorganization, crate moves, anything touching safety code).
 - **End of session:** update *Current status* in `ROADMAP.md`, tick finished tasks, add any bug found to the technical reference.
 
-## Current layout (until P0.1 runs §15)
+## Current layout (P0.1 in progress)
 
-- `ROADMAP.md` — master plan (this folder).
-- `Gaggia/` — inner git repo (old scaffold, uncommitted changes; becomes the repo root in P0.1).
-- `GaggiaScale/` — scale firmware, own git repo (7 commits); merged into `firmware/scale/` with history in P0.2.
-- `GaggiaOLD/`, `GaggiScale_*.md`, `soul.md`, `state_machine.md` — to be mined and removed per §15.
-- Target layout: §3.7.
+- This folder is the git repo root (`github.com/jessefordcolter/Gaggia`). Target layout: §3.7.
+- Done: `crates/drivers/`, `firmware/machine/` (own workspace), `firmware/scale/` (GaggiaScale, history merged), `docs/scale/`, `hardware/cad/legacy/`.
+- Builds: `cargo check` / `cargo test` at the root (host); `cargo build` inside `firmware/machine` and `firmware/scale`.
+- Still to mine and remove per §15: `GaggiaOLD/`, `GaggiScale_*.md`, top-level `soul.md`, `state_machine.md`, and the old docs in `docs/` (`PARTS.md`, `components/`, `bench/`, `hardware/`, `overview.md`, `instrument_course.md`).
