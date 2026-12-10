@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.12.1** |
+| Version | **1.12.2** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -679,7 +679,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P2.3 | `firmware/machine`: Embassy tasks, IWDG, boot self-test, defmt telemetry, settings store (§4.6); `sim` feature runs `crates/model` on-chip in place of sensors |
 | P2.8 | **Relief-valve self-test** service mode (D-054): owner-only, started locally, boiler below 40 °C, steam knob closed, no portafilter; ramps to L-23, logs the opening pressure, pass = 11.0 ± 0.3 bar |
 | P2.4 | Bench verification: TC in a hot-water mug vs a reference thermometer; ADS1015 with AD3-injected voltages; DAC output vs multimeter; tacho with an AD3 square wave |
-| P2.5 | Dummy-load tests: heater SSR switching a ~1.3 kW resistive load (kettle) for 30 min; solenoid triac module on the real solenoid coil |
+| P2.5 | Dummy-load tests: heater SSR switching a ~1.3 kW resistive load (kettle) for 30 min; solenoid triac module, with its added RC snubber (§8.2 #25), on the real solenoid coil: confirm full release when off |
 | P2.6 | `tools/rtt-log`: probe-rs RTT → CSV, and `tools/plot` |
 | P2.7 | ESP32-C3 bring-up: `firmware/coproc` skeleton, UART link with `proto`, error-injection test |
 
@@ -967,7 +967,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | 4 | Reference pressure gauge *(ordered 12-09)* | 0–200 psi (0–14 bar), glycerin-filled, lower mount, 1/8" NPT; ±2 % class is enough (D-061) | P4 |
 | 5 | PTFE thread paste *(ordered 12-09)* | NSF-61 (drinking-water) rated | P4 |
 | 6a | XDB401 port adapter *(ordered 12-09)* | **1/8" NPT male × G1/4 female**, flat sealing face; seal the sensor with its O-ring or a bonded washer, no paste on the G thread (sensor thread 1/4" BSP, confirmed V-14) | P4 |
-| 6 | Compression fittings for PTFE tube | Tee → boiler line only (reuse the stock PTFE line if its fittings suit; V-14 boiler inlet). Rig needs none: every pressurized joint is threaded; suction and returns use Toyox TSI-6 silicone | P5 |
+| 6 | Compression fittings for PTFE tube | Tee → boiler line only. The stock line is orange fabric-braided silicone, not PTFE (owner, 2026-12-10); its use on the pressure side needs a D-021 update. Rig needs none: every pressurized joint is threaded; suction and returns use Toyox TSI-6 silicone | P5 |
 | 6b | Spring hose clamps, stainless *(ordered 12-09)* | For TSI-6 silicone (6.3 × 12.3 mm) on 1/4" barbs: 11–13.5 mm range (relaxed ID ≈ 11 mm) | P4 |
 | 7 | MAX6675 board | Only if fewer than 2 (+1 spare) in hand | P2 (Dec 15) |
 | 8 | Bead K-type TC ×1 *(ordered 12-09)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
@@ -975,12 +975,13 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | 13 | Buck converter 24 → 5 V | Only if the dual-output 24 V 4 A / 5 V 1 A supply in hand is not used (V-15) | P2 |
 | 14 | Wear-part kit (Classic Pro) *(ordering)* | Group gasket (8.5 mm stock; check basket fit), shower screen, boiler gasket, steam valve seal kit | P3.8 survey → P5 |
 | 15 | 24 V enclosed PSU | Only if the 24 V 4 A / 5 V 1 A supply fails V-15 (certification, enclosure, heat) | P5 (Jan 5) |
-| 16 | Thermal fuses 184 °C / 15 A | In hand: SF184E 184 °C **10 A** ×10 (plus the 185 °C cutout). Buy 15 A only if V-01 shows heater current > 10 A (1350 W nominal ≈ 11.25 A, so likely) | P5 |
+| 16 | Thermal fuses 184 °C / 15 A | In hand: SF184E 184 °C **10 A** ×10 (plus the 185 °C cutout). V-01 measured 11.0 A total (11.5 A at 125 V): buy 15 A if a fuse carries both elements; 10 A suffices only if each fuse carries one element (5.5 A). Decided by V-09 | P5 |
 | 17 | *(recommended)* Manual-reset cutout | NC, M4 stud, **170 °C, 16 A** (trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand; D-060) | P5 |
 | 18 | Mains wiring kit *(in hand except ceramic terminal blocks: ordering)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
 | 23 | *(optional)* Inch 60° thread-pitch gauge | Includes 27 TPI; for identifying future fittings | — |
 | 24 | Bottomless portafilter, 58 mm, Gaggia Classic lugs *(ordering)* | Diagnosing channeling | Dial-in |
+| 25 | RC snubber for the solenoid triac module | The RobotDyn module has none (owner, 2026-12-10; D-059). Mains-rated (X2-class capacitor); values chosen for the solenoid coil in P2.5 | P2 (Dec 15) |
 
 ---
 
@@ -988,7 +989,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 
 | # | Check | Method | Needed by | Status |
 |---|---|---|---|---|
-| V-01 | Heater resistance → current (120 V ÷ R) vs 10 A fuse rating | Multimeter, machine unplugged | P5.5 | Open |
+| V-01 | Heater resistance → current (120 V ÷ R) vs 10 A fuse rating | Multimeter, machine unplugged | P5.5 | **Measured 2026-12-10** (owner, cold): two elements, 22.0 Ω and 21.5 Ω. Only a parallel connection matches the 1350 W rating: 10.87 Ω → **11.0 A at 120 V** (11.5 A at 125 V), 1.32 kW; each element alone 5.5 / 5.6 A. Fuse rating open until V-09 shows whether a fuse carries one element or both |
 | V-02 | XDB401 media/operating temperature rating | Datasheet | P3 | Open |
 | V-03 | Addressable LED model (data voltage, temperature rating) | Part marking | P2 | Open |
 | V-04 | DAC model, interface, output range | Part marking | P2 | Open |
@@ -1027,7 +1028,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | # | Risk | L | I | Mitigation |
 |---|---|---|---|---|
 | R-01 | Holiday shipping delays parts | H | H | Order Dec 9; software phases (P1/P2) don't need them; slack rule (§6.3) |
-| R-02 | Heater current exceeds fuse rating → nuisance trips (fuses in hand are 10 A; heater ≈ 11.25 A nominal; possible cause of past blown fuses) | M | M | V-01 before P5; 15 A fuses if needed |
+| R-02 | Heater current exceeds fuse rating → nuisance trips (fuses in hand are 10 A; heater measured 11.0 A total, V-01; possible cause of past blown fuses) | M | M | V-01 before P5; 15 A fuses if needed |
 | R-03 | Internal heat exceeds FG304 / PSU / LED ratings | M | H | P3.3 temperature map; placement; ventilation |
 | R-04 | XDB401 over-temperature on the boiler side | M | M | V-02; PTFE thermal buffer loop if marginal |
 | R-05 | Hydraulic lock in steam heat-up causes faults or relief-valve venting | M | M | L-17 logic; observed in P3, verified P6 |
@@ -1254,6 +1255,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.12.2 | 2026-12-10 | V-01 measured (22.0 / 21.5 Ω, 11.0 A total); fuse sizing tied to V-09. Stock pump→boiler line is braided silicone, not PTFE. Solenoid module needs an RC snubber (§8.2 #25, P2.5). |
 | 1.12.1 | 2026-12-10 | V-14 closed: all ports 1/8" NPT except the XDB401 (1/4" BSP, via adapter 6a). §3.2 diagram corrected (check valve is 316 stainless NPT, per §8.2). |
 | 1.12.0 | 2026-12-10 | D-064: L-10 (TC open) acts on the boiler TC only; an open or absent bead TC never latches a fault (owner decision). |
 | 1.11.0 | 2026-12-10 | D-063: L-07 acts on the boiler TC only (owner decision; wording left over from two boiler TCs, D-023/D-060). Value unchanged. |
