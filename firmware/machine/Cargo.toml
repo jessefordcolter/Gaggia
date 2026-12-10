@@ -1,5 +1,5 @@
 [package]
-name = "runner"
+name = "machine"
 version = "0.1.0"
 edition = "2021"
 
@@ -34,7 +34,21 @@ defmt-rtt = "0.4"
 panic-probe = { version = "0.3", features = ["print-defmt"] }
 
 # Local driver crates
-fg304 = { path = "../drivers/fg304" }
-max6675 = { path = "../drivers/max6675" }
-ads1015 = { path = "../drivers/ads1015" }
-xdb401 = { path = "../drivers/xdb401" }
+fg304 = { path = "../../crates/drivers/fg304" }
+max6675 = { path = "../../crates/drivers/max6675" }
+ads1015 = { path = "../../crates/drivers/ads1015" }
+xdb401 = { path = "../../crates/drivers/xdb401" }
+
+# Own workspace: builds for thumbv7em-none-eabihf, separate from the host
+# workspace at the repository root (§3.7).
+[workspace]
+
+[profile.release]
+opt-level = "s"       # optimize for size
+lto = true
+codegen-units = 1
+debug = 2             # keep debug symbols in release
+
+[profile.dev]
+opt-level = 1         # dev builds are very slow at opt-level 0
+debug = 2

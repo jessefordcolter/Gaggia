@@ -1,19 +1,11 @@
+# Root workspace: hardware-free crates and host tools (§3.7, §4.1).
+# Firmware crates live in their own workspaces under firmware/ because they
+# build for a different target (see firmware/*/.cargo/config.toml).
 [workspace]
 members = [
-    "drivers/fg304",
-    "drivers/max6675",
-    "drivers/ads1015",
-    "drivers/xdb401",
-    "runner",
+    "crates/drivers/ads1015",
+    "crates/drivers/fg304",
+    "crates/drivers/max6675",
+    "crates/drivers/xdb401",
 ]
 resolver = "2"
-
-[profile.release]
-opt-level = "s"       # optimize for size
-lto = true
-codegen-units = 1
-debug = 2             # keep debug symbols in release
-
-[profile.dev]
-opt-level = 1         # light optimization — dev builds are very slow at opt-level 0
-debug = 2
