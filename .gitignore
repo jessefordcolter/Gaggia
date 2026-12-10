@@ -1,27 +1,25 @@
-# Rust build artifacts
+# Build output (every workspace)
 target/
 
-# macOS junk
-.DS_Store
-**/.DS_Store
+# Large media: videos, big PDFs (§3.7, P0.11)
+media/
+
+# Secrets — never committed (D-006); template is secrets.example.toml
+secrets.local.toml
+
+# Files awaiting the owner's deletion (CLAUDE.md rule 3)
+_to_delete/
+
+# Third-party datasheets: copyright, kept local; sources in README.md (§3.7, v1.9.3)
+hardware/datasheets/*
+!hardware/datasheets/README.md
 
 # Compiled firmware
 *.elf
 *.bin
 *.map
 
-# Editor files
+# macOS / editors
+.DS_Store
 .vscode/settings.json
-
-# Old C archive
-archive/
-
-# Third-party datasheets (publicly available online)
-hardware/datasheets/
-
-# Large binary files we didn't create
-*.pdf
-soul.md
-
-# ESP8266 AT firmware SDK — download separately, see hardware/firmware/esp8266/FLASH.md
-hardware/firmware/esp8266/ESP8266_NONOS_SDK*/
+*.swp
