@@ -1,0 +1,11 @@
+# One pinned toolchain for every workspace in this repo (P0.6, R-08).
+# rustup finds this file from any subfolder, including firmware/*.
+# CI uses the same version. Bump deliberately, in its own commit.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+targets = [
+    "thumbv7em-none-eabihf",       # STM32F411 (machine), nRF52840 (scale)
+    "riscv32imc-unknown-none-elf", # ESP32-C3 (coproc)
+]
+profile = "minimal"

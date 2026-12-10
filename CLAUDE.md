@@ -37,13 +37,17 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
 ## Workflow
 
 - **One logical change per commit**, prefixed `feat(control):`, `fix(scale):`, `docs(roadmap):`, `test(drivers):`, `chore:`; cite `D-###` / `L-##` where relevant.
-- Before committing: `cargo fmt --check`, `cargo clippy -- -D warnings`, host tests. (Exact commands per workspace go here once P0.6–P0.7 set them up.)
+- Before committing, run in every workspace you touched (toolchain pinned by `rust-toolchain.toml`):
+  - root: `cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test`
+  - `firmware/machine`, `firmware/coproc`: `cargo fmt --all --check && cargo clippy -- -D warnings && cargo build --release`
+  - `firmware/scale`: `cargo fmt --all --check && cargo clippy -- -D warnings && cargo clippy --target aarch64-apple-darwin -p app -p hx711 -p load-cell --all-targets -- -D warnings && cargo test --target aarch64-apple-darwin -p app -p hx711 -p load-cell && cargo build --release --bin runner`
+  - Embassy crates move in lockstep: bump one only with the set its HAL depends on (embassy-nrf 0.11 still needs embassy-sync 0.8).
 - Show a plan before large or structural changes (reorganization, crate moves, anything touching safety code).
 - **End of session:** update *Current status* in `ROADMAP.md`, tick finished tasks, add any bug found to the technical reference.
 
 ## Current layout
 
 - This folder is the git repo root (`github.com/jessefordcolter/Gaggia`), laid out per §3.7. P0.1 is done; see `docs/reorganization-report.md`.
-- Builds: `cargo check` / `cargo test` at the root (host workspace: `crates/`); `cargo build` inside `firmware/machine` and `firmware/scale` (own workspaces, `thumbv7em-none-eabihf`).
+- Builds: `cargo check` / `cargo test` at the root (host workspace: `crates/`); `cargo build` inside `firmware/machine`, `firmware/scale` (own workspaces, `thumbv7em-none-eabihf`) and `firmware/coproc` (`riscv32imc-unknown-none-elf`). Flash: `cargo run --release` (probe-rs for the machine, espflash for the coproc).
 - Git-ignored and local only: `hardware/datasheets/*` (listed in its `README.md`), `media/`, `_to_delete/`, `target/`.
 - Reading datasheet PDFs: no poppler on this Mac; extract text with a small PDFKit Swift tool (`swiftc`), cite "PDF p. N".

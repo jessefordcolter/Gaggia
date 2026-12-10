@@ -1,0 +1,11 @@
+[build]
+target = "riscv32imc-unknown-none-elf"
+
+[target.riscv32imc-unknown-none-elf]
+# USB-C on the XIAO is the chip's USB-Serial-JTAG: flash and read logs over it.
+runner = "espflash flash --monitor --chip esp32c3 --log-format defmt"
+
+rustflags = [
+    "-C", "link-arg=-Tlinkall.x",
+    "-C", "link-arg=-Tdefmt.x",
+]

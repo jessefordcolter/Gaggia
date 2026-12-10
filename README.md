@@ -13,18 +13,20 @@ Firmware is Rust (Embassy) on an STM32F411 "Blackpill", which is the only contro
 | `crates/` | Hardware-free Rust: protocol, control logic, plant models, drivers (host-tested) |
 | `firmware/machine/` | Blackpill firmware (own Cargo workspace) |
 | `firmware/scale/` | GaggiaScale firmware, nRF52840 (own Cargo workspace) |
+| `firmware/coproc/` | XIAO ESP32-C3 co-processor firmware (own Cargo workspace) |
 | `docs/` | Technical references, see the documentation map in `ROADMAP.md` §14 |
 | `hardware/` | CAD, schematics, images; datasheets are kept locally (see `hardware/datasheets/README.md`) |
 
 ## Quick start
 
-Requires current stable Rust, the `thumbv7em-none-eabihf` target and [probe-rs](https://probe.rs).
+Requires [rustup](https://rustup.rs); `rust-toolchain.toml` pins the Rust version and installs the targets on first use. Flashing needs [probe-rs](https://probe.rs) (Blackpill) and [espflash](https://github.com/esp-rs/espflash) (ESP32-C3): `cargo install probe-rs-tools espflash --locked`.
 
 ```bash
 cargo test                                   # host workspace: crates/
 cd firmware/machine && cargo build --release # Blackpill firmware
 cd firmware/machine && cargo run --release   # flash + RTT log via probe-rs
 cd firmware/scale && cargo build --release   # GaggiaScale firmware
+cd firmware/coproc && cargo run --release    # ESP32-C3: flash + log over USB-C via espflash
 ```
 
 Secrets (Wi-Fi, PINs) never go in git (D-006). They live in the git-ignored `secrets.local.toml`; a `secrets.example.toml` template arrives with P0.8.

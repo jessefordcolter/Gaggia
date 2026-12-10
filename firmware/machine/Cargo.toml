@@ -8,18 +8,18 @@ edition = "2021"
 
 [dependencies]
 # Embassy async runtime
-embassy-executor = { version = "0.6", features = [
-    "arch-cortex-m",
+embassy-executor = { version = "0.10", features = [
+    "platform-cortex-m",
     "executor-thread",
+    "defmt",
 ] }
-embassy-stm32 = { version = "0.1", features = [
+embassy-stm32 = { version = "0.6", features = [
     "stm32f411ce",
     "time-driver-any",
     "exti",
     "defmt",
 ] }
-embassy-time = { version = "0.3" }
-embassy-sync = { version = "0.6" }
+embassy-time = { version = "0.5", features = ["defmt"] }
 
 # ARM bare-metal support
 cortex-m = { version = "0.7", features = [
@@ -29,15 +29,11 @@ cortex-m = { version = "0.7", features = [
 cortex-m-rt = "0.7"
 
 # Logging over RTT (J-Link / probe-rs)
-defmt = "0.3"
-defmt-rtt = "0.4"
-panic-probe = { version = "0.3", features = ["print-defmt"] }
+defmt = "1"
+defmt-rtt = "1"
+panic-probe = { version = "1", features = ["print-defmt"] }
 
-# Local driver crates
-fg304 = { path = "../../crates/drivers/fg304" }
-max6675 = { path = "../../crates/drivers/max6675" }
-ads1015 = { path = "../../crates/drivers/ads1015" }
-xdb401 = { path = "../../crates/drivers/xdb401" }
+# Local driver crates (crates/drivers/*) are added as tasks use them (P2.3).
 
 # Own workspace: builds for thumbv7em-none-eabihf, separate from the host
 # workspace at the repository root (§3.7).
