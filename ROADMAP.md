@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.14.1** |
+| Version | **1.14.2** |
 | Status | Active |
 | Date | 2026-12-10 |
 | Owner | Jesse Smith |
@@ -982,7 +982,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
 | 23 | *(optional)* Inch 60° thread-pitch gauge | Includes 27 TPI; for identifying future fittings | — |
 | 24 | Bottomless portafilter, 58 mm, Gaggia Classic lugs *(ordering)* | Diagnosing channeling | Dial-in |
-| 25 | RC snubber for the solenoid triac module *(in hand: generic snubbers)* | The RobotDyn module has none (owner, 2026-12-10; D-059). Before use, read the marking: capacitor must be X2-class and rated for 120 VAC mains (≥ 250 VAC is typical); record R and C values in P2.5 | P2 (Dec 15) |
+| 25 | RC snubber for the solenoid triac module *(in hand: generic snubbers)* | The RobotDyn module has none (owner, 2026-12-10; D-059). Before use, read the marking: capacitor must be X2-class and rated for 120 VAC mains (≥ 250 VAC is typical); record R and C values in P2.5. **Markings read 2026-12-10 (owner):** C1 `CBB22 104J630V` = polypropylene film, 0.1 µF ±5 %, 630 V DC, **not X2-marked**; R1 `10D471K` = 10 mm varistor (MOV), 470 V ±10 %; R2 5-band brown-black-black-red-red reads 10 kΩ ±2 % one way or 220 Ω ±1 % the other: **measure with a multimeter** | P2 (Dec 15) |
 
 ---
 
@@ -990,7 +990,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 
 | # | Check | Method | Needed by | Status |
 |---|---|---|---|---|
-| V-01 | Heater resistance → current (120 V ÷ R) vs 10 A fuse rating | Multimeter, machine unplugged | P5.5 | **Measured 2026-12-10** (owner, cold): two elements, 22.0 Ω and 21.5 Ω. Only a parallel connection matches the 1350 W rating: 10.87 Ω → **11.0 A at 120 V** (11.5 A at 125 V), 1.32 kW; each element alone 5.5 / 5.6 A. Fuse rating open until V-09 shows whether a fuse carries one element or both |
+| V-01 | Heater resistance → current (120 V ÷ R) vs 10 A fuse rating | Multimeter, machine unplugged | P5.5 | **Measured 2026-12-10** (owner, cold): two elements, 22.0 Ω and 21.5 Ω. Only a parallel connection matches the 1350 W rating: 10.87 Ω → **11.0 A at 120 V** (11.5 A at 125 V), 1.32 kW; each element alone 5.5 / 5.6 A. The single fuse carries both elements (V-09), so 15 A (D-066) |
 | V-02 | XDB401 media/operating temperature rating | Datasheet | P3 | Open |
 | V-03 | Addressable LED model (data voltage, temperature rating) | Part marking | P2 | Open |
 | V-04 | DAC model, interface, output range | Part marking | P2 | Open |
@@ -1258,6 +1258,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.14.2 | 2026-12-10 | §8.2 #25: snubber markings recorded (C1 not X2-marked; R2 to be measured). V-01 fuse note points to D-066. |
 | 1.14.1 | 2026-12-10 | §8.2: #7 MAX6675, #17 170 °C cutout, #18 ceramic terminal blocks ordered; cutout marking check on arrival. |
 | 1.14.0 | 2026-12-10 | D-066: one 184 °C / 15 A fuse on the stock bracket; 170 °C ≥ 16 A manual-reset cutout bought for the top port (amends D-060 rating, D-062 "if fitted"); KSD301 185 °C / 10 A not used in the heater feed. Diagrams, P5.7, §8.1, §8.2 #16/#17, R-02 updated; P3.8 stock 145 °C thermostat fitted. |
 | 1.13.1 | 2026-12-10 | V-09: stock schematic shows the single 184 °C fuse in the common heater feed; elements fed separately, shared return. |
