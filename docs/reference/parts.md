@@ -122,6 +122,7 @@ Measured, never assumed. Method: §9 V-14.
 |---|---|---|
 | FG304 inlet and outlet | 1/8" NPT female | Model code position 5 = D (V-06) |
 | Check valve | 1/8" NPT (male × male) | §8.2 order spec |
+| Needle valve | 1/4" NPT; joined by a 1/4" → 1/8" NPT reducer | Owner, 2026-12-11 |
 | Brass tees, caps, reducers, barbs (rig) | NPT | Order records (V-14) |
 | Relief valve | 1/8" NPT | [Measured, 2026-12-10, owner] (V-14) |
 | Gaggia boiler inlet fitting | 1/8" NPT | [Measured, 2026-12-10, owner] (V-14) |

@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.18.1** |
+| Version | **1.18.2** |
 | Status | Active |
 | Date | 2026-12-11 |
 | Owner | Jesse Smith |
@@ -20,7 +20,7 @@
 
 - **Current phase:** P0: Reset & Foundation
 - **Machine:** disassembled since 2026-12-10 to find a brew-time leak above the group; stays apart until the new parts arrive (D-069)
-- **Next action:** Claude: P1 core logic · owner: order the 15 A fuse (§8.2 #16; part number and qty open) and confirm the wear-part kit (#14); fill supplier/ETA in `docs/reference/orders.md` (P0.4); bench checks in `bench.md` → *Owner bench checks* (snubber R2, V-15 label + common ground, V-03, V-09 during the teardown, V-05) by Dec 14; ripple for SPD1168X (re-measure), Tacklife, WX-DC2412S (P0.9); teardown survey (P3.8 checklist); review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11)
+- **Next action:** Claude: P1 core logic · owner: **order the wear-part kit (§8.2 #14) now** (measure the old group gasket first, P3.8); fill supplier/ETA in `docs/reference/orders.md` (P0.4); bench checks in `bench.md` → *Owner bench checks* (snubber R2, V-15 label + common ground, V-03, V-09 during the teardown, V-05) by Dec 14; ripple for SPD1168X (re-measure), Tacklife, WX-DC2412S (P0.9); teardown survey (P3.8 checklist); review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** nothing for P0/P1. The semi-working reassembly and P3 logging (D-070) wait for the leak fix (wear parts, §8.2 #14) and the P2 drivers
@@ -966,7 +966,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | # | Part | Spec | Needed by |
 |---|---|---|---|
 | 1 | Check valve ×1 *(ordered 12-09)* | **316 stainless, spring poppet, soft seat (EPDM or FKM, not NBR)**, **1/8" NPT male × 1/8" NPT male** (inlet male into the pump port, outlet male into a F×F×F tee; M×F versions flow the wrong way for this layout), cracking 1–5 psi, rated ≥ 300 psi, seals ≥ 120 °C | P4 (Dec 31) |
-| 2 | Needle valve *(ordered 12-09)* | Stainless or brass, ≥ 20 bar, fine low-flow control, **1/8" or 1/4" NPT** | P4 |
+| 2 | Needle valve *(in hand: 1/4" NPT, with a 1/4" → 1/8" NPT reducer; owner 2026-12-11)* | Stainless or brass, ≥ 20 bar, fine low-flow control, **1/8" or 1/4" NPT** | P4 |
 | 3 | Inlet filter *(ordered 12-09)* | 10 µm, large area; in-tank pickup element (or generous inline), barb to suit the suction tube | P4 |
 | 4 | Reference pressure gauge *(ordered 12-09)* | 0–200 psi (0–14 bar), glycerin-filled, lower mount, 1/8" NPT; ±2 % class is enough (D-061) | P4 |
 | 5 | PTFE thread paste *(ordered 12-09)* | NSF-61 (drinking-water) rated | P4 |
@@ -977,9 +977,9 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | 8 | Bead K-type TC ×1 *(ordered 12-09)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
 | 12 | 74AHCT125 level shifter *(in hand: SN74AHCT125N ×6)* | Powered from 5 V; LED data through one buffer, OE tied low; V-03 closed for the shifter | P2 |
 | 13 | Buck converter 24 → 5 V | Only if the dual-output 24 V 4 A / 5 V 1 A supply in hand is not used (V-15) | P2 |
-| 14 | Wear-part kit (Classic Pro) *(ordering)* | Group gasket (8.5 mm stock; check basket fit), shower screen, boiler gasket, steam valve seal kit | P3.8 survey → P5 |
+| 14 | Wear-part kit (Classic Pro) **(to order: not ordered as of 2026-12-11)** | Group gasket (8.5 mm stock; check basket fit), shower screen, boiler gasket, steam valve seal kit | P3.8 survey → P5 |
 | 15 | 24 V enclosed PSU | Only if the 24 V 4 A / 5 V 1 A supply fails V-15 (certification, enclosure, heat) | P5 (Jan 5) |
-| 16 | Thermal fuse 184 °C / **15 A** | **Buy** (D-066). The machine has one inline thermal fuse on a single bracket and screw (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
+| 16 | Thermal fuse 184 °C / **15 A** *(fitted on the stock bracket 2026-12-11, spare in hand; owner)* | D-066. The machine has one inline thermal fuse on a single bracket and screw (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
 | 17 | Manual-reset cutout *(ordered 12-10)* | KSD301, M4, 16 A / 250 V, NC, manual reset, 170 °C variant (D-066). **On arrival:** the body marking must read 170 °C (the listing title says 185 °C) and 16 A; the listing gives no trip tolerance, and the lowest trip point must stay above the 155 °C steam cap (L-06). Trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand | P5 |
 | 18 | Mains wiring kit *(in hand; ceramic terminal blocks ordered 12-10)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
@@ -1032,7 +1032,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | # | Risk | L | I | Mitigation |
 |---|---|---|---|---|
 | R-01 | Holiday shipping delays parts | H | H | Order Dec 9; software phases (P1/P2) don't need them; slack rule (§6.3) |
-| R-02 | Heater current exceeds fuse rating → nuisance trips (the single inline fuse sees the full 11.0 A, V-01; 10 A parts in hand; likely cause of past blown fuses) | M | M | 15 A fuse (§8.2 #16, D-066) |
+| R-02 | Heater current exceeds fuse rating → nuisance trips (the single inline fuse sees the full 11.0 A, V-01; 10 A parts in hand; likely cause of past blown fuses) | M | M | 15 A fuse fitted 2026-12-11 (§8.2 #16, D-066); P5.7 still re-crimps every boiler connection |
 | R-03 | Internal heat exceeds FG304 / PSU / LED ratings | M | H | P3.3 temperature map; placement; ventilation |
 | R-04 | XDB401 over-temperature on the boiler side | M | M | V-02; PTFE thermal buffer loop if marginal |
 | R-05 | Hydraulic lock in steam heat-up causes faults or relief-valve venting | M | M | L-17 logic; observed in P3, verified P6 |
@@ -1267,6 +1267,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.18.2 | 2026-12-11 | §8.2: #16 15 A fuse fitted + spare (R-02 mitigated); #2 needle valve is 1/4" NPT with reducer in hand (thread register); #14 wear kit not yet ordered. Current status. |
 | 1.18.1 | 2026-12-11 | P0.8 done (secrets template, ignore rules, history clean). P0.5 triaged: V-01 closed, every open §9 check dated, owner steps in `bench.md`. P0.9: `bench.md` ripple method, SPD1168X record with its real conditions, scope/AD3 setups. P0.4: order log `docs/reference/orders.md` (§14). Current status. |
 | 1.18.0 | 2026-12-10 | D-070: semi-working reassembly after the leak fix to log the boiler model and puck offset (resolves D-069's open point); R-14 mitigation; Current status (session end: next actions, blockers). |
 | 1.17.0 | 2026-12-10 | D-069: machine disassembled early to find a brew-time leak above the group; P3.5/P3.6/P3.8 pulled forward with a teardown checklist; stock baseline (P3.1–P3.4, P3.7, V-10) pending an owner decision; R-14 added; Current status and week 1 updated. |
