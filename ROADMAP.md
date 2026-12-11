@@ -6,9 +6,9 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.18.0** |
+| Version | **1.18.1** |
 | Status | Active |
-| Date | 2026-12-10 |
+| Date | 2026-12-11 |
 | Owner | Jesse Smith |
 | Machine | Gaggia Classic Pro (2019), SIN035R, 120 V / 60 Hz / 1350 W |
 | Repository | `github.com/jessefordcolter/Gaggia` (public) |
@@ -20,7 +20,7 @@
 
 - **Current phase:** P0: Reset & Foundation
 - **Machine:** disassembled since 2026-12-10 to find a brew-time leak above the group; stays apart until the new parts arrive (D-069)
-- **Next action:** Claude: P0.8 secrets template, then P1 core logic · owner: teardown survey (checklist in P3.8: wiring photos, leak, wear parts, chassis measurements); order the 15 A fuse (§8.2 #16) and confirm the wear-part kit (#14) is ordered; P0.4 ETAs; P0.5 leftovers (measure snubber R2, V-15 label details); review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1, P0.2, P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10)
+- **Next action:** Claude: P1 core logic · owner: order the 15 A fuse (§8.2 #16; part number and qty open) and confirm the wear-part kit (#14); fill supplier/ETA in `docs/reference/orders.md` (P0.4); bench checks in `bench.md` → *Owner bench checks* (snubber R2, V-15 label + common ground, V-03, V-09 during the teardown, V-05) by Dec 14; ripple for SPD1168X (re-measure), Tacklife, WX-DC2412S (P0.9); teardown survey (P3.8 checklist); review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** nothing for P0/P1. The semi-working reassembly and P3 logging (D-070) wait for the leak fix (wear parts, §8.2 #14) and the P2 drivers
@@ -387,7 +387,7 @@ Gaggia/                         ← git repository root
 │   ├── decisions/              ← D-### records
 │   ├── machine/                ← technical reference, electrical, plumbing, pinout, commissioning
 │   ├── scale/                  ← GaggiaScale technical reference + user guide
-│   └── reference/              ← bench equipment, parts, stock Gaggia wiring
+│   └── reference/              ← bench equipment, parts, orders, stock Gaggia wiring
 ├── hardware/
 │   ├── cad/                    ← 3D parts (ASA/PETG)
 │   ├── schematics/             ← KiCad
@@ -614,12 +614,12 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P0.1 | ✅ 2026-12-10 · Execute the reorganization (§15); deliver the move/merge/remove report (`docs/reorganization-report.md`) | Claude |
 | P0.2 | ✅ 2026-12-10 · Merge GaggiaScale into `firmware/scale/` with full history (done as a path-prefix history rewrite + merge rather than `git subtree add`, so `git log -- firmware/scale` shows the 7 commits) | Claude |
 | P0.3 | ✅ 2026-12-10 · Create `docs/decisions/` records from §13 (13 records, per the §13 rule) | Claude |
-| P0.4 | **Order every part in §8.2. Target Dec 9.** Holiday shipping is the top schedule risk. | Jesse |
-| P0.5 | Resolve the §9 checks that need no new parts | Jesse + Claude |
+| P0.4 | **Order every part in §8.2. Target Dec 9.** Holiday shipping is the top schedule risk. Order log with ETAs: `docs/reference/orders.md` (built 2026-12-11) | Jesse |
+| P0.5 | Resolve the §9 checks that need no new parts. Triaged 2026-12-11: each open check has a date; owner steps in `bench.md` → *Owner bench checks* | Jesse + Claude |
 | P0.6 | ✅ 2026-12-10 · Toolchain: current stable Rust, probe-rs, current Embassy (`embassy-stm32`, `embassy-nrf`), `esp-hal`; root + per-firmware workspaces | Claude |
 | P0.7 | ✅ 2026-12-10 · CI: fmt, clippy `-D warnings`, host tests, firmware builds for STM32F411 / nRF52840 / ESP32-C3 | Claude |
-| P0.8 | Secrets policy: `secrets.example.toml`, `.gitignore` entries | Claude |
-| P0.9 | `docs/reference/bench.md`: supply ripple results (SPD1168X: 72 mVpp / 16.3 mV RMS, safe for analog), scope and AD3 setups; finish the Tacklife and WX-DC2412S ripple measurements | Jesse + Claude |
+| P0.8 | ✅ 2026-12-11 · Secrets policy: `secrets.example.toml` (no keys: nothing reads a secret yet; keys arrive with the code that reads them), `.gitignore` entries (`secrets.*.toml`, `.env*`); history of all 54 commits scanned, no secrets found | Claude |
+| P0.9 | `docs/reference/bench.md`: supply ripple results (SPD1168X: 72 mVpp / 16.3 mV RMS, safe for analog), scope and AD3 setups; finish the Tacklife and WX-DC2412S ripple measurements. Doc, setups and method done 2026-12-11; the measurements are the owner's | Jesse + Claude |
 | P0.10 | ✅ 2026-12-10 · GaggiaScale doc corrections: stale "Known limitations" (power switch is implemented; USB logging removed) | Claude |
 | P0.11 | ✅ 2026-12-10 · Move videos and large PDFs to git-ignored `media/` (done in P0.1; no video or PDF tracked) | Claude |
 
@@ -961,7 +961,7 @@ flowchart LR
 
 ### 8.2 To order (P0.4: order everything now; holiday shipping)
 
-Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
+Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). Supplier, price, order date and ETA: `docs/reference/orders.md`.
 
 | # | Part | Spec | Needed by |
 |---|---|---|---|
@@ -993,19 +993,19 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057).
 
 | # | Check | Method | Needed by | Status |
 |---|---|---|---|---|
-| V-01 | Heater resistance → current (120 V ÷ R) vs 10 A fuse rating | Multimeter, machine unplugged | P5.5 | **Measured 2026-12-10** (owner, cold): two elements, 22.0 Ω and 21.5 Ω. Only a parallel connection matches the 1350 W rating: 10.87 Ω → **11.0 A at 120 V** (11.5 A at 125 V), 1.32 kW; each element alone 5.5 / 5.6 A. The single fuse carries both elements (V-09), so 15 A (D-066) |
-| V-02 | XDB401 media/operating temperature rating | Datasheet | P3 | Rating found 2026-12-10: maker's product page (XDB401 Pro SS316L) gives operating temperature **−40 to 105 °C**, compensated range −20 to 80 °C; no separate media temperature and no PDF datasheet (`docs/reference/parts.md`). Open: measure the sensor body in steam mode in P3 and keep it ≤ 105 °C (R-04) |
-| V-03 | Addressable LED model (data voltage, temperature rating) | Part marking | P2 | Open: model TBD by owner (2026-12-10) |
+| V-01 | Heater resistance → current (120 V ÷ R) vs 10 A fuse rating | Multimeter, machine unplugged | P5.5 | ✅ Closed 2026-12-11 (P0.5; the fuse action is D-066, §8.2 #16). **Measured 2026-12-10** (owner, cold): two elements, 22.0 Ω and 21.5 Ω. Only a parallel connection matches the 1350 W rating: 10.87 Ω → **11.0 A at 120 V** (11.5 A at 125 V), 1.32 kW; each element alone 5.5 / 5.6 A. The single fuse carries both elements (V-09), so 15 A (D-066) |
+| V-02 | XDB401 media/operating temperature rating | Datasheet | P3 | Rating found 2026-12-10: maker's product page (XDB401 Pro SS316L) gives operating temperature **−40 to 105 °C**, compensated range −20 to 80 °C; no separate media temperature and no PDF datasheet (`docs/reference/parts.md`). Open: measure the sensor body in steam mode in P3 and keep it ≤ 105 °C (R-04). Needs the machine heating: scheduled for the P3 window (Dec 30 – Jan 4), after the D-070 reassembly |
+| V-03 | Addressable LED model (data voltage, temperature rating) | Part marking | P2 | Open: model TBD by owner (2026-12-10). Owner bench check (`bench.md`), due 2026-12-14 |
 | V-04 | DAC model, interface, output range | Part marking | — | Deferred (D-068): needed only for the DAC upgrade |
-| V-05 | Which PSUs exist; bench vs machine | Inventory | P0 | Partial 2026-12-10: machine supply is the **WX-DC2412S** (24 V 4 A / 5 V 1 A, label, owner); bench: SPD1168X (bench.md) |
+| V-05 | Which PSUs exist; bench vs machine | Inventory | P0 | Partial 2026-12-10: machine supply is the **WX-DC2412S** (24 V 4 A / 5 V 1 A, label, owner); bench: SPD1168X, Tacklife MDC01 (`bench.md`). Closes when the owner confirms that list is complete, due 2026-12-14 |
 | V-06 | FG304 port thread | Model code position 5 = D | — | ✅ Closed: 1/8" NPT female |
 | V-14 | Thread register (D-057): result recorded in `docs/reference/parts.md` | Thread gauge + calipers; order records | P0 | ✅ Closed 2026-12-10: every port in the circuit is 1/8" NPT (pump, check valve, tees, relief valve, boiler inlet, rig fittings); the only BSP thread is the XDB401 (1/4" BSP), joined by the 1/4" BSP → 1/8" NPT adapter (order 6a). Owner-identified |
-| V-15 | 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A) | Label / datasheet; P3.3 temperature map | P3 | Open. Model: WX-DC2412S (label, owner 2026-12-10); certification, enclosure, common ground and heat still to check |
+| V-15 | 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A) | Label / datasheet; P3.3 temperature map | P3 | Open. Model: WX-DC2412S (label, owner 2026-12-10); certification, enclosure, common ground and heat still to check. Label and common ground: owner bench check (`bench.md`), due 2026-12-14. Heat: P3.3 (P3 window, Dec 30 – Jan 4) |
 | V-13 | NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks** | Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body | — | ✅ Closed |
 | V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | ✅ Closed 2026-12-10: USART1, **RX PA10, TX PA9**, 8 bits even parity, baud auto-detected; entry by Pattern 1 (BOOT0 = 1, BOOT1/PB2 = 0) [AN2606 Rev 71, Table 84, p.190; Table 2]. USART2 uses PD5/PD6, which the 48-pin package lacks [DS10314 Rev 8, Figure 10, p.35], so USART1 is the only bootloader UART on the Blackpill. **P2.1 notes:** the bootloader also listens on SPI1 (PA4–PA7, PA6 driven as output) and I2C1 (PB6/PB7) [AN2606 Table 84, p.191]; keep the MAX6675 chip selects pulled high so no sensor drives MISO while the bootloader runs; OTA needs the C3 to drive BOOT0 and NRST |
-| V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open. Owner has several ESP32 boards; the board is chosen in P2 (2026-12-10). Applies if the XIAO ESP32-C3 (D-010) is kept |
-| V-09 | Stock fuse location and wiring; cause of prior fuse failures | Stock schematic (`hardware/datasheets/gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf`, p. 6/8) + inspection in P3 | P3 | Wiring answered 2026-12-10: **one** inline 184 °C fuse, laid on the boiler, in the **common feed** after the brew (107 °C) / steam (145 °C) thermostats; a splice then feeds each element's top terminal separately; both elements return on a shared grey wire. So it carries the full 11.0 A (V-01). Open: cause of prior failures (P3.8) |
-| V-10 | Hot-water behavior on the stock machine (rocker combination) | Observe in P3 | P3 | Open |
+| V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open. Owner has several ESP32 boards; the board is chosen in P2 (2026-12-10). Applies if the XIAO ESP32-C3 (D-010) is kept. The maker's page (Seeed wiki, 2026-12-11) mentions only the U.FL external antenna and doesn't say whether a selection bridge exists, so inspect: owner bench check (`bench.md`) at P2 start, 2026-12-15 |
+| V-09 | Stock fuse location and wiring; cause of prior fuse failures | Stock schematic (`hardware/datasheets/gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf`, p. 6/8) + inspection in P3 | P3 | Wiring answered 2026-12-10: **one** inline 184 °C fuse, laid on the boiler, in the **common feed** after the brew (107 °C) / steam (145 °C) thermostats; a splice then feeds each element's top terminal separately; both elements return on a shared grey wire. So it carries the full 11.0 A (V-01). Open: cause of prior failures (P3.8). Undersizing (11.0 A through 10 A, V-01) explains it; the teardown inspection looks for a second cause (owner bench check, `bench.md`), due 2026-12-14 |
+| V-10 | Hot-water behavior on the stock machine (rocker combination) | Observe in P3 | P3 | Open. Needs the machine assembled: scheduled with the D-070 semi-working reassembly, P3 window (Dec 30 – Jan 4) |
 | V-11 | FG304 food certification | Confirmed by owner | — | ✅ Closed |
 | V-12 | XDB401 range | 0–1.2 MPa confirmed | — | ✅ Closed |
 
@@ -1198,6 +1198,7 @@ Each fact has exactly one owner. Everything else links to it.
 | Message formats | `crates/proto` (rustdoc) |
 | Part specs and datasheet citations | `docs/reference/parts.md` |
 | Bench equipment and measurements | `docs/reference/bench.md` |
+| Parts orders: supplier, price, dates, ETA | `docs/reference/orders.md` |
 | P0.1 reorganization record (one-time) | `docs/reorganization-report.md` |
 | Stock Gaggia wiring (as found) | `docs/reference/gaggia-stock.md` |
 | GaggiaScale build log, design rationale | `docs/scale/technical-reference.md` |
@@ -1266,6 +1267,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.18.1 | 2026-12-11 | P0.8 done (secrets template, ignore rules, history clean). P0.5 triaged: V-01 closed, every open §9 check dated, owner steps in `bench.md`. P0.9: `bench.md` ripple method, SPD1168X record with its real conditions, scope/AD3 setups. P0.4: order log `docs/reference/orders.md` (§14). Current status. |
 | 1.18.0 | 2026-12-10 | D-070: semi-working reassembly after the leak fix to log the boiler model and puck offset (resolves D-069's open point); R-14 mitigation; Current status (session end: next actions, blockers). |
 | 1.17.0 | 2026-12-10 | D-069: machine disassembled early to find a brew-time leak above the group; P3.5/P3.6/P3.8 pulled forward with a teardown checklist; stock baseline (P3.1–P3.4, P3.7, V-10) pending an owner decision; R-14 added; Current status and week 1 updated. |
 | 1.16.2 | 2026-12-10 | P0.7 done: `.github/workflows/ci.yml` (host, machine, scale, coproc, decision records) green on `main`; check script in `tools/check_decisions.py`. |
