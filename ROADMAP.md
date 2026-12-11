@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.18.2** |
+| Version | **1.18.3** |
 | Status | Active |
 | Date | 2026-12-11 |
 | Owner | Jesse Smith |
@@ -19,11 +19,11 @@
 ## Current status
 
 - **Current phase:** P0: Reset & Foundation
-- **Machine:** disassembled since 2026-12-10 to find a brew-time leak above the group; stays apart until the new parts arrive (D-069)
-- **Next action:** Claude: P1 core logic · owner: **order the wear-part kit (§8.2 #14) now** (measure the old group gasket first, P3.8); fill supplier/ETA in `docs/reference/orders.md` (P0.4); bench checks in `bench.md` → *Owner bench checks* (snubber R2, V-15 label + common ground, V-03, V-09 during the teardown, V-05) by Dec 14; ripple for SPD1168X (re-measure), Tacklife, WX-DC2412S (P0.9); teardown survey (P3.8 checklist); review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11)
+- **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
+- **Next action:** Claude: P1 core logic; `gaggia-stock.md` from the wiring photos (P3.6) once they are in `media/` · owner: decide the wear-part order (§8.2 #14, group gasket dropped); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); fill supplier/ETA in `docs/reference/orders.md` (P0.4); bench checks in `bench.md` → *Owner bench checks* (snubber R2, V-15 label + common ground, V-03, V-09 during the teardown, V-05) by Dec 14; ripple for SPD1168X (re-measure), Tacklife, WX-DC2412S (P0.9); review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
-- **Blocked on:** nothing for P0/P1. The semi-working reassembly and P3 logging (D-070) wait for the leak fix (wear parts, §8.2 #14) and the P2 drivers
+- **Blocked on:** nothing for P0/P1. P3 logging on the reassembled machine (D-070) waits for the P2 drivers (logger); the leak fix no longer blocks it
 
 *Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
 
@@ -725,9 +725,9 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P3.3 | Map internal temperatures during a long steam session at the planned PSU, pump, fuse, controller and LED locations |
 | P3.4 | Fit `crates/model` parameters; tune the L-09 heating-rate thresholds; measure the stock puck offset |
 | P3.5 | Physical fit: measure the chassis for CAD; place FG304, filter, PSU, controller, SSR, cutout |
-| P3.6 | Photograph and document stock wiring (as-found) in `docs/reference/gaggia-stock.md`; inspect crimps (prior fuse failures) |
+| P3.6 | Photograph and document stock wiring (as-found) in `docs/reference/gaggia-stock.md`; inspect crimps (prior fuse failures). *Photos taken 2026-12-11 (owner); the doc is written from them* |
 | P3.7 | **Group-head lag:** clamp the bead TC to the group during warm-ups and back-to-back shots; record how far the group trails the boiler once Ready (D-055) |
-| P3.8 | **Wear-part survey** (known symptoms: leak around the group during shots, hiss in steam mode with the knob closed, history of blown fuses, and a 185 °C thermostat used in the steam circuit): locate each leak (portafilter seam vs boiler/group joint; wand tip, drip tray, tank return, boiler joint); inspect the boiler gasket for mineral trails; refit the stock 145 °C steam thermostat until cutover *(fitted, owner 2026-12-10)*. **Teardown checklist (D-069; leak re-reported 2026-12-10 as coming from above the group during brew):** photograph and label all wiring first (P3.6); look for scale trails at the boiler–group joint, the 3-way solenoid valve (seal, fittings, exhaust), the pump hose's boiler fitting and the steam valve; confirm by continuity that the fuse sits between the thermostat-side wire and the element splice (V-09); identify the braided hose end fittings (§8.2 #6); note how the top-port thermostat mounts, so the 170 °C cutout fits (§8.2 #17); measure the group gasket thickness (§8.2 #14); drain and dry the boiler while apart (aluminium) |
+| P3.8 | **Wear-part survey** (known symptoms: leak around the group during shots, hiss in steam mode with the knob closed, history of blown fuses, and a 185 °C thermostat used in the steam circuit): locate each leak (portafilter seam vs boiler/group joint; wand tip, drip tray, tank return, boiler joint); inspect the boiler gasket for mineral trails; refit the stock 145 °C steam thermostat until cutover *(fitted, owner 2026-12-10)*. **Teardown checklist (D-069; leak re-reported 2026-12-10 as coming from above the group during brew):** photograph and label all wiring first (P3.6); look for scale trails at the boiler–group joint, the 3-way solenoid valve (seal, fittings, exhaust), the pump hose's boiler fitting and the steam valve; confirm by continuity that the fuse sits between the thermostat-side wire and the element splice (V-09); identify the braided hose end fittings (§8.2 #6); note how the top-port thermostat mounts, so the 170 °C cutout fits (§8.2 #17); measure the group gasket thickness (§8.2 #14); drain and dry the boiler while apart (aluminium). **Found 2026-12-11 (owner):** the leak was the steam wand–boiler O-ring; fixed by stacking a spare white silicone O-ring with the old black one, which now seals. Stopgap: two rings in one groove overfill it and the white ring's material and temperature rating are unknown, so it is replaced by one correct O-ring at P5.6a and passes the cold leak test (D-069, P5.10 method) before heat. Wiring photographed (P3.6). Group gasket replaced within the last year: not measured, not replaced |
 
 | Go/no-go | Target |
 |---|---|
@@ -797,7 +797,7 @@ flowchart LR
 
 | ID | Task |
 |---|---|
-| P5.6a | **Refresh wear parts while the machine is open:** group gasket (thickness matched to the precision basket), shower screen, boiler gasket, steam valve seals; descale (lactic acid) and inspect the boiler interior |
+| P5.6a | **Refresh wear parts while the machine is open:** shower screen, boiler gasket, steam valve seals, steam wand–boiler O-ring (replaces the P3.8 stopgap); group gasket only if it no longer fits the precision basket (replaced within the year, owner 2026-12-11); descale (lactic acid) and inspect the boiler interior |
 | P5.7 | Mains rework per schematic: 15 A thermal fuse on the stock bracket (ceramic blocks / high-temp crimps), 170 °C cutout in the top port (D-066), heater SSR, solenoid module, PSU; re-crimp every boiler connection |
 | P5.8 | Plumbing: filter, FG304, check valve, tee (relief valve + XDB401), PTFE runs |
 | P5.9 | Earth continuity and insulation check **before first power** |
@@ -977,9 +977,9 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | 8 | Bead K-type TC ×1 *(ordered 12-09)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
 | 12 | 74AHCT125 level shifter *(in hand: SN74AHCT125N ×6)* | Powered from 5 V; LED data through one buffer, OE tied low; V-03 closed for the shifter | P2 |
 | 13 | Buck converter 24 → 5 V | Only if the dual-output 24 V 4 A / 5 V 1 A supply in hand is not used (V-15) | P2 |
-| 14 | Wear-part kit (Classic Pro) **(to order: not ordered as of 2026-12-11)** | Group gasket (8.5 mm stock; check basket fit), shower screen, boiler gasket, steam valve seal kit | P3.8 survey → P5 |
+| 14 | Wear-part kit (Classic Pro) **(to order: not ordered as of 2026-12-11)** | Shower screen, boiler gasket, steam valve seal kit, steam wand–boiler O-ring (correct size and material for the joint, replacing the stacked stopgap, P3.8). Group gasket not needed (replaced within the year, owner 2026-12-11). No longer blocks the reassembly: the leak is fixed | P5 (P5.6a, Jan 5) |
 | 15 | 24 V enclosed PSU | Only if the 24 V 4 A / 5 V 1 A supply fails V-15 (certification, enclosure, heat) | P5 (Jan 5) |
-| 16 | Thermal fuse 184 °C / **15 A** *(fitted on the stock bracket 2026-12-11, spare in hand; owner)* | D-066. The machine has one inline thermal fuse on a single bracket and screw (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
+| 16 | Thermal fuse 184 °C / **15 A** *(fitted on the stock bracket 2026-12-11, spare in hand; body marking reads 184 °C and 15 A; owner)* | D-066. The machine has one inline thermal fuse on a single bracket and screw (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
 | 17 | Manual-reset cutout *(ordered 12-10)* | KSD301, M4, 16 A / 250 V, NC, manual reset, 170 °C variant (D-066). **On arrival:** the body marking must read 170 °C (the listing title says 185 °C) and 16 A; the listing gives no trip tolerance, and the lowest trip point must stay above the 155 °C steam cap (L-06). Trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand | P5 |
 | 18 | Mains wiring kit *(in hand; ceramic terminal blocks ordered 12-10)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
@@ -1267,6 +1267,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.18.3 | 2026-12-11 | Leak found and fixed at the steam wand–boiler O-ring (stopgap until P5.6a); wiring photos done (P3.6); group gasket dropped from #14 and P5.6a; #16 marking confirmed; reassembly no longer blocked by wear parts. Current status. |
 | 1.18.2 | 2026-12-11 | §8.2: #16 15 A fuse fitted + spare (R-02 mitigated); #2 needle valve is 1/4" NPT with reducer in hand (thread register); #14 wear kit not yet ordered. Current status. |
 | 1.18.1 | 2026-12-11 | P0.8 done (secrets template, ignore rules, history clean). P0.5 triaged: V-01 closed, every open §9 check dated, owner steps in `bench.md`. P0.9: `bench.md` ripple method, SPD1168X record with its real conditions, scope/AD3 setups. P0.4: order log `docs/reference/orders.md` (§14). Current status. |
 | 1.18.0 | 2026-12-10 | D-070: semi-working reassembly after the leak fix to log the boiler model and puck offset (resolves D-069's open point); R-14 mitigation; Current status (session end: next actions, blockers). |

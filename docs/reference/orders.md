@@ -20,9 +20,9 @@ Built 2026-12-11 from §8.2 (roadmap v1.18.0). The docs record no supplier, link
 | 8 | Bead K-type TC, 30 AWG, PTFE | 1 | | | | Ordered | 2026-12-09 | | | |
 | 12 | 74AHCT125 level shifter | — | — | — | — | In hand (SN74AHCT125N ×6) | — | — | — | |
 | 13 | Buck converter 24 → 5 V | 0 or 1 | | | | Conditional | | | | Only if V-15 rejects the WX-DC2412S 5 V output. Decide after the V-15 bench checks (`bench.md`) |
-| 14 | Wear-part kit (Classic Pro) | 1 kit | | | | **Not ordered** (2026-12-11) | | | | **No kit part number**. Group gasket thickness waits on the P3.8 measurement (8.5 mm stock; basket fit). Confirm the kit has all four: group gasket, shower screen, boiler gasket, steam valve seals. Blocks the leak fix and D-070 |
+| 14 | Wear parts (Classic Pro) | 1 set | | | | **Not ordered** (2026-12-11) | | | | No part numbers. Contents in §8.2 #14 (group gasket dropped 2026-12-11). Needed by P5.6a (Jan 5); no longer blocks the reassembly. The steam wand O-ring needs the joint's size and material |
 | 15 | 24 V enclosed PSU | 0 or 1 | | | | Conditional | | | | Only if V-15 fails. Same decision point as #13 |
-| 16 | Thermal fuse 184 °C / 15 A | 2 | | | | In hand | | | ✅ by 2026-12-11 | One fitted on the stock bracket, one spare (owner). Part number not recorded |
+| 16 | Thermal fuse 184 °C / 15 A | 2 | | | | In hand | | | ✅ by 2026-12-11 | One fitted on the stock bracket, one spare; marking reads 184 °C / 15 A (owner). Part number not recorded |
 | 17 | Manual-reset cutout, KSD301 170 °C 16 A M4 | 1 *(implied)* | | | | Ordered | 2026-12-10 | | | On arrival: body must read 170 °C and 16 A (listing title says 185 °C); see §8.2 #17 |
 | 18 | Ceramic terminal blocks | **?** | | | | Ordered | 2026-12-10 | | | Qty and pole count not stated. Rest of the wiring kit in hand |
 | 19 | Perfboard, connectors, standoffs | — | — | — | — | In hand | — | — | — | |
