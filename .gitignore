@@ -4,8 +4,12 @@ target/
 # Large media: videos, big PDFs (§3.7, P0.11)
 media/
 
-# Secrets — never committed (D-006); template is secrets.example.toml
+# Secrets — never committed (D-006); template is secrets.example.toml (P0.8)
 secrets.local.toml
+secrets.*.toml
+!secrets.example.toml
+.env
+.env.*
 
 # Files awaiting the owner's deletion (CLAUDE.md rule 3)
 _to_delete/

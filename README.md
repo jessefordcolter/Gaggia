@@ -29,7 +29,7 @@ cd firmware/scale && cargo build --release   # GaggiaScale firmware
 cd firmware/coproc && cargo run --release    # ESP32-C3: flash + log over USB-C via espflash
 ```
 
-Secrets (Wi-Fi, PINs) never go in git (D-006). They live in the git-ignored `secrets.local.toml`; a `secrets.example.toml` template arrives with P0.8.
+Secrets (Wi-Fi, PINs) never go in git (D-006). They live in the git-ignored `secrets.local.toml`; copy the template `secrets.example.toml` to make it.
 
 ## Safety
 
