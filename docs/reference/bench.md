@@ -74,6 +74,20 @@ Limits, divider values, wiring rules and pass criteria live in `ROADMAP.md`; thi
 
 **Tacklife MDC01 (partial, 2026-06-09):** no low-frequency ripple visible at 2 mV/div; high-frequency figures not recorded.
 
+## Owner bench checks (P0.5)
+
+The §9 checks that need no new parts and can't be closed from documents. Status and due dates live in `ROADMAP.md` §9; results go there (and into `parts.md` for part specs). Everything here is done **unplugged** except where noted; nothing here touches the mains side.
+
+| Check | Tool | Steps | Expected result | Record |
+|---|---|---|---|---|
+| §8.2 #25 snubber R2 | Multimeter, Ω (20 kΩ range) | Snubber off any circuit. Probes on R2's two leads only (C1 blocks DC, so the reading is R2 alone). Let it settle; don't hold both leads with your fingers | **≈ 10.0 kΩ** (9.8–10.2 kΩ) or **≈ 220 Ω** (217.8–222.2 Ω), plus the meter's own error. Anything else: report it | Value, date → §8.2 #25 and P2.5 |
+| V-15 label | Eyes, phone camera | Photograph the WX-DC2412S label and every side. Note: input voltage range, each output's rating, certification marks with any file number (UL / ETL / cUL / CE / FCC / CCC, or none), enclosure type (open-frame board, perforated metal case, sealed) | Readable label; marks or "none" | Photos in `media/`; text → V-15 |
+| V-15 common ground | Multimeter, continuity then Ω | Supply **unplugged from mains**. Measure between the 24 V output's − terminal and the 5 V output's − terminal | **< 1 Ω** = common ground (expected; D-051 rule applies). **Open (> 1 MΩ)** = isolated outputs: stop and report, the D-051 analysis changes | Ω, date → V-15 |
+| V-03 LED model | Eyes, magnifier | Read the text printed on the strip or reel (e.g. "WS2812B", "SK6812", "5V", LEDs/m); count the pads on one LED package; photograph both. Note the order listing name if you have it | A chip family name and a supply voltage | Model → V-03; Claude then finds the datasheet (data-in high threshold, temperature rating) |
+| V-08 antenna (if the XIAO ESP32-C3 is kept, decided at P2 start) | Magnifier | Look for a PCB or ceramic antenna on the board, and for a 0 Ω resistor or solder pads near the U.FL connector marked for antenna selection; photograph the area | Either "U.FL only" (closes V-08) or the bridge position | Photo + finding → V-08 |
+| V-09 cause of prior fuse failures | Eyes, camera; multimeter | Teardown (machine unplugged, D-069). Photograph the fuse in place before touching it. Look for: browned or brittle insulation near the fuse or thermostats, discoloured or loose crimp terminals, the fuse body not pressed against its bracket. Continuity check from P3.8 (fuse between thermostat wire and element splice) | Undersizing already explains it (11.0 A through a 10 A part, V-01); this looks for a second cause such as a heating crimp | Photos + notes → V-09 and P3.8 |
+| V-05 supplies | — | Confirm the list above (SPD1168X, Tacklife MDC01, WX-DC2412S) is every supply you have | Yes / add the missing one | → V-05 |
+
 ## Setups for driver verification (P2.4)
 
 Each setup checks one driver against the real part before it is trusted. Pass criteria are in P2.
