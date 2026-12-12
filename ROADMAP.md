@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.18.4** |
+| Version | **1.18.5** |
 | Status | Active |
 | Date | 2026-12-11 |
 | Owner | Jesse Smith |
@@ -20,7 +20,7 @@
 
 - **Current phase:** P0: Reset & Foundation
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1 core logic; `gaggia-stock.md` from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); fill supplier/ETA in `docs/reference/orders.md` (P0.4); bench checks in `bench.md` → *Owner bench checks* (snubber R2, V-15 label + common ground, V-03, V-09 during the teardown, V-05) by Dec 14; ripple for SPD1168X (re-measure), Tacklife, WX-DC2412S (P0.9); review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11)
+- **Next action:** Claude: P1 core logic; `gaggia-stock.md` from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); fill supplier/ETA in `docs/reference/orders.md` (P0.4); bench checks in `bench.md` → *Owner bench checks* (V-15 label + common ground, V-03, V-09 during the teardown, V-05) by Dec 14; ripple for SPD1168X (re-measure), Tacklife, WX-DC2412S (P0.9); review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** nothing for P0/P1. P3 logging on the reassembled machine (D-070) waits for the P2 drivers (logger); the leak fix no longer blocks it
@@ -985,7 +985,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
 | 23 | *(optional)* Inch 60° thread-pitch gauge | Includes 27 TPI; for identifying future fittings | — |
 | 24 | Bottomless portafilter, 58 mm, Gaggia Classic lugs *(ordering)* | Diagnosing channeling | Dial-in |
-| 25 | RC snubber for the solenoid triac module *(in hand: generic snubbers)* | The RobotDyn module has none (owner, 2026-12-10; D-059). **Used as supplied (D-067).** Future upgrade: replace C1 with a 0.1 µF X2 capacitor rated ≥ 275 VAC. Record the measured R2 in P2.5. **Markings read 2026-12-10 (owner):** C1 `CBB22 104J630V` = polypropylene film, 0.1 µF ±5 %, 630 V DC, **not X2-marked**; R1 `10D471K` = 10 mm varistor (MOV), 470 V ±10 %; R2 5-band brown-black-black-red-red reads 10 kΩ ±2 % one way or 220 Ω ±1 % the other: **measure with a multimeter** | P2 (Dec 15) |
+| 25 | RC snubber for the solenoid triac module *(in hand: generic snubbers)* | The RobotDyn module has none (owner, 2026-12-10; D-059). **Used as supplied (D-067).** Future upgrade: replace C1 with a 0.1 µF X2 capacitor rated ≥ 275 VAC. **Measured 2026-12-12 (owner, off-circuit, multimeter):** R2 = **220.5 Ω** (the 220 Ω ±1 % reading: brown is the tolerance band), C1 = **99 nF** (within 0.1 µF ±5 %). **Markings read 2026-12-10 (owner):** C1 `CBB22 104J630V` = polypropylene film, 0.1 µF ±5 %, 630 V DC, **not X2-marked**; R1 `10D471K` = 10 mm varistor (MOV), 470 V ±10 %; R2 5-band brown-black-black-red-red: read red-red-black-black-brown = 220 Ω ±1 % (confirmed by measurement) | P2 (Dec 15) |
 
 ---
 
@@ -1267,6 +1267,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.18.5 | 2026-12-12 | §8.2 #25: snubber measured, R2 = 220.5 Ω (220 Ω ±1 %), C1 = 99 nF (owner). Removed from the owner's open bench checks. |
 | 1.18.4 | 2026-12-11 | §8.2 #14 wear parts deferred by owner (needed by P5.6a, Jan 5). |
 | 1.18.3 | 2026-12-11 | Leak found and fixed at the steam wand–boiler O-ring (stopgap until P5.6a); wiring photos done (P3.6); group gasket dropped from #14 and P5.6a; #16 marking confirmed; reassembly no longer blocked by wear parts. Current status. |
 | 1.18.2 | 2026-12-11 | §8.2: #16 15 A fuse fitted + spare (R-02 mitigated); #2 needle valve is 1/4" NPT with reducer in hand (thread register); #14 wear kit not yet ordered. Current status. |
