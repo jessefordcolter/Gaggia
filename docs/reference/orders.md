@@ -19,9 +19,9 @@ Built 2026-12-11 from §8.2 (roadmap v1.18.0). The docs record no supplier, link
 | 7 | MAX6675 board | **?** | | | | Ordered | 2026-12-10 | | | **Qty not stated**: §8.2 asks for 2 + 1 spare in total; record how many are in hand + ordered |
 | 8 | Bead K-type TC, 30 AWG, PTFE | 1 | | | | Ordered | 2026-12-09 | | | |
 | 12 | 74AHCT125 level shifter | — | — | — | — | In hand (SN74AHCT125N ×6) | — | — | — | |
-| 13 | Buck converter 24 → 5 V | 0 or 1 | | | | Conditional | | | | Only if V-15 rejects the WX-DC2412S 5 V output. Decide after the V-15 bench checks (`bench.md`) |
+| 13 | Buck converter 24 → 5 V | 1 | | | | To order (after go/no-go) | | | | V-15 failed 2026-12-12: needed. Part pending the owner's go/no-go (ROADMAP §8.2 #13) |
 | 14 | Wear parts (Classic Pro) | 1 set | | | | **Deferred** (owner, 2026-12-11) | | | | No part numbers. Contents in §8.2 #14 (group gasket dropped 2026-12-11). Needed by P5.6a (Jan 5); no longer blocks the reassembly. The steam wand O-ring needs the joint's size and material |
-| 15 | 24 V enclosed PSU | 0 or 1 | | | | Conditional | | | | Only if V-15 fails. Same decision point as #13 |
+| 15 | 24 V enclosed PSU | 1 | | | | To order (after go/no-go) | | | | V-15 failed 2026-12-12: needed. Part pending the owner's go/no-go (ROADMAP §8.2 #15) |
 | 16 | Thermal fuse 184 °C / 15 A | 2 | | | | In hand | | | ✅ by 2026-12-11 | One fitted on the stock bracket, one spare; marking reads 184 °C / 15 A (owner). Part number not recorded |
 | 17 | Manual-reset cutout, KSD301 170 °C 16 A M4 | 1 *(implied)* | | | | Ordered | 2026-12-10 | | | On arrival: body must read 170 °C and 16 A (listing title says 185 °C); see §8.2 #17 |
 | 18 | Ceramic terminal blocks | **?** | | | | Ordered | 2026-12-10 | | | Qty and pole count not stated. Rest of the wiring kit in hand |

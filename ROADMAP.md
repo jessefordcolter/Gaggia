@@ -6,9 +6,9 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.18.5** |
+| Version | **1.18.6** |
 | Status | Active |
-| Date | 2026-12-11 |
+| Date | 2026-12-12 |
 | Owner | Jesse Smith |
 | Machine | Gaggia Classic Pro (2019), SIN035R, 120 V / 60 Hz / 1350 W |
 | Repository | `github.com/jessefordcolter/Gaggia` (public) |
@@ -20,10 +20,10 @@
 
 - **Current phase:** P0: Reset & Foundation
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1 core logic; `gaggia-stock.md` from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); fill supplier/ETA in `docs/reference/orders.md` (P0.4); bench checks in `bench.md` → *Owner bench checks* (V-15 label + common ground, V-03, V-09 during the teardown, V-05) by Dec 14; ripple for SPD1168X (re-measure), Tacklife, WX-DC2412S (P0.9); review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11)
+- **Next action:** Claude: P1 core logic; `gaggia-stock.md` from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); fill supplier/ETA in `docs/reference/orders.md` (P0.4); **go/no-go on replacing the WX-DC2412S** (fails V-15, 2026-12-12; Claude's proposed D-071: Mean Well IRM-90-24ST + 5 V buck, not yet in this roadmap); bench checks in `bench.md` → *Owner bench checks* (V-03, V-09 during the teardown, V-05) by Dec 14; review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11), P0.9 (2026-12-12)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
-- **Blocked on:** nothing for P0/P1. P3 logging on the reassembled machine (D-070) waits for the P2 drivers (logger); the leak fix no longer blocks it
+- **Blocked on:** nothing for P0/P1. §8.2 #13/#15 (machine PSU and 5 V buck) wait for the owner's go/no-go on the replacement. P3 logging on the reassembled machine (D-070) waits for the P2 drivers (logger); the leak fix no longer blocks it
 
 *Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
 
@@ -619,7 +619,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P0.6 | ✅ 2026-12-10 · Toolchain: current stable Rust, probe-rs, current Embassy (`embassy-stm32`, `embassy-nrf`), `esp-hal`; root + per-firmware workspaces | Claude |
 | P0.7 | ✅ 2026-12-10 · CI: fmt, clippy `-D warnings`, host tests, firmware builds for STM32F411 / nRF52840 / ESP32-C3 | Claude |
 | P0.8 | ✅ 2026-12-11 · Secrets policy: `secrets.example.toml` (no keys: nothing reads a secret yet; keys arrive with the code that reads them), `.gitignore` entries (`secrets.*.toml`, `.env*`); history of all 54 commits scanned, no secrets found | Claude |
-| P0.9 | `docs/reference/bench.md`: supply ripple results (SPD1168X: 72 mVpp / 16.3 mV RMS, safe for analog), scope and AD3 setups; finish the Tacklife and WX-DC2412S ripple measurements. Doc, setups and method done 2026-12-11; the measurements are the owner's | Jesse + Claude |
+| P0.9 | ✅ 2026-12-12 · `docs/reference/bench.md`: supply ripple on one method for SPD1168X, Tacklife MDC01 and WX-DC2412S (5 V and 24 V), noise floor 0.80 mVpp; scope and AD3 setups. Results: SPD1168X is the analog bench supply; WX-DC2412S 5 V ≈ 6 % ripple (296 mVpp), 24 V 1 %. All loads light (≤ 230 mA) | Jesse + Claude |
 | P0.10 | ✅ 2026-12-10 · GaggiaScale doc corrections: stale "Known limitations" (power switch is implemented; USB logging removed) | Claude |
 | P0.11 | ✅ 2026-12-10 · Move videos and large PDFs to git-ignored `media/` (done in P0.1; no video or PDF tracked) | Claude |
 
@@ -950,9 +950,9 @@ flowchart LR
 | 184 °C thermal fuses (10 A / 250 V) + spares | Machine has one inline fuse; 10 A is below the measured heater current (§8.2 #16) |
 | PTFE tubing, fittings | Final fitting set per D-065 |
 | Addressable LEDs | Model to confirm (§9) |
-| Power supplies (bench + others) | Machine PSU choice: §9 |
+| Power supplies (bench + others) | Bench: SPD1168X (analog), Tacklife MDC01 (P0.9, `bench.md`). Machine PSU: §9 V-15 |
 | Nexus 7 (2013), LineageOS 14.1, Fully Kiosk | Tablet |
-| MAX6675 board(s) · level shifters · Songle SRD-05VDC relay board (10 A) · RobotDyn AC dimmer (triac, 1 A) · 24 V 4 A / 5 V 1 A power supply | MAX6675 = TC amplifier (D-058); dimmer = solenoid switch (D-059); relay = test rig only; supply pending V-15 |
+| MAX6675 board(s) · level shifters · Songle SRD-05VDC relay board (10 A) · RobotDyn AC dimmer (triac, 1 A) · 24 V 4 A / 5 V 1 A power supply | MAX6675 = TC amplifier (D-058); dimmer = solenoid switch (D-059); relay = test rig only; supply (WX-DC2412S) **fails V-15** (2026-12-12), not for the machine |
 | Logic and driver stock: BSS138 (SOT-23, ×100) · IRLZ44N / IRFZ44N · PC817 · ULN2003/2803 · LM324/339/358/393 · NE555 · 74HC/74LS assortment · LP5907 LDO | Heater SSR input driven through a BSS138 low-side switch from 5 V (ZGT-40DA input wants > 3 V with margin) |
 | NFC stickers · 500 g test weight (uncertified) · ASA/PETG filament | Weight: check against a second scale before trusting it to ±0.1 g |
 | GaggiaScale hardware: nRF52840 (nice!nano clone), HX711, NAU7802, 1 kg cell, SSD1306 | Scale |
@@ -976,9 +976,9 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | 7 | MAX6675 board *(ordered 12-10)* | Only if fewer than 2 (+1 spare) in hand | P2 (Dec 15) |
 | 8 | Bead K-type TC ×1 *(ordered 12-09)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
 | 12 | 74AHCT125 level shifter *(in hand: SN74AHCT125N ×6)* | Powered from 5 V; LED data through one buffer, OE tied low; V-03 closed for the shifter | P2 |
-| 13 | Buck converter 24 → 5 V | Only if the dual-output 24 V 4 A / 5 V 1 A supply in hand is not used (V-15) | P2 |
+| 13 | Buck converter 24 → 5 V | **Needed:** the dual-output supply failed V-15 (2026-12-12). Part pending the owner's go/no-go (proposed: Pololu D36V28F5 + ferrite bead and capacitors) | P2 |
 | 14 | Wear-part kit (Classic Pro) **(deferred by owner 2026-12-11; needed by P5.6a)** | Shower screen, boiler gasket, steam valve seal kit, steam wand–boiler O-ring (correct size and material for the joint, replacing the stacked stopgap, P3.8). Group gasket not needed (replaced within the year, owner 2026-12-11). No longer blocks the reassembly: the leak is fixed | P5 (P5.6a, Jan 5) |
-| 15 | 24 V enclosed PSU | Only if the 24 V 4 A / 5 V 1 A supply fails V-15 (certification, enclosure, heat) | P5 (Jan 5) |
+| 15 | 24 V enclosed PSU | **Needed:** the 24 V 4 A / 5 V 1 A supply failed V-15 (2026-12-12). Part pending the owner's go/no-go (proposed: Mean Well IRM-90-24ST, from an authorized distributor) | P5 (Jan 5) |
 | 16 | Thermal fuse 184 °C / **15 A** *(fitted on the stock bracket 2026-12-11, spare in hand; body marking reads 184 °C and 15 A; owner)* | D-066. The machine has one inline thermal fuse on a single bracket and screw (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
 | 17 | Manual-reset cutout *(ordered 12-10)* | KSD301, M4, 16 A / 250 V, NC, manual reset, 170 °C variant (D-066). **On arrival:** the body marking must read 170 °C (the listing title says 185 °C) and 16 A; the listing gives no trip tolerance, and the lowest trip point must stay above the 155 °C steam cap (L-06). Trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand | P5 |
 | 18 | Mains wiring kit *(in hand; ceramic terminal blocks ordered 12-10)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
@@ -1000,7 +1000,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | V-05 | Which PSUs exist; bench vs machine | Inventory | P0 | Partial 2026-12-10: machine supply is the **WX-DC2412S** (24 V 4 A / 5 V 1 A, label, owner); bench: SPD1168X, Tacklife MDC01 (`bench.md`). Closes when the owner confirms that list is complete, due 2026-12-14 |
 | V-06 | FG304 port thread | Model code position 5 = D | — | ✅ Closed: 1/8" NPT female |
 | V-14 | Thread register (D-057): result recorded in `docs/reference/parts.md` | Thread gauge + calipers; order records | P0 | ✅ Closed 2026-12-10: every port in the circuit is 1/8" NPT (pump, check valve, tees, relief valve, boiler inlet, rig fittings); the only BSP thread is the XDB401 (1/4" BSP), joined by the 1/4" BSP → 1/8" NPT adapter (order 6a). Owner-identified |
-| V-15 | 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A) | Label / datasheet; P3.3 temperature map | P3 | Open. Model: WX-DC2412S (label, owner 2026-12-10); certification, enclosure, common ground and heat still to check. Label and common ground: owner bench check (`bench.md`), due 2026-12-14. Heat: P3.3 (P3 window, Dec 30 – Jan 4) |
+| V-15 | 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A) | Label / datasheet; P3.3 temperature map | P3 | ❌ **Fails** 2026-12-12 (owner bench session; ripple in `bench.md` P0.9). WX-DC2412S: label reads "AC 220V" only, no input range, **no certification marks**; two AC terminals, no earth terminal; **open board, no enclosure**. On 120 V it regulates at light load (5.0 V, 23.7 V) but is out of its rating. Input → output open on a DMM (not a hipot test). 24 V− and 5 V− are one node (common ground; D-051 applies to this unit). 5 V ripple 296 mVpp / 22.8 mV RMS (≈ 6 %); 24 V 240 mVpp (1 %); radiates 50 mVpp into a nearby probe. Heat check not run: moot for this unit. The replacement (§8.2 #13, #15) needs its own check of these points, and its heat derating against P3.3 |
 | V-13 | NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks** | Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body | — | ✅ Closed |
 | V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | ✅ Closed 2026-12-10: USART1, **RX PA10, TX PA9**, 8 bits even parity, baud auto-detected; entry by Pattern 1 (BOOT0 = 1, BOOT1/PB2 = 0) [AN2606 Rev 71, Table 84, p.190; Table 2]. USART2 uses PD5/PD6, which the 48-pin package lacks [DS10314 Rev 8, Figure 10, p.35], so USART1 is the only bootloader UART on the Blackpill. **P2.1 notes:** the bootloader also listens on SPI1 (PA4–PA7, PA6 driven as output) and I2C1 (PB6/PB7) [AN2606 Table 84, p.191]; keep the MAX6675 chip selects pulled high so no sensor drives MISO while the bootloader runs; OTA needs the C3 to drive BOOT0 and NRST |
 | V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open. Owner has several ESP32 boards; the board is chosen in P2 (2026-12-10). Applies if the XIAO ESP32-C3 (D-010) is kept. The maker's page (Seeed wiki, 2026-12-11) mentions only the U.FL external antenna and doesn't say whether a selection bridge exists, so inspect: owner bench check (`bench.md`) at P2 start, 2026-12-15 |
@@ -1267,6 +1267,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.18.6 | 2026-12-12 | P0.9 done: ripple for all three supplies on one method (`bench.md`); 2026-06-09 SPD1168X record superseded. V-15 fails (WX-DC2412S: 220 V-only rating, no certification, no enclosure, ≈ 6 % ripple on 5 V); §8.1, §8.2 #13/#15 now needed, part choice pending the owner's go/no-go. Current status. |
 | 1.18.5 | 2026-12-12 | §8.2 #25: snubber measured, R2 = 220.5 Ω (220 Ω ±1 %), C1 = 99 nF (owner). Removed from the owner's open bench checks. |
 | 1.18.4 | 2026-12-11 | §8.2 #14 wear parts deferred by owner (needed by P5.6a, Jan 5). |
 | 1.18.3 | 2026-12-11 | Leak found and fixed at the steam wand–boiler O-ring (stopgap until P5.6a); wiring photos done (P3.6); group gasket dropped from #14 and P5.6a; #16 marking confirmed; reassembly no longer blocked by wear parts. Current status. |

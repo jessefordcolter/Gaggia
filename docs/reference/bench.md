@@ -17,8 +17,8 @@ Limits, divider values, wiring rules and pass criteria live in `ROADMAP.md`; thi
 | Siglent SDS1104X-E (4 ch, 100 MHz) | Analog quality: supply ripple, pump speed voltage (PWM + RC), tacho frequency, multi-channel timing |
 | Digilent Analog Discovery 3 | Protocol decode (SPI, I²C, UART), DC/waveform source for driver tests, network analyzer |
 | Siglent SPD1168X | Bench supply; 16 V max (owner notes), so it cannot run the FG304 (under-voltage stop, `parts.md`) |
-| Tacklife MDC01 | Bench supply, second; ripple not yet measured |
-| WX-DC2412S (24 V 4 A / 5 V 1 A) | Machine supply (V-05, V-15); ripple not yet measured |
+| Tacklife MDC01 | Bench supply, second; ripple measured 2026-12-12 (P0.9, below) |
+| WX-DC2412S (24 V 4 A / 5 V 1 A) | Candidate machine supply; **fails V-15** (2026-12-12). Ripple measured 2026-12-12 (P0.9, below) |
 | Multimeter (Fluke 107) | DC reference for the AD3 source and pump speed voltage checks |
 | Probes | Siglent PP510 ×1, P6100 ×2; all compensated on the scope's CAL output, 2026-06-09 |
 
@@ -52,7 +52,7 @@ Limits, divider values, wiring rules and pass criteria live in `ROADMAP.md`; thi
 2. Supply at **5.00 V** (WX-DC2412S: its fixed 5 V output). Load: **100 Ω, ≥ 0.5 W** across the output terminals (≈ 50 mA, 0.25 W).
 3. Probe at the output terminals (not at the end of the test leads), shortest ground.
 4. Scope: probe and channel 1×, **AC** coupling, **20 MHz bandwidth limit**, 10 mV/div, **1 ms/div**, Auto trigger. Pk-Pk and RMS. This catches mains-frequency and slow ripple.
-5. Same, at **10 µs/div**, Normal trigger on the channel. This catches the switching frequency; read it off with the frequency measurement and record it.
+5. Same, at **10 µs/div**, Normal trigger on the channel, level near 0. This catches the switching frequency: measure the spike spacing with the X cursors (frequency = 1 ÷ spacing). The Freq counter misreads spiky signals; record its reading only as a note.
 6. Record the rows below: value, conditions, date, instrument (rules at the top of this file).
 7. **24 V rail (WX-DC2412S only):** repeat steps 3–5 with a **1 kΩ, ≥ 2 W** load (24 mA, 0.58 W). That figure compares only with itself; the 5 V row is the one that compares across supplies.
 
@@ -62,17 +62,33 @@ Limits, divider values, wiring rules and pass criteria live in `ROADMAP.md`; thi
 
 #### Results
 
-| Supply | Rail | Load | Pk-Pk (1 ms/div) | RMS (1 ms/div) | Pk-Pk (10 µs/div) | Switching freq. | Noise floor | Date | Verdict |
-|---|---|---|---|---|---|---|---|---|---|
-| SPD1168X (recorded) | — *(voltage not recorded)* | 6.2 Ω | — | — | 72 mV | — | — | 2026-06-09 | Safe for analog |
-| SPD1168X (re-measure, this method) | 5 V | 100 Ω | | | | | | | |
-| Tacklife MDC01 | 5 V | 100 Ω | | | | | | | |
-| WX-DC2412S | 5 V | 100 Ω | | | | | | | |
-| WX-DC2412S | 24 V | 1 kΩ | | | | | | | |
+**Session 2026-12-12** (owner; raw worksheet: Claude Doc "P0.9 supply ripple worksheet"). Siglent SDS1104X-E, CH1, P6100 at 1×, AC coupling, 20 MHz BW limit, Acquisition Normal, 14M memory, clip lead wrapped short (no spring tip), 21 °C. Probe at the output terminals.
 
-**SPD1168X record (2026-06-09):** 72 mVpp, 16.26 mV RMS, AC coupled, 6.2 Ω load, high-frequency noise at ≈ 72 MHz; no low-frequency ripple visible at 2 mV/div. Source: owner's bench session notes (retired in P0.1). Not recorded: output voltage, probe factor, bandwidth limit, ground lead. Noise at ≈ 72 MHz is above the 20 MHz limit and typical of ground-lead pickup, so the re-measure row is there to put the SPD1168X on the same method as the others; the "safe for analog" verdict stands until it says otherwise.
+**Noise floor** (tip shorted to its own ground, away from the supplies, 10 mV/div): **0.80 mVpp / 0.17 mV RMS** at both 1 ms/div and 10 µs/div.
 
-**Tacklife MDC01 (partial, 2026-06-09):** no low-frequency ripple visible at 2 mV/div; high-frequency figures not recorded.
+| Supply | Rail | Load | Pk-Pk @ 1 ms/div (mV) | RMS @ 1 ms/div (mV) | Pk-Pk @ 10 µs/div (mV) | Switching (cursor spacing) | Date | Notes |
+|---|---|---|---|---|---|---|---|---|
+| SPD1168X | 5 V | 110 Ω (≈ 45 mA) | 9.2 | 0.448 | 2.8 | none (linear) | 2026-12-12 | Isolated spike pairs. Datasheet: ≤ 350 µV RMS / 3 mVpp [SPD1000X Quick Start, PDF p. 6] |
+| Tacklife MDC01 | 5 V | 110 Ω (≈ 45 mA) | 18 | 0.706 | 13.6 | 6.8 kHz (146 µs) | 2026-12-12 | Light-load burst mode; ≈ 6 MHz ringing on each spike |
+| Tacklife MDC01 | 5 V | 22 Ω (≈ 230 mA) | 23.3 | 0.788 | 15.2 | 20.7 kHz (48.4 µs) | 2026-12-12 | Spacing shrinks with load (PFM). Counter read 51.5 kHz (wrong) |
+| WX-DC2412S | 5 V | 110 Ω (≈ 45 mA) | **296** | **22.77** | 222 | ≈ 152 kHz (6.6 µs) | 2026-12-12 | 50 mV/div (clipped at 10 mV/div). Ripple bursts every 2.76 ms (≈ 362 Hz). Counter read 12.26 kHz (wrong). **120 V input, unit rated 220 V only** |
+| WX-DC2412S | 24 V | 1 kΩ (≈ 24 mA) | 240 | 13.94 | 188 | 20.4 kHz (49 µs) | 2026-12-12 | 50 mV/div. Light-load reduced frequency; counter agreed (20.55 kHz). 23.7 V DC at this load. **120 V input, rated 220 V only** |
+| SPD1168X (history) | — *(not recorded)* | 6.2 Ω | — | 16.26 | 72 | — | 2026-06-09 | Older method; superseded by the 2026-12-12 row (see below) |
+
+**Deviations from the method:** loads were 110 Ω and 22 Ω built from ¼ W resistors (each ≤ 0.14 W), not 100 Ω; so every load is light (≤ 230 mA) and full-load ripple is untested. WX-DC2412S rows at 50 mV/div (they clipped at 10 mV/div); they are far above the noise floor, so this costs nothing.
+
+**Verdicts** (still no numeric ripple budget for the analog chain, see above):
+
+- **SPD1168X:** the analog bench supply. The 10 µs/div figure (2.8 mVpp) is within the 3 mVpp spec; the 1 ms/div RMS (0.448 mV) is above the 350 µV spec, raised by the isolated spike pairs. Likely pickup on the clip-lead ground; a spring tip would settle it. Not worth chasing: it is still the quietest supply by 30×.
+- **Tacklife MDC01:** fine for logic and pump-side bench work, not for analog measurements.
+- **WX-DC2412S 24 V:** 1 % ripple, acceptable for the pump.
+- **WX-DC2412S 5 V:** ≈ 6 % ripple, not acceptable for the XDB401 + ADS1015 chain without filtering. The supply fails V-15 on other grounds too (`ROADMAP.md` §9).
+- **The 2.76 ms bursts:** the worksheet called them "not mains", but 362 Hz is within cursor error of 360 Hz (3 × the 120 Hz rectified ripple), so a mains link is not ruled out. Cause not established; moot if the unit is replaced.
+- **The 2026-06-09 SPD1168X record** (72 mVpp at ≈ 72 MHz, no BW limit) was ground-lead pickup, as suspected: on this method the same supply reads 2.8 mVpp.
+
+**Radiated pickup (WX-DC2412S):** the open board radiates 50 mVpp / 2.5 mV RMS into a shorted probe held near it.
+
+**History, kept for the record.** SPD1168X 2026-06-09: 72 mVpp, 16.26 mV RMS, AC coupled, 6.2 Ω load, noise at ≈ 72 MHz; no low-frequency ripple at 2 mV/div. Not recorded: output voltage, probe factor, bandwidth limit, ground lead. Source: owner's bench notes (retired in P0.1). Tacklife MDC01 2026-06-09 (partial): no low-frequency ripple at 2 mV/div. Both superseded by the 2026-12-12 session.
 
 ## Owner bench checks (P0.5)
 
@@ -81,8 +97,8 @@ The §9 checks that need no new parts and can't be closed from documents. Status
 | Check | Tool | Steps | Expected result | Record |
 |---|---|---|---|---|
 | §8.2 #25 snubber R2 *(✅ done 2026-12-12: R2 = 220.5 Ω, C1 = 99 nF)* | Multimeter, Ω (20 kΩ range) | Snubber off any circuit. Probes on R2's two leads only (C1 blocks DC, so the reading is R2 alone). Let it settle; don't hold both leads with your fingers | **≈ 10.0 kΩ** (9.8–10.2 kΩ) or **≈ 220 Ω** (217.8–222.2 Ω), plus the meter's own error. Anything else: report it | Value, date → §8.2 #25 and P2.5 |
-| V-15 label | Eyes, phone camera | Photograph the WX-DC2412S label and every side. Note: input voltage range, each output's rating, certification marks with any file number (UL / ETL / cUL / CE / FCC / CCC, or none), enclosure type (open-frame board, perforated metal case, sealed) | Readable label; marks or "none" | Photos in `media/`; text → V-15 |
-| V-15 common ground | Multimeter, continuity then Ω | Supply **unplugged from mains**. Measure between the 24 V output's − terminal and the 5 V output's − terminal | **< 1 Ω** = common ground (expected; D-051 rule applies). **Open (> 1 MΩ)** = isolated outputs: stop and report, the D-051 analysis changes | Ω, date → V-15 |
+| V-15 label *(✅ done 2026-12-12: "AC 220V" only, no marks, open board; results in §9 V-15)* | Eyes, phone camera | Photograph the WX-DC2412S label and every side. Note: input voltage range, each output's rating, certification marks with any file number (UL / ETL / cUL / CE / FCC / CCC, or none), enclosure type (open-frame board, perforated metal case, sealed) | Readable label; marks or "none" | Photos in `media/`; text → V-15 |
+| V-15 common ground *(✅ done 2026-12-12: common)* | Multimeter, continuity then Ω | Supply **unplugged from mains**. Measure between the 24 V output's − terminal and the 5 V output's − terminal | **< 1 Ω** = common ground (expected; D-051 rule applies). **Open (> 1 MΩ)** = isolated outputs: stop and report, the D-051 analysis changes | Ω, date → V-15 |
 | V-03 LED model | Eyes, magnifier | Read the text printed on the strip or reel (e.g. "WS2812B", "SK6812", "5V", LEDs/m); count the pads on one LED package; photograph both. Note the order listing name if you have it | A chip family name and a supply voltage | Model → V-03; Claude then finds the datasheet (data-in high threshold, temperature rating) |
 | V-08 antenna (if the XIAO ESP32-C3 is kept, decided at P2 start) | Magnifier | Look for a PCB or ceramic antenna on the board, and for a 0 Ω resistor or solder pads near the U.FL connector marked for antenna selection; photograph the area | Either "U.FL only" (closes V-08) or the bridge position | Photo + finding → V-08 |
 | V-09 cause of prior fuse failures | Eyes, camera; multimeter | Teardown (machine unplugged, D-069). Photograph the fuse in place before touching it. Look for: browned or brittle insulation near the fuse or thermostats, discoloured or loose crimp terminals, the fuse body not pressed against its bracket. Continuity check from P3.8 (fuse between thermostat wire and element splice) | Undersizing already explains it (11.0 A through a 10 A part, V-01); this looks for a second cause such as a heating crimp | Photos + notes → V-09 and P3.8 |
