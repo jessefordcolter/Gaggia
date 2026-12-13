@@ -26,4 +26,5 @@ Records never restate limit values. They link to `L-##` in §5.2, which owns the
 | [D-068](D-068.md) | Pump speed by PWM + RC filter (DAC as upgrade) |
 | [D-069](D-069.md) | Early teardown of the machine |
 | [D-071](D-071.md) | Machine power supply: IRM-90-24ST, fused branch, TSR 1-2450E for 5 V |
-| [D-074](D-074.md) | Pressure tester as a bench tool over the real firmware |
+| [D-074](D-074.md) | Pressure tester as a bench tool over the real firmware *(superseded by D-075)* |
+| [D-075](D-075.md) | One bench console for the whole build |

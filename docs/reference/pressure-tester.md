@@ -1,8 +1,8 @@
 # Pressure tester (2026 ESP32 rig): reference
 
-The owner's standalone bench rig from March 2026 (`PressureTester` v5.0). It ran the FG304, read the XDB401 and two HX711 scale boards, and served a live dashboard to a phone or laptop. It was retired in P0.1. **Reference only.** The new pressure tester is written from the ground up to this project's standard (§4); no code is carried over. This file and the original source are kept so the new tester can be **compared** against the old one: its behavior, its dashboard and how it felt to use. Nothing here is a requirement. The original source is in `hardware/test-rig/legacy-pressure-tester/`, unchanged except that the Wi-Fi password is redacted (D-006).
+The owner's standalone bench rig from March 2026 (`PressureTester` v5.0). It ran the FG304, read the XDB401 and two HX711 scale boards, and served a live dashboard to a phone or laptop. It was retired in P0.1. **Reference only.** The bench console is written from the ground up to this project's standard (§4); no code is carried over. This file and the original source are kept so the console can be **compared** against the old tester: its behavior, its dashboard and how it felt to use. Nothing here is a requirement. The original source is in `hardware/test-rig/legacy-pressure-tester/`, unchanged except that the Wi-Fi password is redacted (D-006).
 
-The new tester is `tools/rig` (D-074): built in P2.6, used through P4. P4.11 compares it with this one; record the comparison notes below.
+Its replacement is not a pressure tester but the **bench console** (`tools/console`, D-075): one Mac tool for every subsystem, built in P2.6 and used from P2 to P5. P4.11 compares the two; record the notes below.
 
 ## What it did
 
@@ -51,7 +51,7 @@ The new tester is `tools/rig` (D-074): built in P2.6, used through P4. P4.11 com
 
 ## Where the old design conflicts with current decisions
 
-A rewrite follows the current decisions; these are the places the old rig differs from them.
+The console follows the current decisions; these are the places the old rig differs from them.
 
 | Old choice | Why it changes | Use instead |
 |---|---|---|
