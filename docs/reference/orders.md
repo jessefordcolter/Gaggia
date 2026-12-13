@@ -18,7 +18,7 @@ Built 2026-12-11 from §8.2 (roadmap v1.18.0). The docs record no supplier, link
 | 6a | XDB401 adapter, 1/8" NPT M × G1/4 F | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | Seal held airtight at 12 bar (owner, 2026-12-12) |
 | 6 | Compression fittings | — | — | — | — | Not needed (D-065) | — | — | — | Braided-hose end adapters are identified in P3.8; a part may be needed then |
 | 6b | Spring hose clamps, SS, 11–13.5 mm | plenty (owner) | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
-| 7 | MAX6675 board (+ K-type probe) | 1 in hand + 1 ordered | AliExpress | | $3.31 | Ordered | 2026-12-10 | | | 3 needed in total (boiler TC, bead TC, spare; D-060). **Owner to confirm** whether more than this one were ordered |
+| 7 | MAX6675 board (+ K-type probe) | 1 in hand + 1 ordered | AliExpress | | $3.31 | Ordered | 2026-12-10 | | | Final: 2 in total (boiler TC, bead TC; D-060), no spare (owner accepts, 2026-12-12) |
 | 8 | Bead K-type TC, 30 AWG, PTFE | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
 | 12 | 74AHCT125 level shifter | — | — | — | — | In hand (SN74AHCT125N ×6) | — | — | — | |
 | 13 | Buck converter 24 → 5 V: Traco TSR 1-2450E | 2 | Digi-Key | 1951-TSR1-2450E-ND | $3.76 ea | Ordered | 2026-12-12 | | | One spare (D-071) |

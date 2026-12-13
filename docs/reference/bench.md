@@ -121,7 +121,7 @@ Capstone (P3+): AD3 on SPI, I²C and the SSR GPIO, Siglent on the speed voltage 
 
 ## Pump and pressure rig: method notes
 
-Taken from the 2026 ESP32 `PressureTester` sketch (retired in P0.1). Its wiring is **superseded**: it tied the FG304 brown wire to logic GND and used 10 kΩ / 27 kΩ on the tacho. Use §3.3, D-051 and D-052 instead. What carries over is the method; the P4 rig itself is defined in P4.
+Taken from the 2026 ESP32 `PressureTester` sketch (retired in P0.1). Its wiring is **superseded**: it tied the FG304 brown wire to logic GND and used 10 kΩ / 27 kΩ on the tacho. Use §3.3, D-051 and D-052 instead. What carries over is the method; the P4 rig itself is defined in P4. The tester's full design (dashboard, calibration workflow, crack detector) is recorded in `pressure-tester.md`.
 
 - **Plumbing order:** pump → pressure sensor → relief valve → drain. Point the relief outlet into a bucket, away from people and electronics.
 - **Relief-valve crack detection:** log pressure continuously; the crack point is where pressure stops rising and drops while the pump holds speed. Record the peak and the crack pressure separately, and re-arm the detector only after pressure falls back near zero.

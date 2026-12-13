@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.20.1** |
+| Version | **1.21.0** |
 | Status | Active |
 | Date | 2026-12-12 |
 | Owner | Jesse Smith |
@@ -20,7 +20,7 @@
 
 - **Current phase:** P0: Reset & Foundation
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1 core logic; `gaggia-stock.md` from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); #18 terminal-block qty and pole count in `orders.md`; on arrival of the D-071 PSU order (Digi-Key, 2026-12-12), the V-16 arrival checks (labels, fuse marked time-lag); V-18 pump-below-300 RPM question; confirm the #7 MAX6675 count; review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11), P0.4, P0.5, P0.9 (2026-12-12). **P0 left:** review `docs/reorganization-report.md` and empty `_to_delete/` (go/no-go "duplicate or superseded documents: 0")
+- **Next action:** Claude: P1 core logic; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); #18 terminal-block qty and pole count in `orders.md`; on arrival of the D-071 PSU order (Digi-Key, 2026-12-12), the V-16 arrival checks (labels, fuse marked time-lag); V-18 pump-below-300 RPM question; empty `_to_delete/` (rescues done 2026-12-12). Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11), P0.4, P0.5, P0.9 (2026-12-12). Reorganization report reviewed and accepted (owner, 2026-12-12). **P0 left:** owner empties `_to_delete/` (go/no-go "duplicate or superseded documents: 0")
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** nothing for P0/P1. Machine PSU and 5 V parts ordered 2026-12-12 (D-071) P3 logging on the reassembled machine (D-070) waits for the P2 drivers (logger); the leak fix no longer blocks it
@@ -395,7 +395,8 @@ Gaggia/                         ← git repository root
 │   └── reference/              ← bench equipment, parts, orders, stock Gaggia wiring
 ├── hardware/
 │   ├── cad/                    ← 3D parts (ASA/PETG)
-│   ├── schematics/             ← KiCad
+│   ├── schematics/             ← KiCad (P5.1); stock-operation/ = stock machine states (D-073)
+│   ├── test-rig/               ← legacy pressure tester source (reference)
 │   ├── datasheets/             ← git-ignored (third-party copyright); README.md lists each file + source URL
 │   └── images/
 └── media/                      ← git-ignored: videos, large PDFs
@@ -794,7 +795,7 @@ flowchart LR
 
 | ID | Task |
 |---|---|
-| P5.1 | KiCad schematic of the complete mains + low-voltage system (`hardware/schematics/`) and `docs/machine/electrical.md` (wiring rules, noise practice); §3.3 stays the source for the rules it links |
+| P5.1 | KiCad schematic of the complete mains + low-voltage system (`hardware/schematics/`) and `docs/machine/electrical.md` (wiring rules, noise practice: 100 nF at every IC supply pin, one single DC ground point, signal ground never joined to chassis earth; from the retired `wiring.md`); §3.3 stays the source for the rules it links |
 | P5.2 | Controller on perfboard in the redesigned ASA housing; harness with labeled connectors |
 | P5.3 | Print all redesigned 3D parts in ASA/PETG (D-032) |
 | P5.4 | `docs/machine/commissioning.md`: step-by-step cutover checklist with expected results |
@@ -981,7 +982,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | 6a | XDB401 port adapter *(in hand; seal held airtight at 12 bar, owner 2026-12-12)* | **1/8" NPT male × G1/4 female**, flat sealing face; seal the sensor with its O-ring or a bonded washer, no paste on the G thread (sensor thread 1/4" BSP, confirmed V-14) | P4 |
 | 6 | ~~Compression fittings for PTFE tube~~ *(not needed, D-065)* | The tee → boiler line is the stock braided silicone hose. Identify its end fittings in P3 (V-14 method) and adapt only where they meet the 1/8" NPT tee. Replace with a new OEM hose if the P3.8 survey finds it worn | P3 / P5 |
 | 6b | Spring hose clamps, stainless *(in hand, plenty; owner 2026-12-12)* | For TSI-6 silicone (6.3 × 12.3 mm) on 1/4" barbs: 11–13.5 mm range (relaxed ID ≈ 11 mm) | P4 |
-| 7 | MAX6675 board *(1 in hand; 1 ordered 12-10, AliExpress; owner to confirm any more)* | 2 + 1 spare in total: boiler TC + bead TC (D-060) | P3 (Dec 30) |
+| 7 | MAX6675 board *(1 in hand + 1 ordered 12-10, AliExpress: final, no spare; owner accepts, 2026-12-12)* | 2: boiler TC + bead TC (D-060) | P3 (Dec 30) |
 | 8 | Bead K-type TC ×1 *(in hand, 2026-12-12)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
 | 12 | 74AHCT125 level shifter *(in hand: SN74AHCT125N ×6)* | Powered from 5 V; LED data through one buffer, OE tied low; V-03 closed for the shifter | P2 |
 | 13 | Buck converter 24 → 5 V *(ordered 12-12: Traco TSR 1-2450E ×2, one spare)* | Non-isolated, 7–36 V in, 5 V 1 A (D-071). Mount on the logic board, away from the boiler and PSU slot (derating above 61 °C) | P2 |
@@ -1022,7 +1023,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | ✅ Closed 2026-12-10: USART1, **RX PA10, TX PA9**, 8 bits even parity, baud auto-detected; entry by Pattern 1 (BOOT0 = 1, BOOT1/PB2 = 0) [AN2606 Rev 71, Table 84, p.190; Table 2]. USART2 uses PD5/PD6, which the 48-pin package lacks [DS10314 Rev 8, Figure 10, p.35], so USART1 is the only bootloader UART on the Blackpill. **P2.1 notes:** the bootloader also listens on SPI1 (PA4–PA7, PA6 driven as output) and I2C1 (PB6/PB7) [AN2606 Table 84, p.191]; keep the MAX6675 chip selects pulled high so no sensor drives MISO while the bootloader runs; OTA needs the C3 to drive BOOT0 and NRST |
 | V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open. Owner has several ESP32 boards; the board is chosen in P2 (2026-12-10). Applies if the XIAO ESP32-C3 (D-010) is kept. The maker's page (Seeed wiki, 2026-12-11) mentions only the U.FL external antenna and doesn't say whether a selection bridge exists, so inspect: owner bench check (`bench.md`) at P2 start, 2026-12-15 |
 | V-09 | Stock fuse location and wiring; cause of prior fuse failures | Stock schematic (`hardware/datasheets/gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf`, p. 6/8) + inspection in P3 | P3 | ✅ Closed 2026-12-12: one inline 184 °C fuse in the **common feed** after the brew (107 °C) / steam (145 °C) thermostats, carrying the full 11.0 A (V-01; stock schematic p. 6/8). Cause of the prior failures: the **underrated 10 A fuse** (owner, teardown); no second cause found. Fixed by the 15 A part (D-066, §8.2 #16) |
-| V-10 | Hot-water behavior on the stock machine (rocker combination) | Observe in P3 | P3 | Open. Needs the machine assembled: scheduled with the D-070 semi-working reassembly, P3 window (Dec 30 – Jan 4) |
+| V-10 | Hot-water behavior on the stock machine (rocker combination) | Observe in P3 | P3 | Open. Expected (owner diagram, `gaggia-stock.md` state 7): brew + steam rockers on, solenoid off, pump on, water to the wand. Needs the machine assembled: scheduled with the D-070 semi-working reassembly, P3 window (Dec 30 – Jan 4) |
 | V-11 | FG304 food certification | Confirmed by owner | — | ✅ Closed |
 | V-12 | XDB401 range | 0–1.2 MPa confirmed | — | ✅ Closed |
 
@@ -1116,6 +1117,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-014 | STM32F411 has no DAC; pump speed via external DAC *(drive superseded by D-068)* | "STM32 DAC sufficient" claim in old docs |
 | D-015 | Toolchain and Embassy updated to current in P0 | Embassy 0.1 / executor 0.6 |
 | D-049 | Single cutover, no interim temperature-only install | — |
+| D-073 | **Stealth behavior follows the stock machine** (owner decision, 2026-12-12): the stock operating states in `docs/reference/gaggia-stock.md` (power off, brew heat-up/ready, brewing, steam heat-up/ready, hot water from the wand: what each rocker combination does, where water goes, what a lit lamp means) are the behavior spec for the stealth build (D-009). A deviation needs its own decision; PID instead of thermostats (D-058, D-060) is one | — |
 
 ### Hydraulics
 
@@ -1219,7 +1221,8 @@ Each fact has exactly one owner. Everything else links to it.
 | Bench equipment and measurements | `docs/reference/bench.md` |
 | Parts orders: supplier, price, dates, ETA | `docs/reference/orders.md` |
 | P0.1 reorganization record (one-time) | `docs/reorganization-report.md` |
-| Stock Gaggia wiring (as found) | `docs/reference/gaggia-stock.md` |
+| Stock Gaggia operation and wiring (as found); stealth behavior spec (D-073) | `docs/reference/gaggia-stock.md` |
+| Legacy pressure tester: design record | `docs/reference/pressure-tester.md` |
 | GaggiaScale build log, design rationale | `docs/scale/technical-reference.md` |
 | GaggiaScale usage | `docs/scale/user-guide.md` |
 | Shot guide (guest page) | `web/` content, sourced from P5 notes |
@@ -1244,7 +1247,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 | `Gaggia/docs/bench/*`, `instrument_course.md` | Condense (results + setups) | `docs/reference/bench.md` |
 | `Gaggia/hardware/{images,datasheets}` | Keep; merge in GaggiaOLD's extra datasheets (Classic Pro parts diagram, manual). Datasheets stay git-ignored; a committed `hardware/datasheets/README.md` lists each file and its source | `hardware/…` |
 | `Gaggia/hardware/schematics/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf` | Keep | `hardware/datasheets/gaggia/` |
-| `Gaggia/hardware/schematics/*.key` | Superseded by KiCad + §3 diagrams → remove | — |
+| `Gaggia/hardware/schematics/*.key` | Superseded by KiCad + §3 diagrams → remove. *Restored 2026-12-12 (owner): they document stock operation (D-073)* | `hardware/schematics/` |
 | `Gaggia/hardware/3d-prints/*` | Keep as reference for the redesign | `hardware/cad/legacy/` |
 | `Gaggia/hardware/firmware/esp8266/` (SDK) | Remove (D-010) | — |
 | `Gaggia/archive/` | Remove (old C/PlatformIO) | — |
@@ -1253,7 +1256,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 | `GaggiScale_Soul.md`, `_Build_Guide.md`, `_TDD_Addendum.md` | Merge still-valid rationale into the scale technical reference → remove | — |
 | `soul.md`, `state_machine.md` (top level and repo copies) | Superseded (D-001, §3.6) → remove | — |
 | `ROADMAP.md` (old, top level and repo) | Superseded → remove (already moved to `_to_delete/`) | — |
-| `GaggiaOLD/` | Extract extra datasheets → remove | — |
+| `GaggiaOLD/` | Extract extra datasheets → remove. *2026-12-12: PressureTester source and the display mockup restored (owner)* | `hardware/test-rig/`, `hardware/images/` |
 | `GaggiaOLD/media/*.mp4`, `stm32f4-hal.pdf` (34 MB) | Keep out of git | `media/` |
 | `.DS_Store` everywhere | Remove; add to `.gitignore` | — |
 
@@ -1286,6 +1289,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.21.0 | 2026-12-12 | D-073: the stealth build follows the stock operating states (`gaggia-stock.md`, from the owner's 2025 diagrams restored to `hardware/schematics/`). Rescued from `_to_delete/`: stock-state diagrams, legacy pressure tester (design record `pressure-tester.md`, source in `hardware/test-rig/`, Wi-Fi password redacted), display mockup; P5.1 noise practice list. V-10 expected behavior noted. #7 MAX6675 final: 2, no spare (owner). Reorganization report accepted (owner). §3.7, §14, Current status. |
 | 1.20.1 | 2026-12-12 | V-09 closed: past fuse failures were the underrated 10 A fuse (owner); P0.5 done; R-02 cause confirmed. #7, #17, #18 order details recorded (AliExpress, 2026-12-10; #18 ×4 single-pole, 60 A). #7 count corrected to 1 ordered pending owner confirmation. Current status. |
 | 1.20.0 | 2026-12-12 | D-072: P0 parts gate allows optional and deferred rows and drops ETAs; P0.4 done. #7 MAX6675 ×2 ordered; #3 micron rating accepted unknown; #6a seal held 12 bar; #24 optional. V-03 closed: WS2812B (data via 74AHCT125, junction −25 to +80 °C). Current status. |
 | 1.19.1 | 2026-12-12 | Order log reviewed: #1, #3, #4, #5, #6a, #6b, #8 in hand (owner); #7 MAX6675 not ordered, 1 in hand, 2 more needed before P3. V-05 closed; WX-DC2412S retired and removed from inventory and bench setup (history kept in V-15, P0.9, D-071). V-16–V-18 dated. Current status. |
