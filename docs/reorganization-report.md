@@ -68,7 +68,7 @@ The owner read this report and accepts it. Before `_to_delete/` is emptied, thes
 
 - `GaggiaSchematics.key`, `StateMachines.key` → `hardware/schematics/`, with their images in `stock-operation/`. They document how the stock machine works; the stealth build follows them (D-073). The removal reason "D-010" in the table above was wrong for these files.
 - GaggiaOLD `PressureTester` source → `hardware/test-rig/legacy-pressure-tester/` (Wi-Fi password redacted), design record in `docs/reference/pressure-tester.md`.
-- `GaggiaDisplayV0.1.png` → `hardware/images/`.
+- `GaggiaDisplayV0.1.png` → `hardware/images/` (later removed by the owner, 2026-12-12, with `GCP_120v.jpg` and `Gaggia Purchase.png`: not needed).
 - The `wiring.md` noise-practice list → ROADMAP P5.1.
 
 Checked and not needed: every GaggiaOLD datasheet is already in `hardware/datasheets/` (the STM32 datasheet there is the newer revision); the GC9A01 display and rotary-encoder notes are out of scope.
