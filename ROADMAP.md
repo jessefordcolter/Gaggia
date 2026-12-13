@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.21.1** |
+| Version | **1.22.0** |
 | Status | Active |
 | Date | 2026-12-12 |
 | Owner | Jesse Smith |
@@ -387,6 +387,7 @@ Gaggia/                         ← git repository root
 ├── tools/
 │   ├── sim/                    ← scenario runner → CSV
 │   ├── rtt-log/                ← probe-rs RTT → CSV
+│   ├── rig/                    ← pressure tester: Mac browser dashboard over RTT (D-074)
 │   └── plot/                   ← plotting scripts
 ├── docs/
 │   ├── decisions/              ← D-### records
@@ -591,7 +592,7 @@ flowchart LR
 |---|---|---|---|
 | 1 | Dec 8–14 | P0 complete · P1 started · machine teardown survey (D-069) | Parts ordered, repo restructured, CI green |
 | 2 | Dec 15–21 | P1 core logic · P2 drivers on bench | Drivers mock-tested; first sim scenarios pass |
-| 3 | Dec 22–29 | **Travel week:** P1 finish, P2 sim-on-target, web UI skeleton, KiCad, CAD | Sim-on-target 30-min run clean |
+| 3 | Dec 22–29 | **Travel week:** P1 finish, P2 sim-on-target, pressure tester, web UI skeleton, KiCad, CAD | Sim-on-target 30-min run clean |
 | 4 | Dec 30–Jan 4 | P3 shadow mode · P4 rig build | Logged real data; rig pressurized |
 | 5 | Jan 5–11 | P4 tuning · P5 prep | P4 go/no-go; harness + prints ready |
 | 6 | Jan 12–18 | **P5 cutover** | **First espresso** |
@@ -687,7 +688,8 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P2.8 | **Relief-valve self-test** service mode (D-054): owner-only, started locally, boiler below 40 °C, steam knob closed, no portafilter; ramps to L-23, logs the opening pressure, pass = 11.0 ± 0.3 bar |
 | P2.4 | Bench verification: TC in a hot-water mug vs a reference thermometer; ADS1015 with AD3-injected voltages; PWM + RC speed voltage vs multimeter and its ripple on the scope (D-068); tacho with an AD3 square wave; 5 V rail ripple at the ADS1015 (P0.9 method) and worst-case 5 V current, Wi-Fi transmitting and LEDs full white (V-16, D-071) |
 | P2.5 | Dummy-load tests: heater SSR switching a ~1.3 kW resistive load (kettle) for 30 min; solenoid triac module, with its added RC snubber (§8.2 #25), on the real solenoid coil: confirm full release when off |
-| P2.6 | `tools/rtt-log`: probe-rs RTT → CSV, and `tools/plot` |
+| P2.6 | `tools/rtt-log`: probe-rs RTT → CSV, and `tools/plot`. **Pressure tester** (`tools/rig`, D-074) on top of it, a local browser page on the Mac: live chart (pressure, setpoint, RPM), peak, relief-valve crack marker, pump speed request + STOP, MARK, CSV export. Commands go to the Blackpill as requests over an RTT down-channel, `bench` build only. Optional polish: the 2026 tester's look, calibration steps driven from the page |
+| P2.9 | **Calibration service modes** (D-074), each storing its result in settings (§4.6): pressure zero at rest; gauge cross-check points (D-061); PWM→RPM sweep; flow-table capture (RPM × bar → mL/s against weighed output). Startable from the tester and, except flow capture, locally on the machine |
 | P2.7 | ESP32-C3 bring-up: `firmware/coproc` (skeleton from P0.6) on hardware, UART link with `proto`, error-injection test |
 
 **Peripheral allocation (preliminary):**
@@ -716,6 +718,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | Watchdog | Forced hang → heater SSR off within IWDG period (hardware observed) |
 | SSR thermal | Heatsink temperature stable and within SSR rating after 30 min at ~11 A |
 | UART link | 0 undetected corrupt frames in 10⁶ frames with injected errors |
+| Pressure tester (D-074) | Against the sim-on-target: live chart and log at full telemetry rate; STOP request sets pump speed to 0; requests outside limits are refused by the Blackpill; exported CSV matches the RTT log |
 
 ---
 
@@ -772,6 +775,7 @@ flowchart LR
 | P4.8 | Run the default profile and pre-infusion variants |
 | P4.9 | Fault tests: empty bucket (L-13), tacho line cut (L-14), needle closed (L-01/L-02) |
 | P4.10 | FG304 supply current, Fluke in series on the 24 V feed (10 A range): start-up, steady 9 bar, needle closed toward L-02 (V-17); low-speed running at and below 300 RPM (V-18) |
+| P4.11 | Compare the pressure tester with the 2026 ESP32 tester (behavior, look, ease of use); notes in `docs/reference/pressure-tester.md`. P4.3–P4.9 run through the tester (D-074) |
 
 | Go/no-go | Target |
 |---|---|
@@ -782,6 +786,7 @@ flowchart LR
 | Pressure step 0→9 bar | Settles within ±0.2 bar in < 1.5 s, overshoot ≤ 0.5 bar |
 | Erosion disturbance | Held within ±0.3 bar |
 | Dry run | Detected per L-13; pump never exceeds L-01 with the needle closed |
+| Pressure tester on the rig | STOP stops the pump; calibration results land in settings and survive a reboot (D-074) |
 | Pump supply current | Peak within the IRM-90-24ST rating at the P3.3 slot temperature, no PSU hiccup (V-17, D-071) |
 
 ---
@@ -936,7 +941,7 @@ flowchart LR
 
 **Leave home:** FG304, 24 V PSU, anything mains, plumbing, XDB401.
 
-**Work plan:** finish P1 scenarios · P2 sim-on-target · `web/` skeleton against simulated telemetry · KiCad schematic draft · CAD redesign in Fusion 360.
+**Work plan:** finish P1 scenarios · P2 sim-on-target · pressure tester (`tools/rig`) against the sim · `web/` skeleton against simulated telemetry · KiCad schematic draft · CAD redesign in Fusion 360.
 
 ---
 
@@ -1031,17 +1036,17 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 
 ## 10. Calibration register
 
-| Item | Method | Stored | Phase |
-|---|---|---|---|
-| Pressure zero (+ ratiometric); gain = factory | Zero at atmosphere; gauge cross-check (D-061) | Settings (flash) | P4 |
-| Flow slip table (RPM × bar → mL/s) | Weighed output on rig | Settings | P4 |
-| Pump PWM duty → RPM | Tacho vs command sweep | Settings | P4 |
-| Puck temperature offset | Basket probe vs side TC | Settings | P5 |
-| TC heating-rate thresholds | Shadow-mode logs vs boiler model | Constants (L-09) | P3 |
-| Boiler model parameters | Shadow-mode fit | `crates/model` constants | P3 |
-| Drip lead time (stop-at-weight) | Shots with scale | Settings | P8 |
-| Scale counts/gram, zero | M1 weight wizard | Scale flash | P8 |
-| Steam injection budget | Steam sessions | Constant (L-16) | P6 |
+| Item | Method | Stored | Phase | Redone in the machine (D-074) |
+|---|---|---|---|---|
+| Pressure zero (+ ratiometric); gain = factory | Zero at atmosphere; gauge cross-check (D-061) | Settings (flash) | P4 | Zero: service mode at rest. Cross-check: needs a portafilter gauge |
+| Flow slip table (RPM × bar → mL/s) | Weighed output on rig | Settings | P4 | Rig only; drift (pump wear) checked against weighed shots with GaggiaScale (P8) |
+| Pump PWM duty → RPM | Tacho vs command sweep | Settings | P4 | Service mode, group open |
+| Puck temperature offset | Basket probe vs side TC | Settings | P5 | In the machine |
+| TC heating-rate thresholds | Shadow-mode logs vs boiler model | Constants (L-09) | P3 | In the machine |
+| Boiler model parameters | Shadow-mode fit | `crates/model` constants | P3 | In the machine |
+| Drip lead time (stop-at-weight) | Shots with scale | Settings | P8 | In the machine |
+| Scale counts/gram, zero | M1 weight wizard | Scale flash | P8 | In the machine |
+| Steam injection budget | Steam sessions | Constant (L-16) | P6 | In the machine |
 
 ---
 
@@ -1082,7 +1087,6 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | GaggiaScale auto-start timer on first drip | Backlog | |
 | GaggiaScale 200 g cell + overload stop | Backlog | Pending P8.5 decision |
 | Usage-learned pre-heat schedule | Backlog | |
-| Pressure tester, rewritten from the ground up | Backlog | Owner wants it (2026-12-12). No code carried over; the 2026 ESP32 tester (`pressure-tester.md`, `hardware/test-rig/`) is a reference to compare behavior and look against, not a spec. Scheduling it is a §0.2 change |
 
 ---
 
@@ -1119,6 +1123,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-015 | Toolchain and Embassy updated to current in P0 | Embassy 0.1 / executor 0.6 |
 | D-049 | Single cutover, no interim temperature-only install | — |
 | D-073 | **Stealth behavior follows the stock machine** (owner decision, 2026-12-12): the stock operating states in `docs/reference/gaggia-stock.md` (power off, brew heat-up/ready, brewing, steam heat-up/ready, hot water from the wand: what each rocker combination does, where water goes, what a lit lamp means) are the behavior spec for the stealth build (D-009). A deviation needs its own decision; PID instead of thermostats (D-058, D-060) is one | — |
+| D-074 | **Pressure tester** = `tools/rig` (owner decision, 2026-12-12; [record](docs/decisions/D-074.md)): rewritten from the ground up as a Mac browser dashboard over RTT, driving the real firmware on the P4 rig (offline; built for building, torn down after P4). Calibration lives in the firmware as service modes stored in settings, so it can be redone in the machine without the rig. Dashboard commands are requests over an RTT down-channel in a `bench` build only (D-007). Core required for P4; the 2026 ESP32 tester is a comparison reference, not a spec | 2026 ESP32 pressure tester (reference only) |
 
 ### Hydraulics
 
@@ -1223,7 +1228,7 @@ Each fact has exactly one owner. Everything else links to it.
 | Parts orders: supplier, price, dates, ETA | `docs/reference/orders.md` |
 | P0.1 reorganization record (one-time) | `docs/reorganization-report.md` |
 | Stock Gaggia operation and wiring (as found); stealth behavior spec (D-073) | `docs/reference/gaggia-stock.md` |
-| Legacy pressure tester: design record | `docs/reference/pressure-tester.md` |
+| Pressure tester: 2026 reference and P4.11 comparison notes | `docs/reference/pressure-tester.md` |
 | GaggiaScale build log, design rationale | `docs/scale/technical-reference.md` |
 | GaggiaScale usage | `docs/scale/user-guide.md` |
 | Shot guide (guest page) | `web/` content, sourced from P5 notes |
@@ -1290,6 +1295,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.22.0 | 2026-12-12 | D-074: pressure tester rewritten as `tools/rig` (Mac browser over RTT) on the real firmware; P2.6 extended, P2.9 calibration service modes, P4.11 comparison with the 2026 tester, go/no-go rows in P2 and P4; §10 gains "redone in the machine"; backlog row removed; travel-week plan. |
 | 1.21.1 | 2026-12-12 | Backlog: pressure tester rewrite from the ground up (owner); the 2026 tester is reference for comparison only. `pressure-tester.md` reframed. |
 | 1.21.0 | 2026-12-12 | D-073: the stealth build follows the stock operating states (`gaggia-stock.md`, from the owner's 2025 diagrams restored to `hardware/schematics/`). Rescued from `_to_delete/`: stock-state diagrams, legacy pressure tester (design record `pressure-tester.md`, source in `hardware/test-rig/`, Wi-Fi password redacted), display mockup; P5.1 noise practice list. V-10 expected behavior noted. #7 MAX6675 final: 2, no spare (owner). Reorganization report accepted (owner). §3.7, §14, Current status. |
 | 1.20.1 | 2026-12-12 | V-09 closed: past fuse failures were the underrated 10 A fuse (owner); P0.5 done; R-02 cause confirmed. #7, #17, #18 order details recorded (AliExpress, 2026-12-10; #18 ×4 single-pole, 60 A). #7 count corrected to 1 ordered pending owner confirmation. Current status. |

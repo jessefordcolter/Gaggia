@@ -2,7 +2,7 @@
 
 The owner's standalone bench rig from March 2026 (`PressureTester` v5.0). It ran the FG304, read the XDB401 and two HX711 scale boards, and served a live dashboard to a phone or laptop. It was retired in P0.1. **Reference only.** The new pressure tester is written from the ground up to this project's standard (§4); no code is carried over. This file and the original source are kept so the new tester can be **compared** against the old one: its behavior, its dashboard and how it felt to use. Nothing here is a requirement. The original source is in `hardware/test-rig/legacy-pressure-tester/`, unchanged except that the Wi-Fi password is redacted (D-006).
 
-The rewrite is in the roadmap backlog (§12); scheduling it is a §0.2 change (owner's call). Until then, the P4 rig is defined in `ROADMAP.md` P4 and the logging method in `bench.md`.
+The new tester is `tools/rig` (D-074): built in P2.6, used through P4. P4.11 compares it with this one; record the comparison notes below.
 
 ## What it did
 
@@ -71,3 +71,7 @@ A rewrite follows the current decisions; these are the places the old rig differ
 - `hardware/test-rig/legacy-pressure-tester/src/web_ui.h`: the dashboard.
 - `hardware/test-rig/legacy-pressure-tester/WIRING.md`, `SETUP_GUIDE.md`: its original wiring and use. **The wiring is superseded** (table above); do not wire from them.
 - Photo: `hardware/images/GaggiaTestRigPhoto.png`. Videos: `media/GaggiaTestRigVideo.mp4`, `media/GaggiaTestVid.mp4` (git-ignored).
+
+## P4.11 comparison notes
+
+*To be written in P4.*
