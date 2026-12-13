@@ -136,6 +136,8 @@ Source: `PSU/tsr1e_datasheet.pdf` (TSR 1E series, October 8, 2026).
 
 ## Worldsemi WS2812B: addressable RGB LED (V-03)
 
+**Not used in v1** (D-076: red single-colour LEDs); kept for the RGB backlog item.
+
 Source: `WS2812B.pdf` (Worldsemi; no revision printed, Adafruit-hosted copy).
 
 | Parameter | Value | Source |
@@ -156,7 +158,7 @@ These parts need a datasheet (or a label photo) in `hardware/datasheets/` before
 | DAC module (upgrade only, D-068) | V-04 |
 | XIAO ESP32-C3 | P2.7 |
 | RobotDyn AC dimmer (solenoid, D-059) | P2.5 |
-| SN74AHCT125N level shifter | P2 |
+| SN74AHCT125N level shifter | RGB backlog only (D-076) |
 | Thermal fuse (15 A), manual-reset cutout (170 °C) | V-01, D-066 |
 | P6KE33A TVS (standoff and clamp voltages quoted in D-071) | D-071, P4 |
 | 1N5819 Schottky (hold-up diode) | D-071, P2 |

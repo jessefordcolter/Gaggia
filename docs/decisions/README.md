@@ -28,3 +28,6 @@ Records never restate limit values. They link to `L-##` in §5.2, which owns the
 | [D-071](D-071.md) | Machine power supply: IRM-90-24ST, fused branch, TSR 1-2450E for 5 V |
 | [D-074](D-074.md) | Pressure tester as a bench tool over the real firmware *(superseded by D-075)* |
 | [D-075](D-075.md) | One bench console for the whole build |
+| [D-076](D-076.md) | Status LEDs: three red, on/off *(supersedes D-030)* |
+| [D-077](D-077.md) | Units and hardware boundaries |
+| [D-078](D-078.md) | Plant model is no_std |

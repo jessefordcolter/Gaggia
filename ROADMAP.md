@@ -6,9 +6,9 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.23.6** |
+| Version | **1.24.0** |
 | Status | Active |
-| Date | 2026-12-12 |
+| Date | 2026-12-13 |
 | Owner | Jesse Smith |
 | Machine | Gaggia Classic Pro (2019), SIN035R, 120 V / 60 Hz / 1350 W |
 | Repository | `github.com/jessefordcolter/Gaggia` (public) |
@@ -196,7 +196,7 @@ flowchart TB
     BP["STM32F411 Blackpill<br/><b>sole control + safety authority</b>"]
     C3["XIAO ESP32-C3<br/>Wi-Fi · BLE · web · logs · clock · OTA"]
     SENS["Sensors<br/>Boiler K-type TC → MAX6675<br/>(bead TC on 2nd MAX6675: measurement only)<br/>XDB401 → ADS1015<br/>FG304 tacho · brew/steam rockers"]
-    ACT["Actuators<br/>Heater SSR<br/>Solenoid triac module · FG304 speed via PWM + RC filter<br/>3× RGB status LEDs"]
+    ACT["Actuators<br/>Heater SSR<br/>Solenoid triac module · FG304 speed via PWM + RC filter<br/>3× red status LEDs (D-076)"]
     SENS --> BP
     BP --> ACT
     BP <-->|"UART · framed, CRC-checked<br/>requests only"| C3
@@ -300,9 +300,10 @@ flowchart TB
 
 | Layer | May depend on | Must never |
 |---|---|---|
-| `crates/control` | `proto` (types), `core` | Touch a peripheral, a HAL, or time sources directly (time is passed in) |
-| `crates/drivers/*` | `embedded-hal`, `embedded-hal-async`, `embedded-io` | Import a chip HAL |
-| `crates/model` | `std` | Ship in firmware |
+| `crates/units` | `core` (optional `serde`) | Hold anything but unit types and their arithmetic: no conversions, no sensor knowledge (D-077) |
+| `crates/control` | `proto` (types), `units`, `core` | Touch a peripheral, a HAL, or time sources directly (time is passed in) |
+| `crates/drivers/*` | `embedded-hal`, `embedded-hal-async`, `embedded-io`, `units` | Import a chip HAL |
+| `crates/model` | `units`, `core`, `libm` (`no_std`, D-078) | Ship in a production build; only the `sim` build runs it on the chip |
 | `firmware/machine` | everything above + `embassy-stm32` | Contain control logic (wiring only) |
 | `firmware/coproc` | `proto`, `esp-hal`, Embassy | Command an actuator directly; it can only send requests |
 | `firmware/scale` | `proto`, `crates/drivers`, `embassy-nrf` | Depend on machine crates |
@@ -362,6 +363,8 @@ stateDiagram-v2
 | SteamHeat / Steaming | 100 % below target; pressure control | injection only | released | 155 °C cap |
 | Cooldown | PID (brew) | flush on brew rocker | energized during flush | Brewing blocked until in band; a flush speeds cooling |
 
+**Status LEDs (D-076):** three red LEDs behind the power, brew and steam rocker windows, each on or off. They follow the stock lamps (D-073): power lit while the electronics run; brew lit in Ready ("at temperature"); steam lit in Steaming; off while heating. Standby: power LED slow blink (deviation from stock, D-076). `Fault`: all three blink the fault number (F03 = 3 blinks), pause, repeat; F04 stuck SSR overrides with a fast continuous blink (L-11). Blink timing is a named constant in `crates/control`.
+
 **Rocker mapping (stealth):** power = mains kill (hardware). Brew rocker = brew / flush. Steam rocker = steam mode. Both on = hot water. The steam knob stays fully manual and is never sensed.
 
 ### 3.7 Repository structure (target after §15)
@@ -377,10 +380,11 @@ Gaggia/                         ← git repository root
 ├── .gitignore                  ← target/, media/, secrets.local.toml, _to_delete/, hardware/datasheets/
 ├── secrets.example.toml        ← template; real file is git-ignored (D-006)
 ├── crates/
+│   ├── units/                  ← canonical unit newtypes (D-077)
 │   ├── proto/                  ← shared message types + framing
 │   ├── control/                ← state machine, profiles, PID, estimators, safety
-│   ├── model/                  ← plant models (host only)
-│   └── drivers/                ← max6675, ads1015, xdb401, fg304, ws2812, nau7802, hx711, load-cell
+│   ├── model/                  ← plant models (no_std; on-chip only in sim builds, D-078)
+│   └── drivers/                ← io (boundary traits), max6675, ads1015, xdb401, fg304, nau7802, hx711, load-cell
 ├── firmware/
 │   ├── machine/                ← Blackpill runner (own workspace)
 │   ├── coproc/                 ← ESP32-C3 (own workspace)
@@ -415,8 +419,14 @@ This standard is taken from GaggiaScale (formerly `ble-scale`), the project's be
 ### 4.1 Layers
 
 - **Logic is hardware-free.** All decisions (control, estimation, safety, UI state) live in `no_std` crates with no HAL dependency, and are tested on the Mac. Hardware crates only *wire* the logic to peripherals.
-- **One trait per hardware boundary.** Example: GaggiaScale's `LoadCellAdc`, where swapping the HX711 for a NAU7802 means implementing one trait and nothing more. The machine follows the same pattern: `Thermocouple`, `PressureAdc`, `PumpSpeed`, `Tacho`, `HeaterOutput`, `Relay`.
-- **One canonical unit per quantity, converted in exactly one place.** Canonical units: **°C, bar (gauge), mL, mL/s, g, ms**. Raw counts become physical units only inside the calibration/conversion function for that sensor, and everything downstream carries physical units. Newtypes (`Celsius`, `Bar`, `Millilitres`) make mixing them a compile error.
+- **One interface per hardware boundary (D-077).** Example: GaggiaScale's `LoadCellAdc`, where swapping the HX711 for a NAU7802 means implementing one trait and nothing more. Boundaries with a conversion get a trait in `crates/drivers/io` that returns canonical units: `Thermocouple`, `PressureSensor`, `Tacho`, `PumpSpeed`. Plain digital I/O uses `embedded-hal` pins in distinct wrapper types, so one can't be wired in place of another: `HeaterSsr`, `Solenoid`, `Rocker`, `StatusLed`.
+- **One canonical unit per quantity, converted in exactly one place (D-077).** Canonical units: **°C, bar (gauge), mL, mL/s, g, ms**, as newtypes in `crates/units` (`Celsius`, `Bar`, `Millilitres`, …), so mixing them is a compile error. A new unit is added to this list when code first uses it. The standard:
+  1. Every sensor's boundary returns canonical units or a typed error.
+  2. Raw → physical is **one pure function in that sensor's crate**, citing its datasheet page and taking calibration as a parameter; only that crate calls it.
+  3. A general-purpose bus part (ADS1015) returns its electrical value; the sensor crate (`xdb401`) converts.
+  4. Raw values may be logged; they never enter `crates/control`.
+  5. Derived quantities (flow from speed and pressure, puck temperature) are estimators in `crates/control`, not conversions.
+- **Readings and differences are different types.** `Celsius − Celsius = CelsiusDelta`; `Bar − Bar = BarDelta`; a reading ± a difference is a reading; two readings never add. Absolute pressure exists only inside the saturation function, which returns gauge `Bar` (D-077).
 - **Time is an input.** Control code receives `now` as an argument, so it is deterministic and simulatable.
 
 ### 4.2 Filters, estimators and controllers
@@ -511,7 +521,7 @@ Initial values: a value marked *(tune)* is finalized in the named phase and the 
 
 ### 5.3 Fault codes
 
-Each fault maps to an RGB status pattern (patterns TBD in P5) and a reason string in the log.
+Each fault maps to a blink code on the status LEDs (§3.6, D-076) and a reason string in the log.
 
 | Code | Fault | Source |
 |---|---|---|
@@ -525,6 +535,8 @@ Each fault maps to an RGB status pattern (patterns TBD in P5) and a reason strin
 | F08 | Pump stall / driver protection | L-14 |
 | F09 | Self-test failure | SelfTest |
 | F10 | Internal (watchdog reset seen, settings CRC fail, …) | Runner |
+
+The status LEDs show the fault number as a blink count (§3.6, D-076).
 
 ---
 
@@ -656,15 +668,15 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | ID | Task |
 |---|---|
 | P1.1 | `crates/proto`: message types, COBS framing, CRC-16, version field; round-trip, corruption and version-mismatch tests |
-| P1.2 | Canonical unit newtypes (§4.1) |
+| P1.2 | Canonical unit newtypes (§4.1) in `crates/units` (D-077) |
 | P1.3 | **Safety supervisor:** §5.2 limits, latching, invariants 1–6 as output gating. A test for every fault asserting the safe state and its deadline. |
-| P1.4 | State machine (§3.6), with a test for every transition |
+| P1.4 | State machine (§3.6), with a test for every transition; status-LED patterns (D-076) |
 | P1.5 | **Temperature controller:** PID with anti-windup; feed-forward at shot start scaled by flow; time-proportional SSR output (1 s window, 120 half-cycles at 60 Hz); puck-offset model |
 | P1.6 | **Pressure / flow controller:** PI with feed-forward from a pump model; bumpless switching between pressure and flow phases; L-01 clamp |
 | P1.7 | **Profile engine:** phases with a target (pressure *or* flow), ramp, limit, and exit conditions (time · volume · weight · pressure). Default profile: flow-limited pre-infusion → 9 bar. |
 | P1.8 | **Steam controller:** boiler-pressure target (L-05), 155 °C cap, 100 % heat below target, water injection with budget (L-16), hydraulic-lock discrimination (L-17) using a saturation table |
 | P1.9 | **Estimators / detectors:** flow from tacho with slip table; stuck SSR (L-11); heater dead (L-12); dry run (L-13); stall (L-14); TC heating-rate plausibility (L-09); stop-at-weight prediction (final weight from flow × lead time) |
-| P1.10 | `crates/model` (host only): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
+| P1.10 | `crates/model` (`no_std`, D-078): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
 | P1.11 | `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
 
 **Deliverables:** `crates/proto`, `crates/control`, `crates/model`, `tools/sim`, passing in CI · `docs/machine/control-design.md` (models, tuning rationale per §4.2).
@@ -688,10 +700,10 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | ID | Task |
 |---|---|
 | P2.1 | Peripheral allocation (below). Pins are committed to `docs/machine/pinout.md` only when wired. |
-| P2.2 | Drivers with mock tests: `max6675`, `ads1015`, `xdb401` (pure math, ratiometric), `fg304` (speed by PWM duty, D-068; tacho capture), `ws2812` (+ level shifter), rocker inputs (debounced), outputs (heater SSR, relay, solenoid SSR) |
+| P2.2 | Drivers with mock tests: `max6675`, `ads1015`, `xdb401` (pure math, ratiometric), `fg304` (speed by PWM duty, D-068; tacho capture); boundary traits in `crates/drivers/io` (D-077); rocker inputs (debounce logic in `crates/control`), outputs (heater SSR, solenoid module, status LEDs, D-076) |
 | P2.3 | `firmware/machine`: Embassy tasks, IWDG, boot self-test, defmt telemetry, settings store (§4.6); `sim` feature runs `crates/model` on-chip in place of sensors |
 | P2.8 | **Relief-valve self-test** service mode (D-054): owner-only, started locally, boiler below 40 °C, steam knob closed, no portafilter; ramps to L-23, logs the opening pressure, pass = 11.0 ± 0.3 bar |
-| P2.4 | Bench verification: TC in a hot-water mug vs a reference thermometer; ADS1015 with AD3-injected voltages; PWM + RC speed voltage vs multimeter and its ripple on the scope (D-068); tacho with an AD3 square wave; 5 V rail ripple at the ADS1015 (P0.9 method) and worst-case 5 V current, Wi-Fi transmitting and LEDs full white (V-16, D-071) |
+| P2.4 | Bench verification: TC in a hot-water mug vs a reference thermometer; ADS1015 with AD3-injected voltages; PWM + RC speed voltage vs multimeter and its ripple on the scope (D-068); tacho with an AD3 square wave; 5 V rail ripple at the ADS1015 (P0.9 method) and worst-case 5 V current, Wi-Fi transmitting and LEDs on (V-16, D-071); status LED resistor and brightness behind a rocker window, direct GPIO or BSS138 low-side (D-076) |
 | P2.5 | Dummy-load tests: heater SSR switching a ~1.3 kW resistive load (kettle) for 30 min; solenoid triac module, with its added RC snubber (§8.2 #25), on the real solenoid coil: confirm full release when off |
 | P2.6 | **Bench console** `tools/console` (D-075): local browser page on the Mac over probe-rs RTT, against the real firmware or the sim-on-target. Shows every telemetry channel (auto-plotted), machine state, active faults, event log with MARK; CSV export. Commands (requests over an RTT down-channel, `bench` build only): STOP (always visible), pump speed, heater / solenoid / LED test outputs, start a service mode (P2.8, P2.9). Nothing per-feature; no styling work. `tools/plot` stays for offline analysis |
 | P2.9 | **Calibration service modes** (D-074, D-075), each storing its result in settings (§4.6): pressure zero at rest; gauge cross-check points (D-061); PWM→RPM sweep; flow-table capture (RPM × bar → mL/s against weighed output). Startable from the console and, except flow capture, locally on the machine |
@@ -708,7 +720,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | Tacho | Timer input capture | 10 kΩ / 20 kΩ divider (5 V → 3.33 V), D-052 |
 | Heater SSR · solenoid module | GPIO ×2 | Pull-downs |
 | Rockers (brew, steam) | GPIO + EXTI ×2 | Debounced; low-voltage after rewiring |
-| RGB LEDs | SPI MOSI or timer PWM + DMA | 3× addressable; level shifter if 5 V data |
+| Status LEDs | GPIO ×3 | Red, on/off (D-076); drive chosen in P2.4 |
 | Debug | SWD + RTT | Port routed to an accessible spot (D-043) |
 
 | Go/no-go | Target |
@@ -943,7 +955,7 @@ flowchart LR
 
 ### 7.10 Travel week kit (Dec 23–29)
 
-**Bring (carry-on):** MacBook · Blackpill + WeAct debugger + USB cables · XIAO ESP32-C3 + antenna · **Analog Discovery 3** (scope, logic analyzer, signal source) · breadboard + jumpers · small multimeter · MAX6675 + spare TC · ADS1015 · 3 addressable LEDs + level shifter · optional: nRF52840 + NAU7802 + load cell, USB-C soldering iron. Battery packs in the carry-on.
+**Bring (carry-on):** MacBook · Blackpill + WeAct debugger + USB cables · XIAO ESP32-C3 + antenna · **Analog Discovery 3** (scope, logic analyzer, signal source) · breadboard + jumpers · small multimeter · MAX6675 + spare TC · ADS1015 · 3 red LEDs + resistors · optional: nRF52840 + NAU7802 + load cell, USB-C soldering iron. Battery packs in the carry-on.
 
 **Leave home:** FG304, 24 V PSU, anything mains, plumbing, XDB401.
 
@@ -969,7 +981,7 @@ flowchart LR
 | M4 K-type thermocouple, **ungrounded** (verified) | ×1 |
 | 184 °C thermal fuses (10 A / 250 V) + spares | Machine has one inline fuse; 10 A is below the measured heater current (§8.2 #16) |
 | PTFE tubing, fittings | Final fitting set per D-065 |
-| Addressable LEDs: WS2812B (owner, 2026-12-12; open to others) | 5 V, data needs ≥ 0.7 VDD so it goes through the 74AHCT125 (§8.2 #12); junction rated −25 to +80 °C (`parts.md`, V-03) |
+| Addressable LEDs: WS2812B (owner, 2026-12-12; open to others) | **Not used in v1** (D-076): kept for the RGB backlog item. 5 V, data needs ≥ 0.7 VDD (74AHCT125); junction rated −25 to +80 °C (`parts.md`, V-03) |
 | Power supplies (bench + others) | Bench: SPD1168X (analog), Tacklife MDC01 (P0.9, `bench.md`). Machine PSU: IRM-90-24ST ordered (D-071, §8.2 #15) |
 | Nexus 7 (2013), LineageOS 14.1, Fully Kiosk | Tablet |
 | MAX6675 board(s) · level shifters · Songle SRD-05VDC relay board (10 A) · RobotDyn AC dimmer (triac, 1 A) | MAX6675 = TC amplifier (D-058), 1 in hand; dimmer = solenoid switch (D-059); relay = test rig only |
@@ -995,7 +1007,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | 6b | Spring hose clamps, stainless *(in hand, plenty; owner 2026-12-12)* | For TSI-6 silicone (6.3 × 12.3 mm) on 1/4" barbs: 11–13.5 mm range (relaxed ID ≈ 11 mm) | P4 |
 | 7 | MAX6675 board *(1 in hand + 1 ordered 12-10, AliExpress: final, no spare; owner accepts, 2026-12-12)* | 2: boiler TC + bead TC (D-060) | P3 (Dec 30) |
 | 8 | Bead K-type TC ×1 *(in hand, 2026-12-12)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
-| 12 | 74AHCT125 level shifter *(in hand: SN74AHCT125N ×6)* | Powered from 5 V; LED data through one buffer, OE tied low; V-03 closed for the shifter | P2 |
+| 12 | ~~74AHCT125 level shifter~~ *(in hand: SN74AHCT125N ×6; not needed in v1, D-076)* | Only for the RGB backlog item (WS2812B data) | — |
 | 13 | Buck converter 24 → 5 V *(ordered 12-12: Traco TSR 1-2450E ×2, one spare)* | Non-isolated, 7–36 V in, 5 V 1 A (D-071). Mount on the logic board, away from the boiler and PSU slot (derating above 61 °C) | P2 |
 | 14 | Wear-part kit (Classic Pro) **(deferred by owner 2026-12-11; needed by P5.6a)** | Shower screen, boiler gasket, steam valve seal kit, steam wand–boiler O-ring (correct size and material for the joint, replacing the stacked stopgap, P3.8). Group gasket not needed (replaced within the year, owner 2026-12-11). No longer blocks the reassembly: the leak is fixed | P5 (P5.6a, Jan 5) |
 | 15 | 24 V enclosed PSU *(ordered 12-12: Mean Well IRM-90-24ST)* | 24 V 3.75 A, potted, Class II, 80–305 VAC, UL62368-1 / EN60335-1, screw terminals, 109 × 52 × 33.5 mm (D-071). Replaces the WX-DC2412S (failed V-15). On arrival: V-16 | P5 (Jan 5) |
@@ -1011,6 +1023,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | 29 | Hold-up capacitor *(ordered 12-12: Panasonic EEU-FR1H102 ×2)* | 1000 µF 50 V 105 °C, at the 5 V buck input. Kit capacitors (16–25 V) are not used on 24 V | P2 |
 | 30 | TVS diode *(ordered 12-12: P6KE33A ×10)* | 28.2 V standoff, 45.7 V clamp, across 24 V at the pump connector | P4 |
 | 31 | Ferrite bead *(ordered 12-12: Laird 28C0236-0EW-10 ×4)* | ≈ 1 kΩ at 100 MHz, 5 A, on the 5 V output; then 47–100 µF + 100 nF per IC from stock | P2 |
+| 32 | Status LEDs ×3 + series resistors *(owner: from stock or order)* | **Red**, single colour (D-076); size to fit behind the rocker windows; forward voltage and current from its datasheet; temperature rating checked in P3.3 (R-03) | P2 |
 | 25 | RC snubber for the solenoid triac module *(in hand: generic snubbers)* | The RobotDyn module has none (owner, 2026-12-10; D-059). **Used as supplied (D-067).** Future upgrade: replace C1 with a 0.1 µF X2 capacitor rated ≥ 275 VAC. **Measured 2026-12-12 (owner, off-circuit, multimeter):** R2 = **220.5 Ω** (the 220 Ω ±1 % reading: brown is the tolerance band), C1 = **99 nF** (within 0.1 µF ±5 %). **Markings read 2026-12-10 (owner):** C1 `CBB22 104J630V` = polypropylene film, 0.1 µF ±5 %, 630 V DC, **not X2-marked**; R1 `10D471K` = 10 mm varistor (MOV), 470 V ±10 %; R2 5-band brown-black-black-red-red: read red-red-black-black-brown = 220 Ω ±1 % (confirmed by measurement) | P2 (Dec 15) |
 
 ---
@@ -1021,13 +1034,13 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 |---|---|---|---|---|
 | V-01 | Heater resistance → current (120 V ÷ R) vs 10 A fuse rating | Multimeter, machine unplugged | P5.5 | ✅ Closed 2026-12-11 (P0.5; the fuse action is D-066, §8.2 #16). **Measured 2026-12-10** (owner, cold): two elements, 22.0 Ω and 21.5 Ω. Only a parallel connection matches the 1350 W rating: 10.87 Ω → **11.0 A at 120 V** (11.5 A at 125 V), 1.32 kW; each element alone 5.5 / 5.6 A. The single fuse carries both elements (V-09), so 15 A (D-066) |
 | V-02 | XDB401 media/operating temperature rating | Datasheet | P3 | Rating found 2026-12-10: maker's product page (XDB401 Pro SS316L) gives operating temperature **−40 to 105 °C**, compensated range −20 to 80 °C; no separate media temperature and no PDF datasheet (`docs/reference/parts.md`). Open: measure the sensor body in steam mode in P3 and keep it ≤ 105 °C (R-04). Needs the machine heating: scheduled for the P3 window (Dec 30 – Jan 4), after the D-070 reassembly |
-| V-03 | Addressable LED model (data voltage, temperature rating) | Part marking | P2 | ✅ Closed 2026-12-12: **WS2812B** (owner; open to others). Data input high ≥ 0.7 VDD (3.5 V at 5 V) [`WS2812B.pdf`, p.3], so a 3.3 V GPIO is not enough: data goes through the 74AHCT125 (§8.2 #12). VDD 3.5–5.3 V; operating junction −25 to +80 °C [p.2]. The 80 °C limit is checked at the LED positions in P3.3 (R-03) |
+| V-03 | Addressable LED model (data voltage, temperature rating) | Part marking | P2 | ✅ Closed 2026-12-12: **WS2812B** (owner; open to others). Data input high ≥ 0.7 VDD (3.5 V at 5 V) [`WS2812B.pdf`, p.3], so a 3.3 V GPIO is not enough: data goes through the 74AHCT125 (§8.2 #12). VDD 3.5–5.3 V; operating junction −25 to +80 °C [p.2]. The 80 °C limit is checked at the LED positions in P3.3 (R-03). Moot for v1: single-colour LEDs instead (D-076) |
 | V-04 | DAC model, interface, output range | Part marking | — | Deferred (D-068): needed only for the DAC upgrade |
 | V-05 | Which PSUs exist; bench vs machine | Inventory | P0 | ✅ Closed 2026-12-12 (owner): bench supplies are the SPD1168X and Tacklife MDC01 (`bench.md`); machine supply is the IRM-90-24ST (D-071). No other supply is used |
 | V-06 | FG304 port thread | Model code position 5 = D | — | ✅ Closed: 1/8" NPT female |
 | V-14 | Thread register (D-057): result recorded in `docs/reference/parts.md` | Thread gauge + calipers; order records | P0 | ✅ Closed 2026-12-10: every port in the circuit is 1/8" NPT (pump, check valve, tees, relief valve, boiler inlet, rig fittings); the only BSP thread is the XDB401 (1/4" BSP), joined by the 1/4" BSP → 1/8" NPT adapter (order 6a). Owner-identified |
 | V-15 | 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A) | Label / datasheet; P3.3 temperature map | P3 | ❌ **Failed** 2026-12-12; unit retired by the owner, not used anywhere in the project (owner bench session; ripple in `bench.md` P0.9). WX-DC2412S: label reads "AC 220V" only, no input range, **no certification marks**; two AC terminals, no earth terminal; **open board, no enclosure**. On 120 V it regulates at light load (5.0 V, 23.7 V) but is out of its rating. Input → output open on a DMM (not a hipot test). 24 V− and 5 V− are one node (common ground; D-051 applies to this unit). 5 V ripple 296 mVpp / 22.8 mV RMS (≈ 6 %); 24 V 240 mVpp (1 %); radiates 50 mVpp into a nearby probe. Heat check not run: moot for this unit. The replacement (§8.2 #13, #15) needs its own check of these points, and its heat derating against P3.3. Replaced by D-071 (2026-12-12); those checks are V-16 |
-| V-16 | D-071 supply parts: IRM-90-24ST, TSR 1-2450E, branch fuse | **On arrival:** IRM label reads 80–305 VAC and UL62368-1; fuse body or datasheet marked time-lag (T). **P2:** 5 V ripple at the ADS1015 with all 5 V loads running (P0.9 method); worst-case 5 V current (Fluke in series, Wi-Fi transmitting, LEDs full white; estimate ≈ 650 mA); the IRM-90 starts cleanly into the hold-up capacitor. **P3.3:** PSU slot and logic-board temperatures vs IRM-90 derating (p.3) and TSR derating above 61 °C | P2 / P3 | Open (ordered 2026-12-12). Scheduled: arrival checks on delivery; P2 items by 2026-12-29; P3.3 by 2027-01-04 |
+| V-16 | D-071 supply parts: IRM-90-24ST, TSR 1-2450E, branch fuse | **On arrival:** IRM label reads 80–305 VAC and UL62368-1; fuse body or datasheet marked time-lag (T). **P2:** 5 V ripple at the ADS1015 with all 5 V loads running (P0.9 method); worst-case 5 V current (Fluke in series, Wi-Fi transmitting, LEDs on; the ≈ 650 mA estimate assumed RGB full white and drops with D-076); the IRM-90 starts cleanly into the hold-up capacitor. **P3.3:** PSU slot and logic-board temperatures vs IRM-90 derating (p.3) and TSR derating above 61 °C | P2 / P3 | Open (ordered 2026-12-12). Scheduled: arrival checks on delivery; P2 items by 2026-12-29; P3.3 by 2027-01-04 |
 | V-17 | FG304 real supply current (start-up, steady 9 bar, choked) vs the IRM-90-24ST rating; the typical-shot 0.3–0.6 A pump figure is an estimate | Fluke in series on the 24 V feed, P4 rig (P4.10) | P4 | Open, scheduled in the P4 window (by 2027-01-09). If the peak trips the IRM-90's hiccup or exceeds its derated rating, the owner decides on a pump-speed cap and ramped changes (new `L-##`) |
 | V-19 | **Pump speed cap**: an upper RPM limit derived from expected espresso flow, FG304 displacement (0.3 mL/rev, §8.1) and slip at pressure. A second layer if the pressure reading fails low; L-01, L-02 and L-03 still apply. The owner derived a figure earlier but never recorded it | Derivation in `docs/machine/control-design.md` (P1); owner review | P1.3 | Open (owner, 2026-12-12): Claude derives it in P1, the owner reviews before P1.3 writes the limits. If adopted, it becomes a new L-## through §0.2 |
 | V-18 | FG304 below its 300 RPM rated minimum (§8.1): a typical shot is estimated at ≈ 330–430 RPM, pre-infusion and low-flow lower. Affects smooth running, speed resolution and the L-14 threshold (≥ 300 RPM commanded) | Run at 300 RPM and below on the P4 rig; tacho stability and flow (P4.10) | P4 | Open: owner question raised 2026-12-12; scheduled in the P4 window (by 2027-01-09) |
@@ -1094,6 +1107,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | GaggiaScale auto-start timer on first drip | Backlog | |
 | GaggiaScale 200 g cell + overload stop | Backlog | Pending P8.5 decision |
 | Usage-learned pre-heat schedule | Backlog | |
+| RGB status LEDs | Backlog | WS2812B + 74AHCT125 in hand; supersede D-076 if adopted |
 
 ---
 
@@ -1128,6 +1142,8 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-013 | Development order: host sim → sim-on-target → shadow mode → pump rig (hydraulics bench check, D-075) → single cutover | — |
 | D-014 | STM32F411 has no DAC; pump speed via external DAC *(drive superseded by D-068)* | "STM32 DAC sufficient" claim in old docs |
 | D-015 | Toolchain and Embassy updated to current in P0 | Embassy 0.1 / executor 0.6 |
+| D-077 | **Units and hardware boundaries** (owner decision, 2026-12-13; [record](docs/decisions/D-077.md)): canonical units live in `crates/units` (types and arithmetic only); each sensor's raw → physical conversion is one pure function in that sensor's crate and its boundary returns units; boundary traits (`Thermocouple`, `PressureSensor`, `Tacho`, `PumpSpeed`) in `crates/drivers/io`, plain I/O as typed `embedded-hal` pin wrappers (`HeaterSsr`, `Solenoid`, `Rocker`, `StatusLed`); readings and differences are separate types, absolute pressure only inside the saturation function | §4.1 trait list (`PressureAdc`, `HeaterOutput`, `Relay`) |
+| D-078 | **Plant model is `no_std`** (owner decision, 2026-12-13; [record](docs/decisions/D-078.md)): `crates/model` uses `core` + `libm`, so the same model runs on the host and on the Blackpill in `sim` builds (P2.3); it never ships in a production build, checked in CI | §3.5 "`crates/model`: `std`, must never ship in firmware" |
 | D-049 | Single cutover, no interim temperature-only install | — |
 | D-073 | **Stealth behavior follows the stock machine** (owner decision, 2026-12-12): the stock operating states in `docs/reference/gaggia-stock.md` (power off, brew heat-up/ready, brewing, steam heat-up/ready, hot water from the wand: what each rocker combination does, where water goes, what a lit lamp means) are the behavior spec for the stealth build (D-009). A deviation needs its own decision; PID instead of thermostats (D-058, D-060) is one | — |
 | D-074 | *(Superseded by D-075)* **Pressure tester** = `tools/rig` (owner decision, 2026-12-12; [record](docs/decisions/D-074.md)): rewritten from the ground up as a Mac browser dashboard over RTT, driving the real firmware on the P4 rig (offline; built for building, torn down after P4). Calibration lives in the firmware as service modes stored in settings, so it can be redone in the machine without the rig. Dashboard commands are requests over an RTT down-channel in a `bench` build only (D-007). Core required for P4; the 2026 ESP32 tester is a comparison reference, not a spec | 2026 ESP32 pressure tester (reference only) |
@@ -1156,7 +1172,8 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-027 | 3-way solenoid driven by its own SSR with snubber; stock valve kept *(switch choice superseded by D-059)* | Brew switch switching pump + solenoid together |
 | D-028 | Enclosed certified 24 V PSU + 5 V supply inside the machine (dual-output unit in hand, pending V-15); FG304 wiring rules (§3.3) *(supply choice superseded by D-071; V-15 failed)* | Bench supplies |
 | D-029 | Fail-safe defaults: pull-downs, IWDG *(relay clause removed by D-062)* | — |
-| D-030 | Three addressable RGB status LEDs behind the rockers; patterns TBD | Stock neon lamps |
+| D-030 | *(Superseded by D-076)* Three addressable RGB status LEDs behind the rockers; patterns TBD | Stock neon lamps |
+| D-076 | **Status LEDs: three red, on/off** (owner decision, 2026-12-13; [record](docs/decisions/D-076.md)) behind the power, brew and steam rocker windows, replacing the stock lamps. Patterns follow the stock lamps (D-073), with one deviation: Standby = slow power blink. Faults: blink count of the fault number on all three; F04 fast continuous blink. No WS2812B or level shifter in v1; RGB is a backlog item | D-030 (RGB addressable) |
 | D-031 | v1 on perfboard; KiCad schematic before cutover; custom PCB in v2 | Stripboard / breadboard final build |
 | D-032 | All 3D parts redesigned in ASA/PETG | Existing PLA-era prints |
 | D-050 | Cold leak test before first heat; first heat-ups supervised | — |
@@ -1303,6 +1320,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.24.0 | 2026-12-13 | P1 plan decisions (owner). D-076 supersedes D-030: three red on/off status LEDs, stock lamp behavior, Standby slow blink, fault blink codes (§3.6, §5.3, P2.1, P2.2, P2.4, §8 #12 and new #32, V-03, V-16, travel kit, RGB to backlog). D-077: `crates/units`, sensor conversion standard, boundary traits in `crates/drivers/io` (§3.5, §3.7, §4.1, P1.2, P2.2). D-078: `crates/model` is `no_std`, on-chip only in `sim` builds (§3.5, §3.7, P1.10). |
 | 1.23.6 | 2026-12-12 | V-19 opened: pump speed cap, derived in P1, owner review before P1.3; becomes an L-## only if adopted. |
 | 1.23.5 | 2026-12-12 | §3.3 diagram: the solenoid switch shows its RC snubber (D-067); no wiring change (owner approved, audit fix). |
 | 1.23.4 | 2026-12-12 | P8.10: bring the GaggiaScale firmware to §4 (unwrap proofs, no ignored `Result`); found by the P0 audit. |
