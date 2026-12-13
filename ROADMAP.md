@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.29.1** |
+| Version | **1.29.2** |
 | Status | Active |
 | Date | 2026-12-13 |
 | Owner | Jesse Smith |
@@ -20,10 +20,10 @@
 
 - **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1, P1.2 and P1.3 done 2026-12-13
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1.4 state machine (supplies the supervisor's permits); P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: V-23 image licensing; empty `_to_delete/`; choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: P1.3 safety supervisor (2026-12-13); cleanup review (2026-12-13, files in `_to_delete/` for the owner); V-19 → D-082 / L-24, D-083 supervisor rules (2026-12-13); P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-081 (2026-12-13): LEDs, units, no_std model, link UART, link CRC, overflow checks. ESP32-C3 datasheet, TRM and XIAO datasheet on file
+- **Next action:** Claude: P1.4 state machine (supplies the supervisor's permits); P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: V-23 image licensing; empty `_to_delete/`; choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: P1.3 safety supervisor (2026-12-13); V-19 → D-082 / L-24, D-083 supervisor rules (2026-12-13); D-076–D-083 and `docs/machine/control-design.md` reviewed and accepted by the owner (2026-12-13); V-20 closed (25 MHz HSE); P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-081 (2026-12-13): LEDs, units, no_std model, link UART, link CRC, overflow checks. ESP32-C3 datasheet, TRM and XIAO datasheet on file
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
-- **Blocked on:** V-20 (Blackpill crystal) needed by P2.3. Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075)
+- **Blocked on:** Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075)
 
 *Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
 
@@ -1318,6 +1318,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.29.2 | 2026-12-13 | Owner tidy-up: §9 split into Open and Closed, each in V-number order (rows unchanged); §8.2 renamed "Parts: status" with a status on every row; V-20 closed (WeAct V3.1 schematic: SJK 25.000 = 25 MHz HSE, TSS3643 = 32.768 kHz LSE); V-22 closed by a reservoir reading in P3.3 (stock tank, expected at room temperature). Current status. |
 | 1.29.1 | 2026-12-13 | §15 collapsed and the P0.1 reorganization report retired (both in git at `roadmap-v1.29.0`); V-23 carries its open image-licensing item. §3.7, §14 and P0.1 updated. |
 | 1.29.0 | 2026-12-13 | Cleanup review: §3.7 and §14 match the repo (planned items marked with their phase; scale drivers under `firmware/scale/`; `orders.md` ETA wording per D-072). P4.12 writes `plumbing.md`. P2.7: request retry on timeout and link-loss detection. §12: link DMA + idle-line reception. Five images moved to `_to_delete/`. |
 | 1.28.1 | 2026-12-13 | P1.3 done: `crates/control` safety supervisor (latching, output gate, D-082/D-083), CI no-HAL check. Shot timeout (L-15) assigned to P1.4. Current status. |
