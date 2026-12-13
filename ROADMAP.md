@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.23.1** |
+| Version | **1.23.2** |
 | Status | Active |
 | Date | 2026-12-12 |
 | Owner | Jesse Smith |
@@ -370,7 +370,9 @@ stateDiagram-v2
 Gaggia/                         ← git repository root
 ├── ROADMAP.md                  ← this document
 ├── README.md                   ← one-page overview + quick start
-├── Cargo.toml                  ← root workspace: shared crates + tools (host)
+├── CLAUDE.md                   ← working rules for Claude sessions
+├── Cargo.toml                  ← root workspace: shared crates + tools (host); Cargo.lock beside it
+├── rust-toolchain.toml         ← pinned toolchain for every workspace (P0.6)
 ├── .github/workflows/ci.yml
 ├── .gitignore                  ← target/, media/, secrets.local.toml, _to_delete/, hardware/datasheets/
 ├── secrets.example.toml        ← template; real file is git-ignored (D-006)
@@ -387,12 +389,14 @@ Gaggia/                         ← git repository root
 ├── tools/
 │   ├── sim/                    ← scenario runner → CSV
 │   ├── console/                ← bench console: Mac browser over RTT, logs to CSV (D-075)
-│   └── plot/                   ← plotting scripts
+│   ├── plot/                   ← plotting scripts
+│   └── check_decisions.py      ← §13 ↔ docs/decisions/ check (CI)
 ├── docs/
 │   ├── decisions/              ← D-### records
 │   ├── machine/                ← technical reference, electrical, plumbing, pinout, commissioning
 │   ├── scale/                  ← GaggiaScale technical reference + user guide
-│   └── reference/              ← bench equipment, parts, orders, stock Gaggia wiring
+│   ├── reference/              ← bench equipment, parts, orders, stock Gaggia wiring
+│   └── reorganization-report.md ← P0.1 record (one-time)
 ├── hardware/
 │   ├── cad/                    ← 3D parts (ASA/PETG)
 │   ├── schematics/             ← KiCad (P5.1); stock-operation/ = stock machine states (D-073)
@@ -1297,6 +1301,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.23.2 | 2026-12-12 | §3.7 lists the files already at the root and in `tools/`/`docs/`: `CLAUDE.md`, `rust-toolchain.toml`, `Cargo.lock`, `tools/check_decisions.py`, `docs/reorganization-report.md` (audit). |
 | 1.23.1 | 2026-12-12 | P0 closed after the completion audit (`_to_delete/` emptied by the owner); P1 is the current phase. P0 deliverables line follows D-072 (no ETAs); P8.3 line count; Current status. |
 | 1.23.0 | 2026-12-12 | D-075 supersedes D-074: one bench console (`tools/console`) for P2–P5 replaces the pressure tester, `rtt-log` and the separate loggers; P2.6 rewritten, go/no-go rows in P2 and P4; P3.1, P5.11, P5.12 use it. P4 renamed "Hydraulics bench check" and shrunk: first-pass loop tuning, P4.8 profile variants moved to P5.15. Layout, travel week, schedule labels. |
 | 1.22.0 | 2026-12-12 | D-074: pressure tester rewritten as `tools/rig` (Mac browser over RTT) on the real firmware; P2.6 extended, P2.9 calibration service modes, P4.11 comparison with the 2026 tester, go/no-go rows in P2 and P4; §10 gains "redone in the machine"; backlog row removed; travel-week plan. |
