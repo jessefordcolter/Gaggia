@@ -1,0 +1,11 @@
+[package]
+name = "control"
+version = "0.1.0"
+edition = "2021"
+
+# Machine control logic (§3.7, §4.1): safety supervisor, and later the state
+# machine, controllers, profiles and estimators. no_std, no HAL: only
+# firmware/* imports a chip HAL; time comes in as `now`.
+[dependencies]
+proto = { version = "0.1.0", path = "../proto" }
+units = { version = "0.1.0", path = "../units" }

@@ -1,0 +1,44 @@
+//! §5.2 limits enforced in this crate. Every value matches `ROADMAP.md` §5.2
+//! exactly; change it there first (§0.2), then here.
+//!
+//! A limit joins this file with the code that enforces it, so nothing here
+//! is unused.
+
+use units::{Bar, Celsius, Millis, Rpm};
+
+/// L-01: brew pressure ceiling. The pump may run only while the active
+/// pressure target or limit is at or below this (invariant 2).
+pub const BREW_PRESSURE_CEILING: Bar = Bar::new(10.0);
+
+/// L-02: over-pressure fault threshold (F06): above this…
+pub const OVER_PRESSURE: Bar = Bar::new(10.8);
+/// L-02: …continuously for this long.
+pub const OVER_PRESSURE_HOLD: Millis = Millis::from_millis(200);
+
+/// L-06: boiler temperature cap (steam). The supervisor's gate keeps the
+/// heater off at or above it (D-083). A clamp, not a fault.
+pub const BOILER_TEMPERATURE_CAP: Celsius = Celsius::new(155.0);
+
+/// L-07: over-temperature fault (F01): boiler TC above this (D-063).
+pub const OVER_TEMPERATURE: Celsius = Celsius::new(165.0);
+
+/// L-14: pump stall (F08): commanded at or above this speed…
+pub const STALL_MIN_COMMAND: Rpm = Rpm::new(300.0);
+/// L-14: …with no tacho edge for this long.
+pub const STALL_NO_EDGE: Millis = Millis::from_millis(1_000);
+
+/// L-20: solenoid release delay after the pump stops. In a fault the pump
+/// stops at once and the solenoid releases after this (D-083).
+pub const SOLENOID_RELEASE_DELAY: Millis = Millis::from_millis(2_000);
+
+/// L-24: pump speed command cap (D-082): every command is clipped to this.
+/// Derivation and how to re-derive it: `docs/machine/control-design.md`.
+pub const PUMP_SPEED_CAP: Rpm = Rpm::new(2_800.0);
+
+/// L-25: pressure reading invalid (F11) continuously for this long (D-083).
+pub const PRESSURE_INVALID_HOLD: Millis = Millis::from_millis(100);
+
+/// §5.1 invariant 6 (D-083): after the brew rocker goes off → on, it must
+/// stay on this long, with no fault condition present, to clear a fault.
+/// Not an `L-##`: it is part of the invariant's text.
+pub const CLEAR_HOLD: Millis = Millis::from_millis(3_000);

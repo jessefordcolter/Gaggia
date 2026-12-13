@@ -3,6 +3,7 @@
 # build for a different target (see firmware/*/.cargo/config.toml).
 [workspace]
 members = [
+    "crates/control",
     "crates/drivers/ads1015",
     "crates/drivers/fg304",
     "crates/drivers/max6675",
