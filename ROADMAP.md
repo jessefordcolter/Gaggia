@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.23.2** |
+| Version | **1.23.3** |
 | Status | Active |
 | Date | 2026-12-12 |
 | Owner | Jesse Smith |
@@ -1173,7 +1173,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-063 | L-07 (over-temperature) acts on the boiler TC only; the bead TC is measurement-only (D-060) and never part of the safety path. Accepted 2026-12-10, owner decision | L-07 "either TC" wording (two boiler TCs, D-023) |
 | D-064 | L-10 (TC open) acts on the boiler TC only; an open or absent bead TC marks its reading invalid and never latches a fault. Accepted 2026-12-10, owner decision | L-10 "TC open" without a sensor named |
 | D-065 | Wetted path: threaded metal fittings pump → check valve → tee (relief valve, XDB401); **stock braided silicone hose tee → boiler**; food-grade silicone on the suction side; Toyox TSI-6 only for suction and atmospheric returns (1.0 MPa / ≤ 100 °C: below L-03, L-23 and boiler-side temperatures); stainless or plastic at the FG304 ports, no sealant into the pump; nothing new threads into the aluminium boiler. Accepted 2026-12-10, owner decision | D-021 (PTFE pressure line) |
-| D-066 | **Thermal backstop parts** (owner decision, 2026-12-10). One 184 °C / **15 A** thermal fuse in the common heater feed, on the stock bracket (there is one bracket and screw), high-temp crimps (D-026). Top port: a **170 °C, ≥ 16 A, manual-reset** cutout (§8.2 #17). Manual reset, never auto-reset: with no relay (D-062) an auto-reset cutout would cycle a stuck-SSR boiler like a thermostat and hide the fault. The KSD301 185 °C / 10 A in hand is not used in the heater feed (10 A < 11.5 A; trips at the fuse temperature) | D-060 cutout rating (185 °C in hand / 170 °C recommended); D-062 "if fitted" |
+| D-066 | **Thermal backstop parts** (owner decision, 2026-12-10). One 184 °C / **15 A** thermal fuse in the common heater feed, on the stock bracket on the boiler top: bolted directly to the boiler, in a small sleeve (owner, 2026-12-12; there is one bracket and screw), high-temp crimps (D-026). Where the stock machine had its fuse is not relied on (`gaggia-stock.md`). Top port: a **170 °C, ≥ 16 A, manual-reset** cutout (§8.2 #17). Manual reset, never auto-reset: with no relay (D-062) an auto-reset cutout would cycle a stuck-SSR boiler like a thermostat and hide the fault. The KSD301 185 °C / 10 A in hand is not used in the heater feed (10 A < 11.5 A; trips at the fuse temperature) | D-060 cutout rating (185 °C in hand / 170 °C recommended); D-062 "if fitted" |
 | D-067 | Solenoid RC snubber used as supplied (owner decision, 2026-12-10): C1 CBB22 0.1 µF 630 V DC film (not X2-marked), MOV 10D471K. It sits across the triac in series with the coil, so a shorted C1 holds the solenoid on rather than shorting the line. Upgrade path: 0.1 µF X2 ≥ 275 VAC (§8.2 #25) | §8.2 #25 "capacitor must be X2-class" |
 | D-068 | Pump speed (FG304 SPEED_IN) from a timer PWM through an RC low-pass filter, no DAC (owner decision, 2026-12-10). Full scale is 3.3 V, so speed tops out near 3100–3300 rpm (1000 rpm/V above 0.3 V; the filter resistor and the 162 kΩ input divide slightly); the owner does not need more. Pull-down on the PWM pin keeps the pump stopped through reset. The DAC module stays an upgrade for the full 300–5000 rpm range | D-014 drive (external DAC) |
 | D-069 | **Early teardown** (owner decision, 2026-12-10): the machine is disassembled now to find a leak above the group during brew, and stays apart until the new parts arrive. P3.5, P3.6 and P3.8 move to the teardown; the stock-baseline tasks (P3.1–P3.4, P3.7, V-10) wait for an owner decision: stock reassembly after the leak fix, or logging on the rebuilt machine. Any reassembly passes a cold leak test (P5.10 method) before heat | P3 assumption that the machine stays assembled and stock until shadow mode |
@@ -1301,6 +1301,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.23.3 | 2026-12-12 | D-066: the 184 °C / 15 A fuse stays, bolted directly to the boiler top in a small sleeve (owner). The stock fuse position (owner diagram vs V-09) is left unresolved and not relied on: the new build follows D-066. `gaggia-stock.md` notes it. |
 | 1.23.2 | 2026-12-12 | §3.7 lists the files already at the root and in `tools/`/`docs/`: `CLAUDE.md`, `rust-toolchain.toml`, `Cargo.lock`, `tools/check_decisions.py`, `docs/reorganization-report.md` (audit). |
 | 1.23.1 | 2026-12-12 | P0 closed after the completion audit (`_to_delete/` emptied by the owner); P1 is the current phase. P0 deliverables line follows D-072 (no ETAs); P8.3 line count; Current status. |
 | 1.23.0 | 2026-12-12 | D-075 supersedes D-074: one bench console (`tools/console`) for P2–P5 replaces the pressure tester, `rtt-log` and the separate loggers; P2.6 rewritten, go/no-go rows in P2 and P4; P3.1, P5.11, P5.12 use it. P4 renamed "Hydraulics bench check" and shrunk: first-pass loop tuning, P4.8 profile variants moved to P5.15. Layout, travel week, schedule labels. |

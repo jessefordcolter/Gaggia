@@ -8,6 +8,8 @@ Sources:
 
 The thermostat values below (184 / 145 / 107 °C) are the diagrams' nominal values. They are **not verified on this machine**: P3.8 records a 185 °C thermostat found in the steam circuit, and D-066 sets the mod's cutout. The as-found wiring (P3.6) is the authority for this machine once it is written.
 
+**Fuse position: unresolved, not relied on.** The diagrams put the 184 °C fuse (OverTemp) before the split, so it would cover the pump branch too; V-09 and D-066 put it in the common heater feed. The new build does not depend on which is right: it follows D-066 (fuse in the heater feed, bolted to the boiler top, plus the 170 °C manual-reset cutout). Owner, 2026-12-12.
+
 ## Circuit (stock)
 
 ![Stock wiring](../../hardware/schematics/stock-operation/0-wiring.png)
