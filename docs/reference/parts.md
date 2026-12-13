@@ -141,13 +141,15 @@ Source: `PSU/tsr1e_datasheet.pdf` (TSR 1E series, October 8, 2026).
 
 ## Espressif ESP32-C3 (on the Seeed XIAO ESP32-C3, D-010)
 
-Source: `ESP32/esp32-c3_datasheet_en.pdf` (ESP32-C3 Series Datasheet v2.5). Board facts: Seeed XIAO ESP32-C3 datasheet, p.5 *Hardware Overview* (owner screenshot 2026-12-13; the PDF is not on file).
+Sources: `ESP32/esp32-c3_datasheet_en.pdf` (ESP32-C3 Series Datasheet v2.5), `ESP32/esp32-c3_technical_reference_manual_en.pdf` (ESP32-C3 TRM v1.4), `ESP32/xiao-esp32c3-113991054.pdf` (Seeed industrial product datasheet, SKU 113991054, updated 2026-11-15).
 
 | Parameter | Value | Source |
 |---|---|---|
-| UARTs | UART0 and UART1; asynchronous up to **5 Mbps**; hardware (CTS/RTS) and software (XON/XOFF) flow control; GDMA access via UHCI0. Divider details are in the Technical Reference Manual (not on file) | [ESP32-C3 DS v2.5, §4.2.1.1, p.47] |
+| UARTs | UART0 and UART1; asynchronous up to **5 Mbps**; hardware (CTS/RTS) and software (XON/XOFF) flow control; GDMA access via UHCI0 | [ESP32-C3 DS v2.5, §4.2.1.1, p.47] |
+| UART clock | Core clock source selected by UART_SCLK_SEL: APB_CLK, RC_FAST_CLK or XTAL_CLK. Use APB_CLK or XTAL_CLK (crystal-derived), never RC_FAST_CLK (D-079) | [ESP32-C3 TRM v1.4, §26.4.1, p.551] |
+| UART baud rate | baud = f_source / (UART_CLKDIV + UART_CLKDIV_FRAG / 16); up to 5 Mbaud from 80 MHz. At 80 MHz: 1 Mbaud and 2 Mbaud exact, 115200 +0.001 %, 921600 −0.008 % | [ESP32-C3 TRM v1.4, §26.4.3.1, p.553]; errors computed |
 | UART pins | UART0 has fixed IO MUX pins U0TXD = GPIO21, U0RXD = GPIO20; UART0, and UART1 on any GPIO, can also be routed through the GPIO matrix. GPIO20/21 are "use with caution" (UART0 interface) | [ESP32-C3 DS v2.5, §2.3.4, p.23; Table 2-1 p.17; IO MUX table p.20] |
-| XIAO header | TX = GPIO21 (D6), RX = GPIO20 (D7) | Seeed XIAO ESP32-C3 datasheet p.5 (owner screenshot) |
+| XIAO header | TX = GPIO21 (D6), RX = GPIO20 (D7) | [XIAO ESP32-C3 datasheet, *Hardware Overview*, p.5] |
 | Boot messages | By default the ROM prints boot messages on **UART0** and USB Serial/JTAG during SPI boot; EFUSE_UART_PRINT_CONTROL and GPIO8 can disable UART0 printing | [ESP32-C3 DS v2.5, §3.2, Table 3-4, p.31–32] |
 | Power-up glitch | U0RXD (GPIO20): low-level output glitch, 5 ns typical | [ESP32-C3 DS v2.5, Table 2-2, p.18] |
 | Crystal (XIAO) | 40 MHz | [Measured 2026-12-10, espflash report; `docs/machine/technical-reference.md`] |
@@ -174,7 +176,6 @@ These parts need a datasheet (or a label photo) in `hardware/datasheets/` before
 |---|---|
 | ZGT-40DA SSR (control input range, load rating, leakage) | P2.5, heater; the 3–32 V input range in old notes is *unverified* |
 | DAC module (upgrade only, D-068) | V-04 |
-| Seeed XIAO ESP32-C3 board datasheet (chip datasheet is on file) | P2.7 |
 | RobotDyn AC dimmer (solenoid, D-059) | P2.5 |
 | SN74AHCT125N level shifter | RGB backlog only (D-076) |
 | Thermal fuse (15 A), manual-reset cutout (170 °C) | V-01, D-066 |

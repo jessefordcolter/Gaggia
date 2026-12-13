@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.26.0** |
+| Version | **1.26.1** |
 | Status | Active |
 | Date | 2026-12-13 |
 | Owner | Jesse Smith |
@@ -20,10 +20,10 @@
 
 - **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1 and P1.2 done 2026-12-13
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: V-19 pump speed cap derivation in `docs/machine/control-design.md` (owner review), then P1.3 safety supervisor; P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: V-19 review; choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-078 (2026-12-13)
+- **Next action:** Claude: V-19 pump speed cap derivation in `docs/machine/control-design.md` (owner review), then P1.3 safety supervisor; P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: V-19 review; choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-081 (2026-12-13): LEDs, units, no_std model, link UART, link CRC, overflow checks. ESP32-C3 datasheet, TRM and XIAO datasheet on file
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
-- **Blocked on:** P1.3 waits for the owner's V-19 review. Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075)
+- **Blocked on:** P1.3 waits for the owner's V-19 review. V-20 (Blackpill crystal) needed by P2.3. Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075)
 
 *Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
 
@@ -1326,6 +1326,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.26.1 | 2026-12-13 | Current status. ESP32-C3 TRM v1.4 and XIAO datasheet on file; UART clock and baud facts in `parts.md`. |
 | 1.26.0 | 2026-12-13 | D-080: link CRC Koopman 0xD175 (refines D-011's CRC-16). D-081: overflow checks in machine release builds (§4.5). P2.7: link-quality counters, error model decides CRC width. |
 | 1.25.0 | 2026-12-13 | D-079: link UART configuration (§3.5, P2.7). |
 | 1.24.2 | 2026-12-13 | V-20 opened: Blackpill HSE crystal (UART clock accuracy). ESP32-C3 datasheet v2.5 on file; UART facts in `parts.md`. |
