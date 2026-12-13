@@ -13,6 +13,9 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
 - **Jesse:** design, features, edge cases, acceptance (go/no-go), all physical and mains work. He decides; ask when a choice is his.
 - **Claude:** implementation, reviews, research, keeping docs current, all to the engineering standard (§4).
 - Jesse prefers: concise and direct, minimal complexity, offline-first. Explain the *why* behind structure, briefly.
+- **Code:** as simple as possible; human-readable first; commented; clear and professional. A macro is fine only with a comment saying what it takes and what it generates.
+- **Explaining:** use the proper engineering terms and teach them as they come up; correct a misunderstanding immediately.
+- **Approach:** get it running first, then make it faster and better. §5 safety items are never deferred.
 
 ## Hard rules
 
