@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.25.0** |
+| Version | **1.26.0** |
 | Status | Active |
 | Date | 2026-12-13 |
 | Owner | Jesse Smith |
@@ -394,7 +394,8 @@ Gaggia/                         ← git repository root
 │   ├── sim/                    ← scenario runner → CSV
 │   ├── console/                ← bench console: Mac browser over RTT, logs to CSV (D-075)
 │   ├── plot/                   ← plotting scripts
-│   └── check_decisions.py      ← §13 ↔ docs/decisions/ check (CI)
+│   ├── check_decisions.py      ← §13 ↔ docs/decisions/ check (CI)
+│   └── crc_hd.py               ← CRC Hamming distance by data-word length (D-080)
 ├── docs/
 │   ├── decisions/              ← D-### records
 │   ├── machine/                ← technical reference, electrical, plumbing, pinout, commissioning
@@ -462,6 +463,7 @@ Each subsystem has one technical reference (`docs/machine/technical-reference.md
 - **No dead code.** Unused code is removed before moving on. A planned feature is a roadmap item, not commented-out code.
 - **`unwrap`/`expect` only where impossibility is proven** and the proof is written in a comment; never on I/O in firmware.
 - **Errors are typed and surfaced.** No silently ignored `Result` (for example, a failed flash write must be reported).
+- **Integer overflow is never silent (D-081).** `firmware/machine` release builds keep `overflow-checks = true`: an unexpected overflow panics, and a panic resets the Blackpill to the safe state (§5.1 invariant 4). Where overflow is possible by design, use explicit `checked_` or `saturating_` arithmetic.
 - **CI gates `main`:** `cargo fmt --check`, `cargo clippy -D warnings`, host tests, sim scenarios, and a firmware build for each target.
 - **Commits** use prefixes: `feat(control):`, `fix(scale):`, `docs(roadmap):`, `test(drivers):`, `chore:`.
 - **Secrets are never committed** (public repository): Wi-Fi credentials, admin PIN or password, anything identifying the home. They go in the git-ignored `secrets.local.toml` (D-006).
@@ -707,7 +709,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P2.5 | Dummy-load tests: heater SSR switching a ~1.3 kW resistive load (kettle) for 30 min; solenoid triac module, with its added RC snubber (§8.2 #25), on the real solenoid coil: confirm full release when off |
 | P2.6 | **Bench console** `tools/console` (D-075): local browser page on the Mac over probe-rs RTT, against the real firmware or the sim-on-target. Shows every telemetry channel (auto-plotted), machine state, active faults, event log with MARK; CSV export. Commands (requests over an RTT down-channel, `bench` build only): STOP (always visible), pump speed, heater / solenoid / LED test outputs, start a service mode (P2.8, P2.9). Nothing per-feature; no styling work. `tools/plot` stays for offline analysis |
 | P2.9 | **Calibration service modes** (D-074, D-075), each storing its result in settings (§4.6): pressure zero at rest; gauge cross-check points (D-061); PWM→RPM sweep; flow-table capture (RPM × bar → mL/s against weighed output). Startable from the console and, except flow capture, locally on the machine |
-| P2.7 | ESP32-C3 bring-up: `firmware/coproc` (skeleton from P0.6) on hardware, UART link with `proto` at 115200, error-injection test, then 1 Mbaud with edges checked on the scope (D-079) |
+| P2.7 | ESP32-C3 bring-up: `firmware/coproc` (skeleton from P0.6) on hardware, UART link with `proto` at 115200; link-quality counters (CRC errors, framing errors, overruns) on both chips; error-injection test with a written error model, which decides CRC-16 vs CRC-32 (D-080); then 1 Mbaud with edges checked on the scope (D-079) |
 
 **Peripheral allocation (preliminary):**
 
@@ -1143,6 +1145,8 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-013 | Development order: host sim → sim-on-target → shadow mode → pump rig (hydraulics bench check, D-075) → single cutover | — |
 | D-014 | STM32F411 has no DAC; pump speed via external DAC *(drive superseded by D-068)* | "STM32 DAC sufficient" claim in old docs |
 | D-015 | Toolchain and Embassy updated to current in P0 | Embassy 0.1 / executor 0.6 |
+| D-080 | **Link CRC: 16-bit Koopman 0xD175** (owner decision, 2026-12-13; [record](docs/decisions/D-080.md)): poly 0xA2EB, init 0xFFFF, no reflection, xorout 0, check 0x9DB1. HD 6 for every request, reply and event (≤ 93-bit data words), HD 4 for telemetry; never worse than CCITT at our lengths. CRC-16 vs CRC-32 is settled with the P2.7 error model | D-011 "CRC-16" (unspecified; first coded as IBM-3740) |
+| D-081 | Integer overflow is never silent (owner decision, 2026-12-13): `firmware/machine` release builds keep overflow checks on, so an overflow panics and resets to the safe state (invariant 4) instead of feeding a wrong value to control; expected overflow uses `checked_`/`saturating_` arithmetic (§4.5) | Rust's default release behavior (silent wrap) |
 | D-079 | **Link UART configuration** (owner decision, 2026-12-13; [record](docs/decisions/D-079.md)): 8N1; 115200 for bring-up, 1 Mbaud after the P2.7 error-injection test; both chips on crystal clocks (Blackpill HSE, V-20); ESP32-C3 on UART1 away from the GPIO20/21 boot-log pins; OTA reflashing switches to 8E1 at a low rate with retries (AN2606); no hardware flow control | — |
 | D-077 | **Units and hardware boundaries** (owner decision, 2026-12-13; [record](docs/decisions/D-077.md)): canonical units live in `crates/units` (types and arithmetic only); each sensor's raw → physical conversion is one pure function in that sensor's crate and its boundary returns units; boundary traits (`Thermocouple`, `PressureSensor`, `Tacho`, `PumpSpeed`) in `crates/drivers/io`, plain I/O as typed `embedded-hal` pin wrappers (`HeaterSsr`, `Solenoid`, `Rocker`, `StatusLed`); readings and differences are separate types, absolute pressure only inside the saturation function | §4.1 trait list (`PressureAdc`, `HeaterOutput`, `Relay`) |
 | D-078 | **Plant model is `no_std`** (owner decision, 2026-12-13; [record](docs/decisions/D-078.md)): `crates/model` uses `core` + `libm`, so the same model runs on the host and on the Blackpill in `sim` builds (P2.3); it never ships in a production build, checked in CI | §3.5 "`crates/model`: `std`, must never ship in firmware" |
@@ -1322,6 +1326,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.26.0 | 2026-12-13 | D-080: link CRC Koopman 0xD175 (refines D-011's CRC-16). D-081: overflow checks in machine release builds (§4.5). P2.7: link-quality counters, error model decides CRC width. |
 | 1.25.0 | 2026-12-13 | D-079: link UART configuration (§3.5, P2.7). |
 | 1.24.2 | 2026-12-13 | V-20 opened: Blackpill HSE crystal (UART clock accuracy). ESP32-C3 datasheet v2.5 on file; UART facts in `parts.md`. |
 | 1.24.1 | 2026-12-13 | P1.1 (`crates/proto`) and P1.2 (`crates/units`) done; Current status. |
