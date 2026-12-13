@@ -8,5 +8,6 @@ members = [
     "crates/drivers/max6675",
     "crates/drivers/xdb401",
     "crates/proto",
+    "crates/units",
 ]
 resolver = "2"
