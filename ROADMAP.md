@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.24.2** |
+| Version | **1.25.0** |
 | Status | Active |
 | Date | 2026-12-13 |
 | Owner | Jesse Smith |
@@ -314,7 +314,7 @@ flowchart TB
 
 | Link | Transport | Format |
 |---|---|---|
-| Blackpill ↔ ESP32-C3 | USART1, PA9/PA10 *(also the STM32 ROM bootloader port, which enables OTA reflashing; confirmed V-07)* | `postcard` + COBS framing + CRC-16, versioned |
+| Blackpill ↔ ESP32-C3 | USART1, PA9/PA10 *(also the STM32 ROM bootloader port, which enables OTA reflashing; confirmed V-07)* ↔ ESP32-C3 UART1 (not GPIO20/21); 8N1, 115200 at bring-up, 1 Mbaud after P2.7; both ends on crystal clocks (D-079) | `postcard` + COBS framing + CRC-16, versioned |
 | ESP32-C3 ↔ GaggiaScale | BLE GATT, custom service | Weight notify at sample rate; tare/timer commands |
 | ESP32-C3 ↔ browser | HTTP + WebSocket on LAN, `gaggia.local` | JSON |
 | Blackpill ↔ Mac | SWD + defmt RTT | Telemetry stream → CSV (tools) |
@@ -707,7 +707,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P2.5 | Dummy-load tests: heater SSR switching a ~1.3 kW resistive load (kettle) for 30 min; solenoid triac module, with its added RC snubber (§8.2 #25), on the real solenoid coil: confirm full release when off |
 | P2.6 | **Bench console** `tools/console` (D-075): local browser page on the Mac over probe-rs RTT, against the real firmware or the sim-on-target. Shows every telemetry channel (auto-plotted), machine state, active faults, event log with MARK; CSV export. Commands (requests over an RTT down-channel, `bench` build only): STOP (always visible), pump speed, heater / solenoid / LED test outputs, start a service mode (P2.8, P2.9). Nothing per-feature; no styling work. `tools/plot` stays for offline analysis |
 | P2.9 | **Calibration service modes** (D-074, D-075), each storing its result in settings (§4.6): pressure zero at rest; gauge cross-check points (D-061); PWM→RPM sweep; flow-table capture (RPM × bar → mL/s against weighed output). Startable from the console and, except flow capture, locally on the machine |
-| P2.7 | ESP32-C3 bring-up: `firmware/coproc` (skeleton from P0.6) on hardware, UART link with `proto`, error-injection test |
+| P2.7 | ESP32-C3 bring-up: `firmware/coproc` (skeleton from P0.6) on hardware, UART link with `proto` at 115200, error-injection test, then 1 Mbaud with edges checked on the scope (D-079) |
 
 **Peripheral allocation (preliminary):**
 
@@ -1143,6 +1143,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-013 | Development order: host sim → sim-on-target → shadow mode → pump rig (hydraulics bench check, D-075) → single cutover | — |
 | D-014 | STM32F411 has no DAC; pump speed via external DAC *(drive superseded by D-068)* | "STM32 DAC sufficient" claim in old docs |
 | D-015 | Toolchain and Embassy updated to current in P0 | Embassy 0.1 / executor 0.6 |
+| D-079 | **Link UART configuration** (owner decision, 2026-12-13; [record](docs/decisions/D-079.md)): 8N1; 115200 for bring-up, 1 Mbaud after the P2.7 error-injection test; both chips on crystal clocks (Blackpill HSE, V-20); ESP32-C3 on UART1 away from the GPIO20/21 boot-log pins; OTA reflashing switches to 8E1 at a low rate with retries (AN2606); no hardware flow control | — |
 | D-077 | **Units and hardware boundaries** (owner decision, 2026-12-13; [record](docs/decisions/D-077.md)): canonical units live in `crates/units` (types and arithmetic only); each sensor's raw → physical conversion is one pure function in that sensor's crate and its boundary returns units; boundary traits (`Thermocouple`, `PressureSensor`, `Tacho`, `PumpSpeed`) in `crates/drivers/io`, plain I/O as typed `embedded-hal` pin wrappers (`HeaterSsr`, `Solenoid`, `Rocker`, `StatusLed`); readings and differences are separate types, absolute pressure only inside the saturation function | §4.1 trait list (`PressureAdc`, `HeaterOutput`, `Relay`) |
 | D-078 | **Plant model is `no_std`** (owner decision, 2026-12-13; [record](docs/decisions/D-078.md)): `crates/model` uses `core` + `libm`, so the same model runs on the host and on the Blackpill in `sim` builds (P2.3); it never ships in a production build, checked in CI | §3.5 "`crates/model`: `std`, must never ship in firmware" |
 | D-049 | Single cutover, no interim temperature-only install | — |
@@ -1321,6 +1322,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.25.0 | 2026-12-13 | D-079: link UART configuration (§3.5, P2.7). |
 | 1.24.2 | 2026-12-13 | V-20 opened: Blackpill HSE crystal (UART clock accuracy). ESP32-C3 datasheet v2.5 on file; UART facts in `parts.md`. |
 | 1.24.1 | 2026-12-13 | P1.1 (`crates/proto`) and P1.2 (`crates/units`) done; Current status. |
 | 1.24.0 | 2026-12-13 | P1 plan decisions (owner). D-076 supersedes D-030: three red on/off status LEDs, stock lamp behavior, Standby slow blink, fault blink codes (§3.6, §5.3, P2.1, P2.2, P2.4, §8 #12 and new #32, V-03, V-16, travel kit, RGB to backlog). D-077: `crates/units`, sensor conversion standard, boundary traits in `crates/drivers/io` (§3.5, §3.7, §4.1, P1.2, P2.2). D-078: `crates/model` is `no_std`, on-chip only in `sim` builds (§3.5, §3.7, P1.10). |
