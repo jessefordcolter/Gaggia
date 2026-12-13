@@ -7,6 +7,7 @@ The PDFs in this folder are third-party copyright, so they are **git-ignored** a
 | File | Document | Publisher | ID / revision |
 |---|---|---|---|
 | `MAX6675.pdf` | MAX6675 cold-junction-compensated K-thermocouple-to-digital converter | Maxim Integrated (Analog Devices) | 19-2235 Rev 3 |
+| `WS2812B.pdf` | WS2812B intelligent control LED | Worldsemi | No revision printed (Adafruit-hosted copy) |
 | `ads1015.pdf` | ADS1013/4/5 ultra-small 12-bit ADC | Texas Instruments | SBAS473C |
 | `Pump/fg-gear-pump-motor-unit-manual.pdf` | FG series pump-motor unit, instruction manual | Fluid-o-Tech | MANUAL - FG en - 04/16 Ed. |
 | `Pump/mg300-gear-pump-datasheet.pdf` | MG300 series mag-drive gear pump, datasheet | Fluid-o-Tech | 08/21 Ed. |

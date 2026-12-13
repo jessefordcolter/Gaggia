@@ -134,6 +134,18 @@ Source: `PSU/tsr1e_datasheet.pdf` (TSR 1E series, October 8, 2026).
 | Temperature | −40 to +85 °C; full load to 61 °C, then −4.17 %/K; case 105 °C max | [TSR 1E, p.1–2] |
 | Switching frequency | 520 kHz typ | [TSR 1E, p.2] |
 
+## Worldsemi WS2812B: addressable RGB LED (V-03)
+
+Source: `WS2812B.pdf` (Worldsemi; no revision printed, Adafruit-hosted copy).
+
+| Parameter | Value | Source |
+|---|---|---|
+| Supply VDD | +3.5 to +5.3 V (absolute maximum) | [WS2812B, p.2] |
+| Data input high VIH | ≥ 0.7 VDD (3.5 V at VDD = 5 V); VIL ≤ 0.3 VDD | [WS2812B, p.3] |
+| Data timing | 800 kbit/s; T0H 0.4 µs, T1H 0.8 µs, T0L 0.85 µs, T1L 0.45 µs (±150 ns); reset low > 50 µs | [WS2812B, p.3] |
+| Operating junction temperature | −25 to +80 °C; electrical characteristics given for TA −20 to +70 °C | [WS2812B, p.2–3] |
+| Full-white current | Not stated in this datasheet; ≈ 60 mA per LED used as the budget estimate (*unverified*) | — |
+
 ## Not yet on file
 
 These parts need a datasheet (or a label photo) in `hardware/datasheets/` before their numbers are used:
@@ -144,7 +156,6 @@ These parts need a datasheet (or a label photo) in `hardware/datasheets/` before
 | DAC module (upgrade only, D-068) | V-04 |
 | XIAO ESP32-C3 | P2.7 |
 | RobotDyn AC dimmer (solenoid, D-059) | P2.5 |
-| Addressable LEDs | V-03 |
 | SN74AHCT125N level shifter | P2 |
 | Thermal fuse (15 A), manual-reset cutout (170 °C) | V-01, D-066 |
 

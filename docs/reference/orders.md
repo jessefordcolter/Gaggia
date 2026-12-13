@@ -6,19 +6,19 @@ Built 2026-12-11 from §8.2 (roadmap v1.18.0). The docs record no supplier, link
 
 **Digi-Key order 2026-12-12 (D-071, #13, #15, #26–#31):** ≈ $59 parts + ≈ $12 tariff + $8.49 FedEx Ground + tax (cart estimate). Prices are the cart's unit prices.
 
-**Go/no-go (P0):** every row is *Ordered*, *In hand* or *Not needed*, and every *Ordered* row has an ETA.
+**Go/no-go (P0, D-072):** every row is *Ordered*, *In hand*, *Not needed*, *Optional* or *Deferred* by an owner decision with a needed-by date. ETAs are not tracked (owner, 2026-12-12); fill one in only when it matters to the schedule.
 
 | # | Part | Qty | Supplier | Link | Price | Status | Order date | ETA | Received | Flag |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Check valve, 316 SS, M×M 1/8" NPT | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
 | 2 | Needle valve | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-11 | 1/4" NPT; 1/4" → 1/8" NPT reducer in hand (owner) |
-| 3 | Inlet filter, sintered stainless | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | Record its micron rating (§8.2 asks for 10 µm) and check the barb fits the TSI-6 suction tube (6.3 mm ID) |
+| 3 | Inlet filter, sintered stainless | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | Micron rating unknown, accepted (owner, 2026-12-12); fitted to its barb |
 | 4 | Reference pressure gauge, 0–200 psi, 1/8" NPT | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
 | 5 | PTFE thread paste, NSF-61 | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
-| 6a | XDB401 adapter, 1/8" NPT M × G1/4 F | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | Needs an O-ring or bonded washer for the G1/4 face seal: check one came with it or with the sensor before P4.1 |
+| 6a | XDB401 adapter, 1/8" NPT M × G1/4 F | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | Seal held airtight at 12 bar (owner, 2026-12-12) |
 | 6 | Compression fittings | — | — | — | — | Not needed (D-065) | — | — | — | Braided-hose end adapters are identified in P3.8; a part may be needed then |
 | 6b | Spring hose clamps, SS, 11–13.5 mm | plenty (owner) | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
-| 7 | MAX6675 board | 1 in hand; 2 more to order | | | | **Not ordered** (owner, 2026-12-12) | | | | §8.2 needs 2 + 1 spare: boiler TC + bead TC (D-060). The one in hand covers P2 and boiler control; the second is needed for the bead TC by P3 (Dec 30) |
+| 7 | MAX6675 board | 2 ordered + 1 in hand | | | | Ordered | 2026-12-12 | | | Boiler TC + bead TC + spare (D-060) |
 | 8 | Bead K-type TC, 30 AWG, PTFE | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
 | 12 | 74AHCT125 level shifter | — | — | — | — | In hand (SN74AHCT125N ×6) | — | — | — | |
 | 13 | Buck converter 24 → 5 V: Traco TSR 1-2450E | 2 | Digi-Key | 1951-TSR1-2450E-ND | $3.76 ea | Ordered | 2026-12-12 | | | One spare (D-071) |
@@ -29,7 +29,7 @@ Built 2026-12-11 from §8.2 (roadmap v1.18.0). The docs record no supplier, link
 | 18 | Ceramic terminal blocks | **?** | | | | Ordered | 2026-12-10 | | | Qty and pole count not stated. Rest of the wiring kit in hand |
 | 19 | Perfboard, connectors, standoffs | — | — | — | — | In hand | — | — | — | |
 | 23 | *(optional)* Inch 60° thread-pitch gauge | 1 | | | | Not ordered (optional) | | | | |
-| 24 | Bottomless portafilter, 58 mm, Classic lugs | 1 | | | | **Ordering** (not confirmed) | | | | Needed only for dial-in |
+| 24 | Bottomless portafilter, 58 mm, Classic lugs | 1 | | | | *Optional* (owner, 2026-12-12) | | | | Not needed for P0; optional upgrade for dial-in |
 | 25 | RC snubber | — | — | — | — | In hand (generic) | — | — | — | Upgrade only: 0.1 µF X2 ≥ 275 VAC for C1 (D-067), not ordered |
 | 26 | PSU branch fuse T3.15A 250 VAC 5 × 20 mm: Bel 5HT 3.15-R | 5 | Digi-Key | 5923-5HT3.15-R-ND | $0.67 ea | Ordered | 2026-12-12 | | | Confirm time-lag marking on arrival (V-16) |
 | 27 | Fuse holder, inline 5 × 20 mm: Littelfuse 01500274Z | 2 | Digi-Key | F1468-ND | $4.00 ea | Ordered | 2026-12-12 | | | One spare |
