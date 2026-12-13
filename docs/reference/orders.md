@@ -10,16 +10,16 @@ Built 2026-12-11 from §8.2 (roadmap v1.18.0). The docs record no supplier, link
 
 | # | Part | Qty | Supplier | Link | Price | Status | Order date | ETA | Received | Flag |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Check valve, 316 SS, M×M 1/8" NPT | 1 | | | | Ordered | 2026-12-09 | | | |
+| 1 | Check valve, 316 SS, M×M 1/8" NPT | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
 | 2 | Needle valve | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-11 | 1/4" NPT; 1/4" → 1/8" NPT reducer in hand (owner) |
-| 3 | Inlet filter, 10 µm | 1 *(implied)* | | | | Ordered | 2026-12-09 | | | Barb size "to suit the suction tube" (TSI-6, 6.3 mm ID per #6b): confirm the ordered barb fits |
-| 4 | Reference pressure gauge, 0–200 psi, 1/8" NPT | 1 *(implied)* | | | | Ordered | 2026-12-09 | | | |
-| 5 | PTFE thread paste, NSF-61 | 1 *(implied)* | | | | Ordered | 2026-12-09 | | | |
-| 6a | XDB401 adapter, 1/8" NPT M × G1/4 F | 1 *(implied)* | | | | Ordered | 2026-12-09 | | | Needs an O-ring or bonded washer for the G1/4 face seal: confirm one comes with it or with the sensor |
+| 3 | Inlet filter, sintered stainless | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | Record its micron rating (§8.2 asks for 10 µm) and check the barb fits the TSI-6 suction tube (6.3 mm ID) |
+| 4 | Reference pressure gauge, 0–200 psi, 1/8" NPT | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
+| 5 | PTFE thread paste, NSF-61 | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
+| 6a | XDB401 adapter, 1/8" NPT M × G1/4 F | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | Needs an O-ring or bonded washer for the G1/4 face seal: check one came with it or with the sensor before P4.1 |
 | 6 | Compression fittings | — | — | — | — | Not needed (D-065) | — | — | — | Braided-hose end adapters are identified in P3.8; a part may be needed then |
-| 6b | Spring hose clamps, SS, 11–13.5 mm | **?** | | | | Ordered | 2026-12-09 | | | **Qty not stated**: count the TSI-6 joints on the rig (suction, returns) and check the pack covers them |
-| 7 | MAX6675 board | **?** | | | | Ordered | 2026-12-10 | | | **Qty not stated**: §8.2 asks for 2 + 1 spare in total; record how many are in hand + ordered |
-| 8 | Bead K-type TC, 30 AWG, PTFE | 1 | | | | Ordered | 2026-12-09 | | | |
+| 6b | Spring hose clamps, SS, 11–13.5 mm | plenty (owner) | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
+| 7 | MAX6675 board | 1 in hand; 2 more to order | | | | **Not ordered** (owner, 2026-12-12) | | | | §8.2 needs 2 + 1 spare: boiler TC + bead TC (D-060). The one in hand covers P2 and boiler control; the second is needed for the bead TC by P3 (Dec 30) |
+| 8 | Bead K-type TC, 30 AWG, PTFE | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
 | 12 | 74AHCT125 level shifter | — | — | — | — | In hand (SN74AHCT125N ×6) | — | — | — | |
 | 13 | Buck converter 24 → 5 V: Traco TSR 1-2450E | 2 | Digi-Key | 1951-TSR1-2450E-ND | $3.76 ea | Ordered | 2026-12-12 | | | One spare (D-071) |
 | 14 | Wear parts (Classic Pro) | 1 set | | | | **Deferred** (owner, 2026-12-11) | | | | No part numbers. Contents in §8.2 #14 (group gasket dropped 2026-12-11). Needed by P5.6a (Jan 5); no longer blocks the reassembly. The steam wand O-ring needs the joint's size and material |

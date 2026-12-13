@@ -18,7 +18,6 @@ Limits, divider values, wiring rules and pass criteria live in `ROADMAP.md`; thi
 | Digilent Analog Discovery 3 | Protocol decode (SPI, I²C, UART), DC/waveform source for driver tests, network analyzer |
 | Siglent SPD1168X | Bench supply; 16 V max (owner notes), so it cannot run the FG304 (under-voltage stop, `parts.md`) |
 | Tacklife MDC01 | Bench supply, second; ripple measured 2026-12-12 (P0.9, below) |
-| WX-DC2412S (24 V 4 A / 5 V 1 A) | Candidate machine supply; **fails V-15** (2026-12-12). Ripple measured 2026-12-12 (P0.9, below) |
 | Multimeter (Fluke 107) | DC reference for the AD3 source and pump speed voltage checks |
 | Probes | Siglent PP510 ×1, P6100 ×2; all compensated on the scope's CAL output, 2026-06-09 |
 
@@ -49,16 +48,16 @@ Limits, divider values, wiring rules and pass criteria live in `ROADMAP.md`; thi
 #### Method (use for every supply, so results compare)
 
 1. Probe check: clip the probe tip to its own ground lead, same settings as step 4, and record Pk-Pk. This is the noise floor; a supply reading near it means "below what this setup can see".
-2. Supply at **5.00 V** (WX-DC2412S: its fixed 5 V output). Load: **100 Ω, ≥ 0.5 W** across the output terminals (≈ 50 mA, 0.25 W).
+2. Supply at **5.00 V** (a fixed-output supply: its 5 V output). Load: **100 Ω, ≥ 0.5 W** across the output terminals (≈ 50 mA, 0.25 W).
 3. Probe at the output terminals (not at the end of the test leads), shortest ground.
 4. Scope: probe and channel 1×, **AC** coupling, **20 MHz bandwidth limit**, 10 mV/div, **1 ms/div**, Auto trigger. Pk-Pk and RMS. This catches mains-frequency and slow ripple.
 5. Same, at **10 µs/div**, Normal trigger on the channel, level near 0. This catches the switching frequency: measure the spike spacing with the X cursors (frequency = 1 ÷ spacing). The Freq counter misreads spiky signals; record its reading only as a note.
 6. Record the rows below: value, conditions, date, instrument (rules at the top of this file).
-7. **24 V rail (WX-DC2412S only):** repeat steps 3–5 with a **1 kΩ, ≥ 2 W** load (24 mA, 0.58 W). That figure compares only with itself; the 5 V row is the one that compares across supplies.
+7. **24 V rail (a 24 V supply only):** repeat steps 3–5 with a **1 kΩ, ≥ 2 W** load (24 mA, 0.58 W). That figure compares only with itself; the 5 V row is the one that compares across supplies.
 
 **Verdict:** no numeric ripple budget for the analog chain (XDB401 + ADS1015) is set yet. Until one is, compare supplies to each other and to their own datasheet ripple spec (cite the page; no datasheet on file for the Tacklife or the WX-DC2412S yet, `parts.md`).
 
-**Mains:** the WX-DC2412S needs a mains connection to test. That wiring is the owner's (§0.3) and is not described here.
+**Mains:** a mains-powered supply needs a mains connection to test. That wiring is the owner's (§0.3) and is not described here.
 
 #### Results
 
@@ -86,7 +85,7 @@ Limits, divider values, wiring rules and pass criteria live in `ROADMAP.md`; thi
 - **The 2.76 ms bursts:** the worksheet called them "not mains", but 362 Hz is within cursor error of 360 Hz (3 × the 120 Hz rectified ripple), so a mains link is not ruled out. Cause not established; moot if the unit is replaced.
 - **The 2026-06-09 SPD1168X record** (72 mVpp at ≈ 72 MHz, no BW limit) was ground-lead pickup, as suspected: on this method the same supply reads 2.8 mVpp.
 
-**Radiated pickup (WX-DC2412S):** the open board radiates 50 mVpp / 2.5 mV RMS into a shorted probe held near it.
+**Radiated pickup (WX-DC2412S, retired after V-15):** the open board radiates 50 mVpp / 2.5 mV RMS into a shorted probe held near it.
 
 **History, kept for the record.** SPD1168X 2026-06-09: 72 mVpp, 16.26 mV RMS, AC coupled, 6.2 Ω load, noise at ≈ 72 MHz; no low-frequency ripple at 2 mV/div. Not recorded: output voltage, probe factor, bandwidth limit, ground lead. Source: owner's bench notes (retired in P0.1). Tacklife MDC01 2026-06-09 (partial): no low-frequency ripple at 2 mV/div. Both superseded by the 2026-12-12 session.
 
@@ -102,7 +101,7 @@ The §9 checks that need no new parts and can't be closed from documents. Status
 | V-03 LED model | Eyes, magnifier | Read the text printed on the strip or reel (e.g. "WS2812B", "SK6812", "5V", LEDs/m); count the pads on one LED package; photograph both. Note the order listing name if you have it | A chip family name and a supply voltage | Model → V-03; Claude then finds the datasheet (data-in high threshold, temperature rating) |
 | V-08 antenna (if the XIAO ESP32-C3 is kept, decided at P2 start) | Magnifier | Look for a PCB or ceramic antenna on the board, and for a 0 Ω resistor or solder pads near the U.FL connector marked for antenna selection; photograph the area | Either "U.FL only" (closes V-08) or the bridge position | Photo + finding → V-08 |
 | V-09 cause of prior fuse failures | Eyes, camera; multimeter | Teardown (machine unplugged, D-069). Photograph the fuse in place before touching it. Look for: browned or brittle insulation near the fuse or thermostats, discoloured or loose crimp terminals, the fuse body not pressed against its bracket. Continuity check from P3.8 (fuse between thermostat wire and element splice) | Undersizing already explains it (11.0 A through a 10 A part, V-01); this looks for a second cause such as a heating crimp | Photos + notes → V-09 and P3.8 |
-| V-05 supplies | — | Confirm the list above (SPD1168X, Tacklife MDC01, WX-DC2412S) is every supply you have | Yes / add the missing one | → V-05 |
+| V-05 supplies *(✅ done 2026-12-12: SPD1168X and Tacklife MDC01 on the bench; machine supply per D-071)* | — | Confirm the bench supplies above are every supply you have | Yes / add the missing one | → V-05 |
 
 ## Setups for driver verification (P2.4)
 
