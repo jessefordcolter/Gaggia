@@ -1,0 +1,104 @@
+# Machine control design
+
+Models, tuning rationale and the derivation behind every control constant (§4.2). Sections are added as each one is derived. A value here becomes normative only when `ROADMAP.md` §5.2 or a decision adopts it.
+
+---
+
+## Pump speed cap (V-19)
+
+**Status:** derivation, 2026-12-13. **Awaiting owner review; not adopted.** If adopted, it becomes L-24 through §0.2.
+
+**Question:** what is the highest pump speed normal brewing can need, and what does capping the speed there protect against, especially if the pressure reading fails low (the sensor reads less than the true pressure, so L-01 and L-02 never act)?
+
+### Sources
+
+| Fact | Value | Source |
+|---|---|---|
+| Flow vs pressure, water 1 cP at 20 °C | MG304 curves at 1450, 1725, 2900, 3450 rpm (curve A) | [MG300 datasheet, p.2] |
+| Shaft torque vs pressure, water | MG304 curve F: ≈ 12–15 mNm at 0 bar, ≈ 80–95 mNm at 9 bar | [MG300 datasheet, p.2] |
+| Nominal torque | 100 mNm at 3500 rpm | [FG304 manual, p.1] |
+| Displacement, nominal | 0.3 mL/rev | [MG300 datasheet, p.4] |
+| Speed range of our drive | ≈ 3100–3300 rpm maximum (PWM + RC filter, 3.3 V full scale) | D-068 |
+| Limits in force | L-01 10.0 bar clamp · L-02 > 10.8 bar fault · L-03 relief 11.0 ± 0.3 bar · L-04 12 bar pump maximum | §5.2 |
+| Water viscosity | 1.519 cP at 5 °C · 1.002 at 20 °C · 0.719 at 35 °C | physical property (IAPWS, as tabulated in the CRC Handbook) |
+
+The FG304 is the MG304 pump head on the FG motor and driver [FG304 manual, p.1; §8.1], so the MG304 curves apply.
+
+### 1. Pump model
+
+A gear pump moves a fixed volume per revolution, minus **slip**: water leaking back from the outlet to the inlet through the gear clearances. Slip grows with pressure. Fitting the datasheet points gives
+
+  **Q = 0.359 · n − 129 − 59.5 · P**  (Q in mL/min, n in rpm, P in bar gauge, water at 20 °C)
+
+- **Slip is about 1 mL/s per bar.** At 9 bar the pump leaks about 9 mL/s back to its own inlet, several times the flow of a shot. That's what sets the speeds below.
+- 0.359 is a fitted slope, not the displacement. The free-flow points (0 bar) give 0.28–0.31 mL/rev, matching the nominal 0.3.
+- **Fit error:** residuals up to ±35 mL/min, about ±100 rpm or ±0.6 bar. Good enough for a limit's first value; the P4.6 flow table replaces it.
+- **Viscosity:** leakage through a thin gap is laminar, so slip scales with 1/viscosity. Cold water slips less (needs less speed, dead-heads higher); warm water slips more. The datasheet's curve family (A to E) shows the same trend. The pump draws from the reservoir, so its inlet is at reservoir temperature.
+- **Wear** opens the clearances and raises slip. That needs more speed for the same shot, which the margin below has to cover.
+
+Reproduce with `python3 -I tools/pump_slip.py`.
+
+### 2. What brewing needs
+
+Speed needed, inlet water at 20 °C:
+
+| bar \ mL/s | 1 | 2 | 3 | 4 | 6 | 8 |
+|---|---|---|---|---|---|---|
+| 2 | 858 | 1026 | 1193 | 1360 | 1695 | 2029 |
+| 6 | 1522 | 1690 | 1857 | 2024 | 2359 | 2693 |
+| 9 | 2020 | 2188 | 2355 | 2522 | 2857 | 3191 |
+| 10 | 2186 | 2353 | 2521 | 2688 | 3023 | 3357 |
+
+Speed needed for 9 bar at 2 mL/s, by inlet water temperature: 1679 rpm (5 °C), 2188 (20 °C), 2572 (30 °C), 2775 (35 °C).
+
+**Proposed brewing envelope (owner decision):** up to 10 bar (L-01) at 3 mL/s with 20 °C inlet water. That covers a fast 9 bar shot (≈ 2 mL/s) with room to spare, a 6 bar "turbo" shot at 6 mL/s, and pre-infusion fill at 2 bar up to 8 mL/s. It needs **2521 rpm**.
+
+### 3. What a speed cap can and cannot do
+
+**Dead-head pressure** is what the pump builds against a fully blocked outlet: the pressure at which slip equals everything the gears move. It's the most a given speed can reach.
+
+| Speed (rpm) | Dead-head, 5 °C inlet | 20 °C | 35 °C | Flow through the relief valve at 11 bar, 5 °C inlet |
+|---|---|---|---|---|
+| 2200 | 16.8 bar | 11.1 bar | 8.0 bar | 3.8 mL/s |
+| 2600 | 20.5 | 13.5 | 9.7 | 6.2 |
+| 2800 | 22.3 | 14.7 | 10.6 | 7.4 |
+| 3000 | 24.1 | 15.9 | 11.4 | 8.6 |
+| 3300 (D-068 maximum) | 26.9 | 17.7 | 12.7 | 10.4 |
+
+**The cap cannot hold the pressure down on its own.** Any speed fast enough to brew at 9 bar with 20 °C water dead-heads above L-04 (12 bar) with cold water. No single speed is both high enough to brew and low enough to be safe. So when the pressure reading fails low, **the relief valve (L-03) stays the only layer that limits pressure without the sensor**. The cap doesn't replace it; it bounds the job the relief valve has to do.
+
+What the cap does do:
+
+1. **Bounds command errors.** A bug, a corrupted setting or a runaway controller in `crates/control` can't command more than the cap. It's a clamp in the safety supervisor, below the controllers, like L-01.
+2. **Bounds the relief valve's flow** when the reading fails low and the controller winds up. The valve opens at 11.0 bar, but a spring valve needs extra pressure above its opening point to pass more flow. The cap sets the worst flow it must pass: **7.4 mL/s at 2800 rpm with 5 °C water**, against 10.4 mL/s with no cap.
+3. **Bounds free flow** if the portafilter is off: 2800 rpm at 0 bar is about 14.6 mL/s, against 17.6 mL/s at the D-068 maximum.
+
+### 4. Recommendation
+
+- **L-24 (proposed): pump speed command clamp, 2800 rpm** *(tune P4)*. This is the envelope speed (2521 rpm) plus 10 % for fit error and wear, rounded up. It sits below the D-068 hardware maximum, so the clamp, not the hardware, sets the limit. It still brews 9 bar at 2 mL/s with inlet water up to 35 °C. Action: clamp, applied in the safety supervisor to every speed command. No fault: a command above the cap is clipped, not latched.
+- **Re-derive at P4.6** from the measured flow table (rpm × bar → mL/s), and lower the cap if the real pump slips less than the datasheet curve.
+- **No tacho overspeed fault for now.** It would catch a PWM or driver fault running the pump above its command. The relief valve already covers the pressure consequence, and it adds a fault code and a test. Revisit if P4 shows the speed input running high.
+
+### 5. Findings beyond V-19
+
+These came out of the same curves and change earlier estimates:
+
+1. **V-18's premise is wrong at brewing pressure.** It estimated a typical shot at 330–430 rpm from displacement alone, ignoring slip. At 9 bar a shot runs at about 2000–2500 rpm. Extrapolated below the datasheet's lowest curve (1450 rpm), the model gives almost no flow under about 400 rpm even at 0 bar, so low speed matters mainly for starting and stopping. V-18 stays open (it's a measurement), but it's no longer a brewing concern.
+2. **V-17's current estimate is too low.** The datasheet torque at 9 bar is about 80–95 mNm, close to the 100 mNm nominal. At 2200 rpm that's about 20 W of shaft power, so at least 0.8 A from 24 V before motor and driver losses (efficiency isn't published). The 0.3–0.6 A figure (V-17) and D-071's 0.5–0.9 A were estimates; expect roughly 1–1.5 A at 9 bar. That's still under the 2.5 A continuous rating and the IRM-90's output, so D-071's choice stands; P4.10 measures it.
+3. **Warm inlet water costs speed fast.** At 35 °C the 9 bar, 2 mL/s shot needs 2775 rpm; at 55 °C (L-21's limit) slip is about double and 9 bar at 2 mL/s needs ≈ 3660 rpm, above the D-068 maximum. If the reservoir warms up over a session, the pump may not reach 9 bar at full flow. Measure the reservoir temperature first (proposed V-22) before changing anything.
+4. **The relief valve's flow capacity isn't known.** L-03 gives its opening pressure (11.0 ± 0.3 bar). The pressure at which it passes the cap's worst-case flow (7.4 mL/s) isn't on file. It must stay at or below L-04 (12 bar) (proposed V-21).
+5. **Possible future second pressure layer:** pump torque is close to proportional to pressure (curve F). Measuring the pump's 24 V supply current would give a pressure estimate independent of the XDB401. That would close the "sensor fails low" gap. It's a hardware change; for the backlog, not v1.
+
+### 6. Owner decisions
+
+1. **Brewing envelope:** 10 bar at 3 mL/s with 20 °C inlet water. *Recommended: yes.*
+2. **L-24 = 2800 rpm speed command clamp, tuned at P4.6.** *Recommended: yes.*
+3. **V-21** (relief-valve pressure at full cap flow) and **V-22** (reservoir temperature over a session) added to §9 as P4 checks. *Recommended: yes.* V-21 needs flow through the relief valve above the L-23 self-test cap of 11.6 bar, so it's a rig test with the reference gauge, not the firmware self-test.
+4. **Tacho overspeed fault:** not now. *Recommended: agree.*
+
+### How to re-derive
+
+1. Replace `DATASHEET_POINTS` in `tools/pump_slip.py` with the P4.6 measurements (rpm, bar, mL/min; inlet water temperature noted).
+2. Run it. Read the speed the agreed envelope needs from the table, add 10 %, round up to the next 100 rpm.
+3. Check the relief-valve flow at that speed with the coldest expected inlet water against V-21's result.
+4. Change L-24 in §5.2 through §0.2, then the constant in `crates/control`.
