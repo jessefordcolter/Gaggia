@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.23.3** |
+| Version | **1.23.4** |
 | Status | Active |
 | Date | 2026-12-12 |
 | Owner | Jesse Smith |
@@ -909,6 +909,7 @@ flowchart LR
 | P8.7 | One-OLED UI details | Stretch |
 | P8.8 | BLE GATT service; ESP32-C3 central; weight relayed to the Blackpill | Stretch |
 | P8.9 | Stop-at-weight: predictive cut-off using measured drip lead time | Stretch |
+| P8.10 | Bring the existing firmware to §4: a written proof for every `unwrap`/`expect`, or remove it (`runner/src/persist.rs`, spawns in `runner/src/main.rs`); no ignored `Result` (display flush, input queue, ADC park, `ui.rs` text writes; the flash write is P8.1) | Required |
 
 | Go/no-go | Target |
 |---|---|
@@ -1301,6 +1302,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.23.4 | 2026-12-12 | P8.10: bring the GaggiaScale firmware to §4 (unwrap proofs, no ignored `Result`); found by the P0 audit. |
 | 1.23.3 | 2026-12-12 | D-066: the 184 °C / 15 A fuse stays, bolted directly to the boiler top in a small sleeve (owner). The stock fuse position (owner diagram vs V-09) is left unresolved and not relied on: the new build follows D-066. `gaggia-stock.md` notes it. |
 | 1.23.2 | 2026-12-12 | §3.7 lists the files already at the root and in `tools/`/`docs/`: `CLAUDE.md`, `rust-toolchain.toml`, `Cargo.lock`, `tools/check_decisions.py`, `docs/reorganization-report.md` (audit). |
 | 1.23.1 | 2026-12-12 | P0 closed after the completion audit (`_to_delete/` emptied by the owner); P1 is the current phase. P0 deliverables line follows D-072 (no ETAs); P8.3 line count; Current status. |
