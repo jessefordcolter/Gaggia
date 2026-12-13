@@ -79,7 +79,8 @@ pub struct Demand {
 }
 
 /// Sensor readings this step, in canonical units. `None` is an invalid
-/// reading.
+/// reading; so is a non-finite value (NaN or infinity), which the supervisor
+/// treats exactly like `None`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Readings {
     /// Boiler TC; `None` when the MAX6675 reports it open (L-10).
@@ -241,6 +242,10 @@ impl Supervisor {
     /// The supervisor's own conditions: those present now, and those that
     /// have lasted long enough to latch.
     fn observe(&mut self, now: Instant, readings: &Readings) -> (FaultSet, FaultSet) {
+        // A non-finite value is no reading at all.
+        let boiler = readings.boiler.filter(|t| t.get().is_finite());
+        let pressure = readings.pressure.filter(|p| p.get().is_finite());
+
         let mut present = FaultSet::EMPTY;
         let mut trip = FaultSet::EMPTY;
         let mut both = |fault| {
@@ -249,7 +254,7 @@ impl Supervisor {
         };
 
         // L-10 and L-07: immediate.
-        match readings.boiler {
+        match boiler {
             None => both(FaultCode::TcOpen),
             Some(t) if t > OVER_TEMPERATURE => both(FaultCode::OverTemperature),
             Some(_) => {}
@@ -271,7 +276,7 @@ impl Supervisor {
         // unreadable sample says nothing about the pressure, so it neither
         // starts nor ends an over-pressure window: a reading that flickers
         // between over-pressure and unreadable still latches F06.
-        match readings.pressure {
+        match pressure {
             None => {
                 let since = *self.pressure_invalid_since.get_or_insert(now);
                 present.insert(FaultCode::PressureSensor);
@@ -349,7 +354,7 @@ impl Supervisor {
         let heater = !faulted
             && permit.heat
             && demand.heater
-            && matches!(readings.boiler, Some(t) if t < BOILER_TEMPERATURE_CAP);
+            && matches!(readings.boiler, Some(t) if t.get().is_finite() && t < BOILER_TEMPERATURE_CAP);
 
         // Invariant 2, and L-24 (D-082). A NaN limit or speed stops the pump.
         let pump = if faulted

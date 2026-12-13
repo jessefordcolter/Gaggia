@@ -229,6 +229,49 @@ fn an_unreadable_sample_does_not_restart_the_over_pressure_window() {
 }
 
 #[test]
+fn a_non_finite_pressure_reading_latches_f11_after_100_ms() {
+    for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let mut sup = Supervisor::new();
+        let bad = |now| {
+            let mut i = brewing(now);
+            i.readings.pressure = Some(Bar::new(value));
+            i
+        };
+        for (ms, step) in run(&mut sup, 0, 100, bad) {
+            if ms < 100 {
+                assert!(
+                    step.newly_latched.is_empty(),
+                    "{value}: latched early at {ms} ms"
+                );
+            } else {
+                assert_eq!(
+                    step.newly_latched,
+                    FaultSet::of(FaultCode::PressureSensor),
+                    "{value}"
+                );
+                assert_safe(step);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_non_finite_boiler_reading_latches_f03_and_cuts_outputs_in_the_same_step() {
+    for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let mut sup = Supervisor::new();
+        let mut inputs = brewing(at(0));
+        inputs.readings.boiler = Some(Celsius::new(value));
+        let step = sup.step(at(0), &inputs);
+        assert_eq!(
+            step.newly_latched,
+            FaultSet::of(FaultCode::TcOpen),
+            "{value}"
+        );
+        assert_safe(step);
+    }
+}
+
+#[test]
 fn invalid_pressure_latches_f11_after_100_ms() {
     let mut sup = Supervisor::new();
     let invalid = |now| {
