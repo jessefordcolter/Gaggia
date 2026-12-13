@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.23.4** |
+| Version | **1.23.5** |
 | Status | Active |
 | Date | 2026-12-12 |
 | Owner | Jesse Smith |
@@ -245,7 +245,7 @@ flowchart LR
   PSW --> TF["Thermal backstop (D-062)<br/>170 °C manual-reset cutout (D-066)<br/>+ 184 °C / 15 A thermal fuse, one-shot"]
   TF --> HSSR["Heater SSR<br/>ZGT-40DA + heatsink"]
   HSSR --> HTR["Boiler heater<br/>≈ 1.3 kW"]
-  PSW --> SSSR["Solenoid switch<br/>RobotDyn triac module, on/off"]
+  PSW --> SSSR["Solenoid switch<br/>RobotDyn triac module, on/off<br/>+ RC snubber (D-067)"]
   SSSR --> SOL["3-way solenoid"]
   PSW --> PF["PSU branch fuse<br/>T3.15A time-lag, on Line"]
   PF --> PSU["24 V PSU IRM-90-24ST<br/>potted, Class II (D-071)"]
@@ -1302,6 +1302,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.23.5 | 2026-12-12 | §3.3 diagram: the solenoid switch shows its RC snubber (D-067); no wiring change (owner approved, audit fix). |
 | 1.23.4 | 2026-12-12 | P8.10: bring the GaggiaScale firmware to §4 (unwrap proofs, no ignored `Result`); found by the P0 audit. |
 | 1.23.3 | 2026-12-12 | D-066: the 184 °C / 15 A fuse stays, bolted directly to the boiler top in a small sleeve (owner). The stock fuse position (owner diagram vs V-09) is left unresolved and not relied on: the new build follows D-066. `gaggia-stock.md` notes it. |
 | 1.23.2 | 2026-12-12 | §3.7 lists the files already at the root and in `tools/`/`docs/`: `CLAUDE.md`, `rust-toolchain.toml`, `Cargo.lock`, `tools/check_decisions.py`, `docs/reorganization-report.md` (audit). |
