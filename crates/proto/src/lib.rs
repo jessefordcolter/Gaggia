@@ -21,5 +21,10 @@
 #![forbid(unsafe_code)]
 
 mod frame;
+mod message;
 
 pub use frame::{encode, DecodeError, EncodeError, FrameReader, MAX_PAYLOAD, MAX_WIRE, VERSION};
+pub use message::{
+    Event, FaultCode, FromMachine, MachineState, Outcome, ProfileId, RefusalReason, Request,
+    Telemetry, ToMachine,
+};

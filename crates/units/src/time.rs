@@ -11,6 +11,7 @@ const MS_PER_S: f32 = 1000.0;
 ///
 /// `u64` wraps after about 584 million years.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Instant(u64);
 
 impl Instant {
@@ -27,6 +28,7 @@ impl Instant {
 
 /// A duration, ms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Millis(u64);
 
 impl Millis {
