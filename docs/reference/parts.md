@@ -158,6 +158,12 @@ These parts need a datasheet (or a label photo) in `hardware/datasheets/` before
 | RobotDyn AC dimmer (solenoid, D-059) | P2.5 |
 | SN74AHCT125N level shifter | P2 |
 | Thermal fuse (15 A), manual-reset cutout (170 °C) | V-01, D-066 |
+| P6KE33A TVS (standoff and clamp voltages quoted in D-071) | D-071, P4 |
+| 1N5819 Schottky (hold-up diode) | D-071, P2 |
+| Panasonic EEU-FR1H102B 1000 µF 50 V | D-071, P2 |
+| Laird 28C0236-0EW-10 ferrite bead | D-071, P2 |
+| Bel 5HT 3.15-R fuse (time-lag marking) | D-071, V-16 |
+| Littelfuse 01500274Z fuse holder (lead temperature rating) | D-071, P5 |
 
 ## Thread register (D-057)
 
