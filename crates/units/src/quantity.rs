@@ -160,6 +160,13 @@ quantity!(
 );
 linear!(Grams);
 
+quantity!(
+    /// A pump shaft speed, revolutions per minute (FG304 command and tacho).
+    Rpm,
+    "rpm"
+);
+linear!(Rpm);
+
 /// A flow kept up for a duration is a volume.
 impl Mul<Millis> for MlPerSec {
     type Output = Millilitres;
@@ -243,6 +250,13 @@ mod tests {
             MlPerSec::new(2.0) * Millis::from_millis(0),
             Millilitres::new(0.0)
         );
+    }
+
+    #[test]
+    fn pump_speeds_compare_and_scale() {
+        // L-24 shape: a command compares with a cap.
+        assert!(Rpm::new(3000.0) > Rpm::new(2800.0));
+        assert_eq!(Rpm::new(1400.0) * 2.0, Rpm::new(2800.0));
     }
 
     #[test]

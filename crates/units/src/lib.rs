@@ -9,6 +9,7 @@
 //! | Volume, mL | [`Millilitres`] | (same type) |
 //! | Flow, mL/s | [`MlPerSec`] | (same type) |
 //! | Mass, g | [`Grams`] | (same type) |
+//! | Pump speed, rpm | [`Rpm`] | (same type) |
 //! | Time, ms | [`Instant`] (since boot) | [`Millis`] |
 //!
 //! # Rules
@@ -93,5 +94,5 @@
 mod quantity;
 mod time;
 
-pub use quantity::{Bar, BarDelta, Celsius, CelsiusDelta, Grams, Millilitres, MlPerSec};
+pub use quantity::{Bar, BarDelta, Celsius, CelsiusDelta, Grams, Millilitres, MlPerSec, Rpm};
 pub use time::{Instant, Millis};
