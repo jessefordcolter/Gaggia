@@ -1,10 +1,22 @@
 //! Physical quantities as `f32` newtypes.
+//!
+//! Three small macros write the repetitive code. Each one only generates
+//! standard trait impls; read the comment above it to know exactly what a
+//! call produces.
 
 use core::ops::{Add, Mul, Neg, Sub};
 
 use crate::Millis;
 
-/// Declares an `f32` newtype with its constructor and accessor.
+/// Declares one quantity type.
+///
+/// In: doc comments, the type name, and the unit as a string, e.g.
+/// `quantity!(/// A temperature reading, °C. Celsius, "°C")`.
+///
+/// Out: `pub struct Celsius(f32)` deriving `Debug, Clone, Copy, PartialEq,
+/// PartialOrd` (and serde behind the `serde` feature), plus
+/// `const fn new(f32) -> Celsius` and `const fn get(self) -> f32`.
+/// No arithmetic: that comes from `linear!` or `affine!`.
 macro_rules! quantity {
     ($(#[$doc:meta])* $name:ident, $unit:literal) => {
         $(#[$doc])*
@@ -26,7 +38,14 @@ macro_rules! quantity {
     };
 }
 
-/// A quantity with a true zero: adds, subtracts, negates and scales.
+/// Arithmetic for a quantity with a true zero (volume, flow, mass, and
+/// every difference type).
+///
+/// In: a type declared by `quantity!`, e.g. `linear!(Grams)`.
+///
+/// Out: `Grams + Grams -> Grams`, `Grams - Grams -> Grams`, `-Grams ->
+/// Grams`, `Grams * f32 -> Grams`. Nothing else: no division, no mixing
+/// with other types.
 macro_rules! linear {
     ($name:ident) => {
         impl Add for $name {
@@ -59,8 +78,16 @@ macro_rules! linear {
     };
 }
 
-/// A reading on a scale with an arbitrary zero, and its difference type.
-/// Readings subtract to a difference and move by a difference; nothing else.
+/// Arithmetic for a reading on a scale with an arbitrary zero (°C, gauge
+/// bar) and its difference type.
+///
+/// In: the reading type and its difference type, both declared by
+/// `quantity!`, e.g. `affine!(Celsius, CelsiusDelta)`.
+///
+/// Out: `Celsius - Celsius -> CelsiusDelta`, `Celsius + CelsiusDelta ->
+/// Celsius`, `Celsius - CelsiusDelta -> Celsius`, and `linear!` for
+/// `CelsiusDelta`. Readings get nothing else: no `Celsius + Celsius`, no
+/// scaling (the compile_fail examples in the crate docs prove it).
 macro_rules! affine {
     ($reading:ident, $delta:ident) => {
         impl Sub for $reading {
