@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.21.0** |
+| Version | **1.21.1** |
 | Status | Active |
 | Date | 2026-12-12 |
 | Owner | Jesse Smith |
@@ -1082,6 +1082,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | GaggiaScale auto-start timer on first drip | Backlog | |
 | GaggiaScale 200 g cell + overload stop | Backlog | Pending P8.5 decision |
 | Usage-learned pre-heat schedule | Backlog | |
+| Pressure tester, rewritten from the ground up | Backlog | Owner wants it (2026-12-12). No code carried over; the 2026 ESP32 tester (`pressure-tester.md`, `hardware/test-rig/`) is a reference to compare behavior and look against, not a spec. Scheduling it is a §0.2 change |
 
 ---
 
@@ -1289,6 +1290,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.21.1 | 2026-12-12 | Backlog: pressure tester rewrite from the ground up (owner); the 2026 tester is reference for comparison only. `pressure-tester.md` reframed. |
 | 1.21.0 | 2026-12-12 | D-073: the stealth build follows the stock operating states (`gaggia-stock.md`, from the owner's 2025 diagrams restored to `hardware/schematics/`). Rescued from `_to_delete/`: stock-state diagrams, legacy pressure tester (design record `pressure-tester.md`, source in `hardware/test-rig/`, Wi-Fi password redacted), display mockup; P5.1 noise practice list. V-10 expected behavior noted. #7 MAX6675 final: 2, no spare (owner). Reorganization report accepted (owner). §3.7, §14, Current status. |
 | 1.20.1 | 2026-12-12 | V-09 closed: past fuse failures were the underrated 10 A fuse (owner); P0.5 done; R-02 cause confirmed. #7, #17, #18 order details recorded (AliExpress, 2026-12-10; #18 ×4 single-pole, 60 A). #7 count corrected to 1 ordered pending owner confirmation. Current status. |
 | 1.20.0 | 2026-12-12 | D-072: P0 parts gate allows optional and deferred rows and drops ETAs; P0.4 done. #7 MAX6675 ×2 ordered; #3 micron rating accepted unknown; #6a seal held 12 bar; #24 optional. V-03 closed: WS2812B (data via 74AHCT125, junction −25 to +80 °C). Current status. |

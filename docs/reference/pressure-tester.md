@@ -1,8 +1,8 @@
-# Pressure tester (2026 ESP32 rig): design record
+# Pressure tester (2026 ESP32 rig): reference
 
-The owner's standalone bench rig from March 2026 (`PressureTester` v5.0). It ran the FG304, read the XDB401 and two HX711 scale boards, and served a live dashboard to a phone or laptop. It was retired in P0.1. This file keeps its **design choices** so a better version can be rebuilt later with the same behavior. The original source is in `hardware/test-rig/legacy-pressure-tester/`, unchanged except that the Wi-Fi password is redacted (D-006).
+The owner's standalone bench rig from March 2026 (`PressureTester` v5.0). It ran the FG304, read the XDB401 and two HX711 scale boards, and served a live dashboard to a phone or laptop. It was retired in P0.1. **Reference only.** The new pressure tester is written from the ground up to this project's standard (§4); no code is carried over. This file and the original source are kept so the new tester can be **compared** against the old one: its behavior, its dashboard and how it felt to use. Nothing here is a requirement. The original source is in `hardware/test-rig/legacy-pressure-tester/`, unchanged except that the Wi-Fi password is redacted (D-006).
 
-Rebuilding it is not a roadmap task yet. Adding one is a §0.2 change (owner's call). Until then, the P4 rig is defined in `ROADMAP.md` P4 and the logging method in `bench.md`.
+The rewrite is in the roadmap backlog (§12); scheduling it is a §0.2 change (owner's call). Until then, the P4 rig is defined in `ROADMAP.md` P4 and the logging method in `bench.md`.
 
 ## What it did
 
@@ -13,7 +13,7 @@ Rebuilding it is not a roadmap task yet. Adding one is a §0.2 change (owner's c
 - Calibrated the pressure sensor and the scale on the bench, from the dashboard, and printed the resulting constants ready to paste into code.
 - Logged everything and exported it as CSV.
 
-## Design choices to keep
+## Design choices (for comparison)
 
 **Architecture**
 - **Standalone and offline.** The rig is its own Wi-Fi access point (`GaggiaTester`, `http://192.168.4.1`). No router, no internet, no app install: any browser on a phone or laptop is the UI.
@@ -49,7 +49,9 @@ Rebuilding it is not a roadmap task yet. Adding one is a §0.2 change (owner's c
 - RPM from tacho pulses counted over a **500 ms window** (the code assumes 32 tacho pulses per revolution: `pulses × 2 × 60 / 32`; check that against the FG304 manual before reusing it).
 - Pump starts at speed 0 and direction CW at boot.
 
-## What must change in a rebuild
+## Where the old design conflicts with current decisions
+
+A rewrite follows the current decisions; these are the places the old rig differs from them.
 
 | Old choice | Why it changes | Use instead |
 |---|---|---|
