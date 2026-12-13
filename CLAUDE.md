@@ -51,7 +51,7 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
 
 ## Current layout
 
-- This folder is the git repo root (`github.com/jessefordcolter/Gaggia`), laid out per §3.7. P0.1 is done; see `docs/reorganization-report.md`.
+- This folder is the git repo root (`github.com/jessefordcolter/Gaggia`), laid out per §3.7. P0.1 is done (§15).
 - Builds: `cargo check` / `cargo test` at the root (host workspace: `crates/`); `cargo build` inside `firmware/machine`, `firmware/scale` (own workspaces, `thumbv7em-none-eabihf`) and `firmware/coproc` (`riscv32imc-unknown-none-elf`). Flash: `cargo run --release` (probe-rs for the machine, espflash for the coproc).
 - Git-ignored and local only: `hardware/datasheets/*` (listed in its `README.md`), `media/`, `_to_delete/`, `target/`.
 - Reading datasheet PDFs: no poppler on this Mac; extract text with a small PDFKit Swift tool (`swiftc`), cite "PDF p. N".
