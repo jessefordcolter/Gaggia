@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.23.0** |
+| Version | **1.23.1** |
 | Status | Active |
 | Date | 2026-12-12 |
 | Owner | Jesse Smith |
@@ -18,12 +18,12 @@
 
 ## Current status
 
-- **Current phase:** P0: Reset & Foundation
+- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12 (completion audit; `_to_delete/` emptied by the owner)
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1 core logic; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); #18 terminal-block qty and pole count in `orders.md`; on arrival of the D-071 PSU order (Digi-Key, 2026-12-12), the V-16 arrival checks (labels, fuse marked time-lag); V-18 pump-below-300 RPM question; empty `_to_delete/` (rescues done 2026-12-12). Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11), P0.4, P0.5, P0.9 (2026-12-12). Reorganization report reviewed and accepted (owner, 2026-12-12). **P0 left:** owner empties `_to_delete/` (go/no-go "duplicate or superseded documents: 0")
+- **Next action:** Claude: P1.1 proto, P1.2 units, then P1.3 safety supervisor (after the V-19 speed-cap review); `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands (labels, fuse marked time-lag); V-18 pump-below-300 RPM question; V-19 speed-cap review. Done: P0 (2026-12-12)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
-- **Blocked on:** nothing for P0/P1. Machine PSU and 5 V parts ordered 2026-12-12 (D-071) P3 logging on the reassembled machine (D-070) waits for the P2 drivers (logger); the leak fix no longer blocks it
+- **Blocked on:** nothing for P1. Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075); the leak fix no longer blocks it
 
 *Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
 
@@ -629,7 +629,9 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P0.10 | ✅ 2026-12-10 · GaggiaScale doc corrections: stale "Known limitations" (power switch is implemented; USB logging removed) | Claude |
 | P0.11 | ✅ 2026-12-10 · Move videos and large PDFs to git-ignored `media/` (done in P0.1; no video or PDF tracked) | Claude |
 
-**Deliverables:** restructured repo · reorganization report · decision records · CI · parts order log with ETAs · `docs/reference/bench.md`.
+**Deliverables:** restructured repo · reorganization report · decision records · CI · parts order log (no ETAs, D-072) · `docs/reference/bench.md`.
+
+**Closed 2026-12-12:** every go/no-go met (completion audit, v1.23.1).
 
 | Go/no-go | Target | Method |
 |---|---|---|
@@ -896,7 +898,7 @@ flowchart LR
 |---|---|---|
 | P8.1 | Persistence: add schema version + CRC-32; surface flash-write failures (§4.6) | Required |
 | P8.2 | `embedded-hal-mock` tests for the HX711 driver (shift-in, sign extension, gain pulses, power-down) | Required |
-| P8.3 | Split `runner/src/main.rs` (826 lines) into task modules | Required |
+| P8.3 | Split `runner/src/main.rs` (831 lines) into task modules | Required |
 | P8.4 | Move `load-cell` and `hx711` into `crates/drivers/` | Required |
 | P8.5 | Accuracy: OIML **M1 500 g** reference weight; insulating pad against portafilter heat; decide on the 200 g cell (workflow change, D-047) | Stretch |
 | P8.6 | NAU7802 driver + **A/B test vs HX711** on the same cell and mechanics; choose by data | Stretch |
@@ -1295,6 +1297,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.23.1 | 2026-12-12 | P0 closed after the completion audit (`_to_delete/` emptied by the owner); P1 is the current phase. P0 deliverables line follows D-072 (no ETAs); P8.3 line count; Current status. |
 | 1.23.0 | 2026-12-12 | D-075 supersedes D-074: one bench console (`tools/console`) for P2–P5 replaces the pressure tester, `rtt-log` and the separate loggers; P2.6 rewritten, go/no-go rows in P2 and P4; P3.1, P5.11, P5.12 use it. P4 renamed "Hydraulics bench check" and shrunk: first-pass loop tuning, P4.8 profile variants moved to P5.15. Layout, travel week, schedule labels. |
 | 1.22.0 | 2026-12-12 | D-074: pressure tester rewritten as `tools/rig` (Mac browser over RTT) on the real firmware; P2.6 extended, P2.9 calibration service modes, P4.11 comparison with the 2026 tester, go/no-go rows in P2 and P4; §10 gains "redone in the machine"; backlog row removed; travel-week plan. |
 | 1.21.1 | 2026-12-12 | Backlog: pressure tester rewrite from the ground up (owner); the 2026 tester is reference for comparison only. `pressure-tester.md` reframed. |
