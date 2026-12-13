@@ -98,6 +98,11 @@ Sources: `STM32/STM32f411ce_Datasheet.pdf` (DS10314 Rev 8), `STM32/AN2606.pdf` (
 | Analog | 1 × 12-bit ADC; **no DAC**; SPEED_IN is driven by timer PWM + RC filter (D-068) | [STM32F411 datasheet DS10314, p.1] |
 | ROM bootloader UART | USART1: RX PA10, TX PA9; 8 bits, even parity, auto baud; entry BOOT0 = 1, BOOT1 (PB2) = 0. USART2 (PD5/PD6) is not bonded on the 48-pin package | [AN2606 Rev 71, Table 84, p.190; Table 2]; [DS10314, Figure 10, p.35] (V-07) |
 | Bootloader also probes | SPI1 PA4–PA7 (PA6 as output), SPI2 PB12–PB15, I2C1 PB6/PB7, I2C2 PB10/PB3, I2C3 PA8/PB4, USB DFU PA11/PA12 | [AN2606 Rev 71, Table 84, p.190–192] |
+| Bootloader baud detection | STM32F4: software detection, maximum jitter **−6 %** at 115200 bps; AN2606 advises retrying the connection or a lower rate (e.g. 56000) | [AN2606 Rev 71, §4.5 p.52; Table 6, p.53] |
+| USART speed | USART1 and USART6 up to 12.5 Mbit/s; USART2 up to 6.25 Mbit/s | [DS10314 Rev 8, p.30] |
+| USART baud rate | baud = f_PCLK / (8 × (2 − OVER8) × USARTDIV); USARTDIV is fixed-point (12-bit mantissa, 4-bit fraction at OVER8 = 0) | [RM0383 Rev 3, §19.3.4, p.518] |
+| USART receiver tolerance (total clock deviation, both ends) | 8 data bits (M = 0), 16× oversampling: **3.75 %** (DIV fraction 0) / **3.33 %** (fraction ≠ 0) with 3-sample bits; 4.375 % / 3.88 % with ONEBIT. 9-bit words (M = 1, e.g. 8E1): 3.41 % (fraction 0) | [RM0383 Rev 3, Tables 83–84, p.528–529] |
+| HSI (internal 16 MHz RC) accuracy | Factory-calibrated: ±1 % at 25 °C; **−4 to +4 % over −10 to 85 °C**; −8 to +4.5 % over −40 to 105 °C. Too loose for a UART inside a hot machine: clock the chip from the HSE crystal (V-20) | [DS10314 Rev 8, Table 39, p.87] |
 
 ## Mean Well IRM-90-24ST: 24 V machine supply (D-071)
 
@@ -134,6 +139,19 @@ Source: `PSU/tsr1e_datasheet.pdf` (TSR 1E series, October 8, 2026).
 | Temperature | −40 to +85 °C; full load to 61 °C, then −4.17 %/K; case 105 °C max | [TSR 1E, p.1–2] |
 | Switching frequency | 520 kHz typ | [TSR 1E, p.2] |
 
+## Espressif ESP32-C3 (on the Seeed XIAO ESP32-C3, D-010)
+
+Source: `ESP32/esp32-c3_datasheet_en.pdf` (ESP32-C3 Series Datasheet v2.5). Board facts: Seeed XIAO ESP32-C3 datasheet, p.5 *Hardware Overview* (owner screenshot 2026-12-13; the PDF is not on file).
+
+| Parameter | Value | Source |
+|---|---|---|
+| UARTs | UART0 and UART1; asynchronous up to **5 Mbps**; hardware (CTS/RTS) and software (XON/XOFF) flow control; GDMA access via UHCI0. Divider details are in the Technical Reference Manual (not on file) | [ESP32-C3 DS v2.5, §4.2.1.1, p.47] |
+| UART pins | UART0 has fixed IO MUX pins U0TXD = GPIO21, U0RXD = GPIO20; UART0, and UART1 on any GPIO, can also be routed through the GPIO matrix. GPIO20/21 are "use with caution" (UART0 interface) | [ESP32-C3 DS v2.5, §2.3.4, p.23; Table 2-1 p.17; IO MUX table p.20] |
+| XIAO header | TX = GPIO21 (D6), RX = GPIO20 (D7) | Seeed XIAO ESP32-C3 datasheet p.5 (owner screenshot) |
+| Boot messages | By default the ROM prints boot messages on **UART0** and USB Serial/JTAG during SPI boot; EFUSE_UART_PRINT_CONTROL and GPIO8 can disable UART0 printing | [ESP32-C3 DS v2.5, §3.2, Table 3-4, p.31–32] |
+| Power-up glitch | U0RXD (GPIO20): low-level output glitch, 5 ns typical | [ESP32-C3 DS v2.5, Table 2-2, p.18] |
+| Crystal (XIAO) | 40 MHz | [Measured 2026-12-10, espflash report; `docs/machine/technical-reference.md`] |
+
 ## Worldsemi WS2812B: addressable RGB LED (V-03)
 
 **Not used in v1** (D-076: red single-colour LEDs); kept for the RGB backlog item.
@@ -156,7 +174,7 @@ These parts need a datasheet (or a label photo) in `hardware/datasheets/` before
 |---|---|
 | ZGT-40DA SSR (control input range, load rating, leakage) | P2.5, heater; the 3–32 V input range in old notes is *unverified* |
 | DAC module (upgrade only, D-068) | V-04 |
-| XIAO ESP32-C3 | P2.7 |
+| Seeed XIAO ESP32-C3 board datasheet (chip datasheet is on file) | P2.7 |
 | RobotDyn AC dimmer (solenoid, D-059) | P2.5 |
 | SN74AHCT125N level shifter | RGB backlog only (D-076) |
 | Thermal fuse (15 A), manual-reset cutout (170 °C) | V-01, D-066 |

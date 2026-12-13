@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.24.1** |
+| Version | **1.24.2** |
 | Status | Active |
 | Date | 2026-12-13 |
 | Owner | Jesse Smith |
@@ -1044,6 +1044,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | V-17 | FG304 real supply current (start-up, steady 9 bar, choked) vs the IRM-90-24ST rating; the typical-shot 0.3–0.6 A pump figure is an estimate | Fluke in series on the 24 V feed, P4 rig (P4.10) | P4 | Open, scheduled in the P4 window (by 2027-01-09). If the peak trips the IRM-90's hiccup or exceeds its derated rating, the owner decides on a pump-speed cap and ramped changes (new `L-##`) |
 | V-19 | **Pump speed cap**: an upper RPM limit derived from expected espresso flow, FG304 displacement (0.3 mL/rev, §8.1) and slip at pressure. A second layer if the pressure reading fails low; L-01, L-02 and L-03 still apply. The owner derived a figure earlier but never recorded it | Derivation in `docs/machine/control-design.md` (P1); owner review | P1.3 | Open (owner, 2026-12-12): Claude derives it in P1, the owner reviews before P1.3 writes the limits. If adopted, it becomes a new L-## through §0.2 |
 | V-18 | FG304 below its 300 RPM rated minimum (§8.1): a typical shot is estimated at ≈ 330–430 RPM, pre-infusion and low-flow lower. Affects smooth running, speed resolution and the L-14 threshold (≥ 300 RPM commanded) | Run at 300 RPM and below on the P4 rig; tacho stability and flow (P4.10) | P4 | Open: owner question raised 2026-12-12; scheduled in the P4 window (by 2027-01-09) |
+| V-20 | Blackpill HSE crystal: present and its frequency (WeAct v3.1), so the firmware clocks the USART and timers from it. The internal HSI drifts −4 to +4 % over −10 to 85 °C [DS10314 Table 39, p.87], beyond the ≈ 3.3 % UART receiver tolerance [RM0383 Tables 83–84] | Board marking / WeAct schematic; confirm with the clock config on the bench | P2.3 | Open (2026-12-13). Raised by the ESP32-C3 link review; no value assumed in code until confirmed |
 | V-13 | NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks** | Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body | — | ✅ Closed |
 | V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | ✅ Closed 2026-12-10: USART1, **RX PA10, TX PA9**, 8 bits even parity, baud auto-detected; entry by Pattern 1 (BOOT0 = 1, BOOT1/PB2 = 0) [AN2606 Rev 71, Table 84, p.190; Table 2]. USART2 uses PD5/PD6, which the 48-pin package lacks [DS10314 Rev 8, Figure 10, p.35], so USART1 is the only bootloader UART on the Blackpill. **P2.1 notes:** the bootloader also listens on SPI1 (PA4–PA7, PA6 driven as output) and I2C1 (PB6/PB7) [AN2606 Table 84, p.191]; keep the MAX6675 chip selects pulled high so no sensor drives MISO while the bootloader runs; OTA needs the C3 to drive BOOT0 and NRST |
 | V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open. Owner has several ESP32 boards; the board is chosen in P2 (2026-12-10). Applies if the XIAO ESP32-C3 (D-010) is kept. The maker's page (Seeed wiki, 2026-12-11) mentions only the U.FL external antenna and doesn't say whether a selection bridge exists, so inspect: owner bench check (`bench.md`) at P2 start, 2026-12-15 |
@@ -1320,6 +1321,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.24.2 | 2026-12-13 | V-20 opened: Blackpill HSE crystal (UART clock accuracy). ESP32-C3 datasheet v2.5 on file; UART facts in `parts.md`. |
 | 1.24.1 | 2026-12-13 | P1.1 (`crates/proto`) and P1.2 (`crates/units`) done; Current status. |
 | 1.24.0 | 2026-12-13 | P1 plan decisions (owner). D-076 supersedes D-030: three red on/off status LEDs, stock lamp behavior, Standby slow blink, fault blink codes (§3.6, §5.3, P2.1, P2.2, P2.4, §8 #12 and new #32, V-03, V-16, travel kit, RGB to backlog). D-077: `crates/units`, sensor conversion standard, boundary traits in `crates/drivers/io` (§3.5, §3.7, §4.1, P1.2, P2.2). D-078: `crates/model` is `no_std`, on-chip only in `sim` builds (§3.5, §3.7, P1.10). |
 | 1.23.6 | 2026-12-12 | V-19 opened: pump speed cap, derived in P1, owner review before P1.3; becomes an L-## only if adopted. |
