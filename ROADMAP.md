@@ -997,40 +997,40 @@ flowchart LR
 | Eureka Atom 65, precision basket, WDT, old 58 mm basket | Prep / basket probe |
 | Bench: Siglent SDS1104X-E, Analog Discovery 3, SPD1168X, multimeter | |
 
-### 8.2 To order (P0.4: order everything now; holiday shipping)
+### 8.2 Parts: status
 
-Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). Supplier, price, order date and ETA: `docs/reference/orders.md`.
+Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). Status is on hand, ordered (date) or to order. Supplier, price and order date: `docs/reference/orders.md`; ETAs only where they matter (D-072).
 
-| # | Part | Spec | Needed by |
-|---|---|---|---|
-| 1 | Check valve ×1 *(in hand, 2026-12-12)* | **316 stainless, spring poppet, soft seat (EPDM or FKM, not NBR)**, **1/8" NPT male × 1/8" NPT male** (inlet male into the pump port, outlet male into a F×F×F tee; M×F versions flow the wrong way for this layout), cracking 1–5 psi, rated ≥ 300 psi, seals ≥ 120 °C | P4 (Dec 31) |
-| 2 | Needle valve *(in hand: 1/4" NPT, with a 1/4" → 1/8" NPT reducer; owner 2026-12-11)* | Stainless or brass, ≥ 20 bar, fine low-flow control, **1/8" or 1/4" NPT** | P4 |
-| 3 | Inlet filter *(in hand, 2026-12-12: sintered stainless, micron rating unknown and accepted; fitted to its barb)* | 10 µm, large area; in-tank pickup element (or generous inline), barb to suit the suction tube | P4 |
-| 4 | Reference pressure gauge *(in hand, 2026-12-12)* | 0–200 psi (0–14 bar), glycerin-filled, lower mount, 1/8" NPT; ±2 % class is enough (D-061) | P4 |
-| 5 | PTFE thread paste *(in hand, 2026-12-12)* | NSF-61 (drinking-water) rated | P4 |
-| 6a | XDB401 port adapter *(in hand; seal held airtight at 12 bar, owner 2026-12-12)* | **1/8" NPT male × G1/4 female**, flat sealing face; seal the sensor with its O-ring or a bonded washer, no paste on the G thread (sensor thread 1/4" BSP, confirmed V-14) | P4 |
-| 6 | ~~Compression fittings for PTFE tube~~ *(not needed, D-065)* | The tee → boiler line is the stock braided silicone hose. Identify its end fittings in P3 (V-14 method) and adapt only where they meet the 1/8" NPT tee. Replace with a new OEM hose if the P3.8 survey finds it worn | P3 / P5 |
-| 6b | Spring hose clamps, stainless *(in hand, plenty; owner 2026-12-12)* | For TSI-6 silicone (6.3 × 12.3 mm) on 1/4" barbs: 11–13.5 mm range (relaxed ID ≈ 11 mm) | P4 |
-| 7 | MAX6675 board *(1 in hand + 1 ordered 12-10, AliExpress: final, no spare; owner accepts, 2026-12-12)* | 2: boiler TC + bead TC (D-060) | P3 (Dec 30) |
-| 8 | Bead K-type TC ×1 *(in hand, 2026-12-12)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
-| 12 | ~~74AHCT125 level shifter~~ *(in hand: SN74AHCT125N ×6; not needed in v1, D-076)* | Only for the RGB backlog item (WS2812B data) | — |
-| 13 | Buck converter 24 → 5 V *(ordered 12-12: Traco TSR 1-2450E ×2, one spare)* | Non-isolated, 7–36 V in, 5 V 1 A (D-071). Mount on the logic board, away from the boiler and PSU slot (derating above 61 °C) | P2 |
-| 14 | Wear-part kit (Classic Pro) **(deferred by owner 2026-12-11; needed by P5.6a)** | Shower screen, boiler gasket, steam valve seal kit, steam wand–boiler O-ring (correct size and material for the joint, replacing the stacked stopgap, P3.8). Group gasket not needed (replaced within the year, owner 2026-12-11). No longer blocks the reassembly: the leak is fixed | P5 (P5.6a, Jan 5) |
-| 15 | 24 V enclosed PSU *(ordered 12-12: Mean Well IRM-90-24ST)* | 24 V 3.75 A, potted, Class II, 80–305 VAC, UL62368-1 / EN60335-1, screw terminals, 109 × 52 × 33.5 mm (D-071). Replaces the WX-DC2412S (failed V-15). On arrival: V-16 | P5 (Jan 5) |
-| 16 | Thermal fuse 184 °C / **15 A** *(fitted on the stock bracket 2026-12-11, spare in hand; body marking reads 184 °C and 15 A; owner)* | D-066. The machine has one inline thermal fuse on a single bracket and screw (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
-| 17 | Manual-reset cutout *(ordered 12-10)* | KSD301, M4, 16 A / 250 V, NC, manual reset, 170 °C variant (D-066). **On arrival:** the body marking must read 170 °C (the listing title says 185 °C) and 16 A; the listing gives no trip tolerance, and the lowest trip point must stay above the 155 °C steam cap (L-06). Trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand | P5 |
-| 18 | Mains wiring kit *(in hand; ceramic terminal blocks ×4, 1 in / 1 out, 60 A, ordered 12-10: check they clamp 14–16 AWG firmly)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
-| 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
-| 23 | *(optional)* Inch 60° thread-pitch gauge | Includes 27 TPI; for identifying future fittings | — |
-| 24 | Bottomless portafilter, 58 mm, Gaggia Classic lugs *(optional upgrade, not P0; owner 2026-12-12)* | Diagnosing channeling | Dial-in |
-| 26 | PSU branch fuse *(ordered 12-12: Bel 5HT 3.15-R ×5)* | 5 × 20 mm ceramic, **3.15 A 250 VAC time-lag** (D-071). On arrival: confirm the time-lag marking (V-16) | P5 |
-| 27 | PSU branch fuse holder *(ordered 12-12: Littelfuse 01500274Z ×2, one spare)* | Inline, enclosed, 5 × 20 mm, 350 V 10 A, wire leads (lead temperature rating unknown: cool end of the slot, short leads) | P5 |
-| 28 | Hold-up diode *(ordered 12-12: 1N5819 ×10)* | Schottky 40 V 1 A, in front of the 5 V buck (D-071) | P2 |
-| 29 | Hold-up capacitor *(ordered 12-12: Panasonic EEU-FR1H102 ×2)* | 1000 µF 50 V 105 °C, at the 5 V buck input. Kit capacitors (16–25 V) are not used on 24 V | P2 |
-| 30 | TVS diode *(ordered 12-12: P6KE33A ×10)* | 28.2 V standoff, 45.7 V clamp, across 24 V at the pump connector | P4 |
-| 31 | Ferrite bead *(ordered 12-12: Laird 28C0236-0EW-10 ×4)* | ≈ 1 kΩ at 100 MHz, 5 A, on the 5 V output; then 47–100 µF + 100 nF per IC from stock | P2 |
-| 32 | Status LEDs ×3 + series resistors *(owner: from stock or order)* | **Red**, single colour (D-076); size to fit behind the rocker windows; forward voltage and current from its datasheet; temperature rating checked in P3.3 (R-03) | P2 |
-| 25 | RC snubber for the solenoid triac module *(in hand: generic snubbers)* | The RobotDyn module has none (owner, 2026-12-10; D-059). **Used as supplied (D-067).** Future upgrade: replace C1 with a 0.1 µF X2 capacitor rated ≥ 275 VAC. **Measured 2026-12-12 (owner, off-circuit, multimeter):** R2 = **220.5 Ω** (the 220 Ω ±1 % reading: brown is the tolerance band), C1 = **99 nF** (within 0.1 µF ±5 %). **Markings read 2026-12-10 (owner):** C1 `CBB22 104J630V` = polypropylene film, 0.1 µF ±5 %, 630 V DC, **not X2-marked**; R1 `10D471K` = 10 mm varistor (MOV), 470 V ±10 %; R2 5-band brown-black-black-red-red: read red-red-black-black-brown = 220 Ω ±1 % (confirmed by measurement) | P2 (Dec 15) |
+| # | Part | Status | Spec | Needed by |
+|---|---|---|---|---|
+| 1 | Check valve ×1 | On hand (2026-12-12) | **316 stainless, spring poppet, soft seat (EPDM or FKM, not NBR)**, **1/8" NPT male × 1/8" NPT male** (inlet male into the pump port, outlet male into a F×F×F tee; M×F versions flow the wrong way for this layout), cracking 1–5 psi, rated ≥ 300 psi, seals ≥ 120 °C | P4 (Dec 31) |
+| 2 | Needle valve | On hand: 1/4" NPT, with a 1/4" → 1/8" NPT reducer (owner, 2026-12-11) | Stainless or brass, ≥ 20 bar, fine low-flow control, **1/8" or 1/4" NPT** | P4 |
+| 3 | Inlet filter | On hand (2026-12-12): sintered stainless, micron rating unknown and accepted; fitted to its barb | 10 µm, large area; in-tank pickup element (or generous inline), barb to suit the suction tube | P4 |
+| 4 | Reference pressure gauge | On hand (2026-12-12) | 0–200 psi (0–14 bar), glycerin-filled, lower mount, 1/8" NPT; ±2 % class is enough (D-061) | P4 |
+| 5 | PTFE thread paste | On hand (2026-12-12) | NSF-61 (drinking-water) rated | P4 |
+| 6a | XDB401 port adapter | On hand; seal held airtight at 12 bar (owner, 2026-12-12) | **1/8" NPT male × G1/4 female**, flat sealing face; seal the sensor with its O-ring or a bonded washer, no paste on the G thread (sensor thread 1/4" BSP, confirmed V-14) | P4 |
+| 6 | ~~Compression fittings for PTFE tube~~ | Not needed (D-065) | The tee → boiler line is the stock braided silicone hose. Identify its end fittings in P3 (V-14 method) and adapt only where they meet the 1/8" NPT tee. Replace with a new OEM hose if the P3.8 survey finds it worn | P3 / P5 |
+| 6b | Spring hose clamps, stainless | On hand, plenty (owner, 2026-12-12) | For TSI-6 silicone (6.3 × 12.3 mm) on 1/4" barbs: 11–13.5 mm range (relaxed ID ≈ 11 mm) | P4 |
+| 7 | MAX6675 board | 1 on hand + 1 ordered (2026-12-10, AliExpress); final, no spare (owner accepts, 2026-12-12) | 2: boiler TC + bead TC (D-060) | P3 (Dec 30) |
+| 8 | Bead K-type TC ×1 | On hand (2026-12-12) | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
+| 12 | ~~74AHCT125 level shifter~~ | On hand (SN74AHCT125N ×6); not needed in v1 (D-076) | Only for the RGB backlog item (WS2812B data) | — |
+| 13 | Buck converter 24 → 5 V | Ordered (2026-12-12): Traco TSR 1-2450E ×2, one spare | Non-isolated, 7–36 V in, 5 V 1 A (D-071). Mount on the logic board, away from the boiler and PSU slot (derating above 61 °C) | P2 |
+| 14 | Wear-part kit (Classic Pro) | To order: deferred by the owner 2026-12-11; needed by P5.6a | Shower screen, boiler gasket, steam valve seal kit, steam wand–boiler O-ring (correct size and material for the joint, replacing the stacked stopgap, P3.8). Group gasket not needed (replaced within the year, owner 2026-12-11). No longer blocks the reassembly: the leak is fixed | P5 (P5.6a, Jan 5) |
+| 15 | 24 V enclosed PSU | Ordered (2026-12-12): Mean Well IRM-90-24ST | 24 V 3.75 A, potted, Class II, 80–305 VAC, UL62368-1 / EN60335-1, screw terminals, 109 × 52 × 33.5 mm (D-071). Replaces the WX-DC2412S (failed V-15). On arrival: V-16 | P5 (Jan 5) |
+| 16 | Thermal fuse 184 °C / **15 A** | On hand: fitted on the stock bracket 2026-12-11, spare in hand; body marking reads 184 °C and 15 A (owner) | D-066. The machine has one inline thermal fuse on a single bracket and screw (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
+| 17 | Manual-reset cutout | Ordered (2026-12-10) | KSD301, M4, 16 A / 250 V, NC, manual reset, 170 °C variant (D-066). **On arrival:** the body marking must read 170 °C (the listing title says 185 °C) and 16 A; the listing gives no trip tolerance, and the lowest trip point must stay above the 155 °C steam cap (L-06). Trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand | P5 |
+| 18 | Mains wiring kit | On hand; ceramic terminal blocks ×4 (1 in / 1 out, 60 A) ordered (2026-12-10): check they clamp 14–16 AWG firmly | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
+| 19 | Perfboard, connectors, standoffs | On hand | Labeled harness | P5 |
+| 23 | Inch 60° thread-pitch gauge | To order, optional | Includes 27 TPI; for identifying future fittings | — |
+| 24 | Bottomless portafilter, 58 mm, Gaggia Classic lugs | To order, optional: dial-in upgrade, not P0 (owner, 2026-12-12) | Diagnosing channeling | Dial-in |
+| 26 | PSU branch fuse | Ordered (2026-12-12): Bel 5HT 3.15-R ×5 | 5 × 20 mm ceramic, **3.15 A 250 VAC time-lag** (D-071). On arrival: confirm the time-lag marking (V-16) | P5 |
+| 27 | PSU branch fuse holder | Ordered (2026-12-12): Littelfuse 01500274Z ×2, one spare | Inline, enclosed, 5 × 20 mm, 350 V 10 A, wire leads (lead temperature rating unknown: cool end of the slot, short leads) | P5 |
+| 28 | Hold-up diode | Ordered (2026-12-12): 1N5819 ×10 | Schottky 40 V 1 A, in front of the 5 V buck (D-071) | P2 |
+| 29 | Hold-up capacitor | Ordered (2026-12-12): Panasonic EEU-FR1H102 ×2 | 1000 µF 50 V 105 °C, at the 5 V buck input. Kit capacitors (16–25 V) are not used on 24 V | P2 |
+| 30 | TVS diode | Ordered (2026-12-12): P6KE33A ×10 | 28.2 V standoff, 45.7 V clamp, across 24 V at the pump connector | P4 |
+| 31 | Ferrite bead | Ordered (2026-12-12): Laird 28C0236-0EW-10 ×4 | ≈ 1 kΩ at 100 MHz, 5 A, on the 5 V output; then 47–100 µF + 100 nF per IC from stock | P2 |
+| 32 | Status LEDs ×3 + series resistors | To order | **Red**, single colour (D-076); size to fit behind the rocker windows; forward voltage and current from its datasheet; temperature rating checked in P3.3 (R-03) | P2 |
+| 25 | RC snubber for the solenoid triac module | On hand: generic snubbers | The RobotDyn module has none (owner, 2026-12-10; D-059). **Used as supplied (D-067).** Future upgrade: replace C1 with a 0.1 µF X2 capacitor rated ≥ 275 VAC. **Measured 2026-12-12 (owner, off-circuit, multimeter):** R2 = **220.5 Ω** (the 220 Ω ±1 % reading: brown is the tolerance band), C1 = **99 nF** (within 0.1 µF ±5 %). **Markings read 2026-12-10 (owner):** C1 `CBB22 104J630V` = polypropylene film, 0.1 µF ±5 %, 630 V DC, **not X2-marked**; R1 `10D471K` = 10 mm varistor (MOV), 470 V ±10 %; R2 5-band brown-black-black-red-red: read red-red-black-black-brown = 220 Ω ±1 % (confirmed by measurement) | P2 (Dec 15) |
 
 ---
 
