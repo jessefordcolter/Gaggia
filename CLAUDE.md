@@ -41,7 +41,7 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
 
 - **One logical change per commit**, prefixed `feat(control):`, `fix(scale):`, `docs(roadmap):`, `test(drivers):`, `chore:`; cite `D-###` / `L-##` where relevant.
 - Before committing, run in every workspace you touched (toolchain pinned by `rust-toolchain.toml`). CI (`.github/workflows/ci.yml`) runs the same on every push to `main` and every PR:
-  - root: `cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test`
+  - root: `cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test`; CI also checks `crates/control` has no HAL in `cargo tree` and builds `no_std` for both chips
   - `firmware/machine`, `firmware/coproc`: `cargo fmt --all --check && cargo clippy -- -D warnings && cargo build --release`
   - `firmware/scale`: `cargo fmt --all --check && cargo clippy -- -D warnings && cargo clippy --target $HOST -p app -p hx711 -p load-cell --all-targets -- -D warnings && cargo test --target $HOST -p app -p hx711 -p load-cell && cargo build --release --bin runner`, with `HOST=$(rustc -vV | sed -n 's/^host: //p')` (`aarch64-apple-darwin` on this Mac)
   - decision records (whenever §13 or `docs/decisions/` changes): `python3 -I tools/check_decisions.py`

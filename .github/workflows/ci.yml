@@ -29,6 +29,15 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      # P1 go/no-go: crates/control is hardware-free (§4.1) and no_std.
+      - name: control has no HAL and builds no_std
+        run: |
+          if cargo tree -p control -e normal --prefix none \
+              | grep -E '^(embassy|stm32|esp-|nrf|cortex-m|riscv|embedded-hal|defmt)'; then
+            echo "crates/control depends on a HAL crate"; exit 1
+          fi
+          cargo build -p control --target thumbv7em-none-eabihf
+          cargo build -p control --target riscv32imc-unknown-none-elf
 
   machine:
     name: machine (STM32F411)
