@@ -1,6 +1,6 @@
 //! Frame codec: version byte, postcard payload, CRC-16, COBS, `0x00` delimiter.
 
-use crc::{Crc, CRC_16_IBM_3740};
+use crc::{Algorithm, Crc, Table};
 use serde::{de::DeserializeOwned, Serialize};
 
 /// Protocol version carried in every frame.
@@ -26,8 +26,26 @@ const DELIMITER: u8 = 0x00;
 const MAX_BODY: usize = VERSION_LEN + MAX_PAYLOAD + CRC_LEN;
 const MAX_ENCODED: usize = cobs::max_encoding_length(MAX_BODY);
 
-/// CRC-16/IBM-3740 (CCITT-FALSE): poly 0x1021, init 0xFFFF, no reflection.
-const CRC16: Crc<u16> = Crc::<u16>::new(&CRC_16_IBM_3740);
+/// The link CRC (D-080): 16-bit, Koopman 0xD175, in the CRC-catalogue
+/// parameter model. Not in the catalogue, so every parameter is spelled out;
+/// `check` is the CRC of ASCII "123456789", cross-checked with an independent
+/// bit-by-bit implementation. HD 6 for data words up to 93 bits (every
+/// request, reply and event), HD 4 beyond (telemetry); `tools/crc_hd.py`
+/// re-derives both.
+const LINK_CRC: Algorithm<u16> = Algorithm {
+    width: 16,
+    poly: 0xA2EB, // normal form of Koopman 0xD175
+    init: 0xFFFF, // non-zero, so leading zero bytes change the CRC
+    refin: false,
+    refout: false,
+    xorout: 0x0000,
+    check: 0x9DB1,
+    residue: 0x0000,
+};
+
+/// Bytewise lookup table: 256 entries × 2 B = 512 B of flash, one lookup
+/// per byte.
+const CRC16: Crc<u16, Table<1>> = Crc::<u16, Table<1>>::new(&LINK_CRC);
 
 /// Why a message could not be encoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -229,9 +247,11 @@ mod tests {
     }
 
     #[test]
-    fn crc_matches_the_catalogue_check_value() {
-        // CRC catalogue: CRC-16/IBM-3740 of "123456789" is 0x29B1.
-        assert_eq!(CRC16.checksum(b"123456789"), 0x29B1);
+    fn crc_matches_its_independently_computed_check_value() {
+        // 0x9DB1 was computed for "123456789" by a separate bit-by-bit
+        // implementation (D-080), not by this crate.
+        assert_eq!(CRC16.checksum(b"123456789"), 0x9DB1);
+        assert_eq!(LINK_CRC.check, 0x9DB1);
     }
 
     #[test]

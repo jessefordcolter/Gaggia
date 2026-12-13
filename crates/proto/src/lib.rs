@@ -11,10 +11,13 @@
 //!
 //! - **COBS** removes every `0x00` from the frame, so `0x00` only ever marks
 //!   the end of a frame and a receiver resyncs at the next one.
-//! - **CRC-16/IBM-3740** (CCITT-FALSE, polynomial 0x1021) covers the version
-//!   and the payload. It detects every error burst up to 16 bits in the bytes
-//!   it covers; a flipped COBS code byte is not such a burst, which is why
-//!   the tests flip every byte of the encoded frame, not only the payload.
+//! - **CRC** (D-080): 16 bits, Koopman 0xD175 = poly 0xA2EB, init 0xFFFF,
+//!   no reflection, xorout 0x0000, check 0x9DB1, residue 0x0000. It covers
+//!   the version and the payload, and detects every error of up to 5 bits in
+//!   data words up to 93 bits (Hamming distance 6: every request, reply and
+//!   event), up to 3 bits beyond (telemetry), every odd number of flipped
+//!   bits, and every burst up to 16 bits. A flipped COBS code byte is not a
+//!   burst, which is why the tests flip every byte of the encoded frame.
 //! - **Version** is checked after the CRC: a corrupted version byte is a CRC
 //!   error, a genuine mismatch is [`DecodeError::Version`].
 #![no_std]

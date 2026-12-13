@@ -8,6 +8,11 @@
 //!   only from the brew rocker;
 //! - **clear a fault**: faults clear only by a local action (§5.1 invariant 6).
 //!
+//! **Every request is idempotent**: sending it twice has the same effect as
+//! sending it once. So when no reply arrives, the ESP32-C3 simply sends the
+//! request again; no duplicate detection is needed. Keep it that way for
+//! every new request (a "set" carries the value, never "increment").
+//!
 //! A version mismatch needs no message: each side's [`FrameReader`] reports
 //! the other side's version in [`DecodeError::Version`].
 //!
@@ -33,7 +38,7 @@ pub struct ToMachine {
     pub request: Request,
 }
 
-/// Everything the ESP32-C3 can ask for.
+/// Everything the ESP32-C3 can ask for. Every request is idempotent.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Request {
     /// Link check; always accepted.
@@ -298,6 +303,36 @@ mod tests {
         assert_eq!(FaultCode::Internal as u8, 10);
     }
 
+    /// Longest data word (version byte + payload) with Hamming distance 6
+    /// under the link CRC: 93 bits, from `tools/crc_hd.py 0xA2EB --max 6`
+    /// (D-080). Re-derive it if the CRC changes.
+    const HD6_MAX_DATA_BITS: usize = 93;
+
+    /// Data-word length of a message, in bits, as the CRC sees it.
+    fn data_word_bits<T: Serialize>(msg: &T) -> usize {
+        let mut buf = [0u8; crate::MAX_PAYLOAD];
+        let payload = postcard::to_slice(msg, &mut buf).expect("every message fits MAX_PAYLOAD");
+        (1 + payload.len()) * 8
+    }
+
+    /// Requests, replies and events keep HD 6 (D-080): a message that grows
+    /// past 93 bits silently drops to HD 4. Telemetry is allowed HD 4.
+    #[test]
+    fn requests_replies_and_events_stay_within_the_hd6_length() {
+        for request in every_request() {
+            let msg = ToMachine {
+                seq: u16::MAX,
+                request,
+            };
+            assert!(data_word_bits(&msg) <= HD6_MAX_DATA_BITS, "{msg:?}");
+        }
+        for msg in every_message_from_machine() {
+            if !matches!(msg, FromMachine::Telemetry(_)) {
+                assert!(data_word_bits(&msg) <= HD6_MAX_DATA_BITS, "{msg:?}");
+            }
+        }
+    }
+
     /// Pins the wire format. If this fails, the format changed: bump
     /// `VERSION`, then update the bytes.
     #[test]
@@ -309,11 +344,11 @@ mod tests {
         let mut out = [0u8; MAX_WIRE];
         let n = encode(&msg, &mut out).expect("fits");
         // Body: version 01 · seq 01 · variant 04 (SetBrewSetpoint) ·
-        // 93.0 f32 LE 00 00 BA 42 · CRC-16 0x1C49 LE 49 1C (checked
-        // independently). COBS blocks: 04|01 01 04, 01, 05|BA 42 49 1C; then 00.
+        // 93.0 f32 LE 00 00 BA 42 · CRC 0xC536 LE 36 C5 (D-080; computed
+        // independently). COBS blocks: 04|01 01 04, 01, 05|BA 42 36 C5; then 00.
         assert_eq!(
             &out[..n],
-            &[0x04, 0x01, 0x01, 0x04, 0x01, 0x05, 0xBA, 0x42, 0x49, 0x1C, 0x00]
+            &[0x04, 0x01, 0x01, 0x04, 0x01, 0x05, 0xBA, 0x42, 0x36, 0xC5, 0x00]
         );
     }
 }
