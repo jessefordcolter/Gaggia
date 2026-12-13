@@ -99,6 +99,41 @@ Sources: `STM32/STM32f411ce_Datasheet.pdf` (DS10314 Rev 8), `STM32/AN2606.pdf` (
 | ROM bootloader UART | USART1: RX PA10, TX PA9; 8 bits, even parity, auto baud; entry BOOT0 = 1, BOOT1 (PB2) = 0. USART2 (PD5/PD6) is not bonded on the 48-pin package | [AN2606 Rev 71, Table 84, p.190; Table 2]; [DS10314, Figure 10, p.35] (V-07) |
 | Bootloader also probes | SPI1 PA4–PA7 (PA6 as output), SPI2 PB12–PB15, I2C1 PB6/PB7, I2C2 PB10/PB3, I2C3 PA8/PB4, USB DFU PA11/PA12 | [AN2606 Rev 71, Table 84, p.190–192] |
 
+## Mean Well IRM-90-24ST: 24 V machine supply (D-071)
+
+Source: `PSU/IRM-90-SPEC.pdf` (IRM-90-SPEC 2026-06-16).
+
+| Parameter | Value | Source |
+|---|---|---|
+| Output | 24 V, 3.75 A (90 W) convection; peak 4.13 A for 10 s, ≤ 33 % duty per 30 s | [IRM-90-SPEC, p.2] |
+| Ripple & noise | 200 mVp-p max (20 MHz, 0.1 µF ∥ 47 µF termination) | [IRM-90-SPEC, p.2] |
+| Voltage tolerance | ±2.0 % | [IRM-90-SPEC, p.2] |
+| Input | 80–305 VAC, 47–63 Hz; 1.9 A typ at 115 VAC; cold-start inrush 30 A typ at 115 VAC | [IRM-90-SPEC, p.2] |
+| Efficiency | 93 % typ | [IRM-90-SPEC, p.2] |
+| Overload | 115–160 % of rated power, hiccup mode, auto-recovers | [IRM-90-SPEC, p.2] |
+| Over-voltage | 25.2–32.4 V, latch off (re-power to recover) | [IRM-90-SPEC, p.2] |
+| Working temperature | −40 to +85 °C with derating: 100 % load to ≈ 50 °C (100 VAC) / ≈ 55 °C (230 VAC), 75 % at 60 °C, 50 % at 70 °C, 5 % at 85 °C; full load at ≥ 100 VAC input | [IRM-90-SPEC, p.3, derating curves] |
+| Insulation | Class II; I/P–O/P 4 kVAC withstand; leakage < 0.25 mA at 240 VAC | [IRM-90-SPEC, p.1–2] |
+| Safety | UL62368-1, IEC62368-1, IEC60335-1, EN60335-1, EN62368-1 | [IRM-90-SPEC, p.2] |
+| Input fuse | None shown in the block diagram (branch fuse: D-071) | [IRM-90-SPEC, p.3] |
+| Maximum capacitive load | Not specified | [IRM-90-SPEC, p.2] |
+| Size | ST (screw terminal): 109 × 52 × 33.5 mm, 4 × ⌀3.5 mounting holes; 0.219 kg | [IRM-90-SPEC, p.2, p.4] |
+
+## Traco Power TSR 1-2450E: 5 V buck (D-071)
+
+Source: `PSU/tsr1e_datasheet.pdf` (TSR 1E series, October 8, 2026).
+
+| Parameter | Value | Source |
+|---|---|---|
+| Input | 7–36 VDC (24 V nominal); non-isolated | [TSR 1E, p.1–2] |
+| Output | 5 V, 1000 mA max; set accuracy ±4 % | [TSR 1E, p.1–2] |
+| Efficiency | 92 % typ | [TSR 1E, p.1] |
+| Ripple & noise | 80 mVp-p typ (20 MHz) | [TSR 1E, p.2] |
+| Capacitive load | 1000 µF max; no external capacitors required; no minimum load | [TSR 1E, p.1–2] |
+| Protection | Short circuit continuous, auto-recovery; current limit 350 % max; over-temperature latch-off at 150 °C | [TSR 1E, p.2] |
+| Temperature | −40 to +85 °C; full load to 61 °C, then −4.17 %/K; case 105 °C max | [TSR 1E, p.1–2] |
+| Switching frequency | 520 kHz typ | [TSR 1E, p.2] |
+
 ## Not yet on file
 
 These parts need a datasheet (or a label photo) in `hardware/datasheets/` before their numbers are used:
@@ -109,7 +144,6 @@ These parts need a datasheet (or a label photo) in `hardware/datasheets/` before
 | DAC module (upgrade only, D-068) | V-04 |
 | XIAO ESP32-C3 | P2.7 |
 | RobotDyn AC dimmer (solenoid, D-059) | P2.5 |
-| 24 V 4 A / 5 V 1 A supply | V-15 |
 | Addressable LEDs | V-03 |
 | SN74AHCT125N level shifter | P2 |
 | Thermal fuse (15 A), manual-reset cutout (170 °C) | V-01, D-066 |

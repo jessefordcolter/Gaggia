@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.18.6** |
+| Version | **1.19.0** |
 | Status | Active |
 | Date | 2026-12-12 |
 | Owner | Jesse Smith |
@@ -20,10 +20,10 @@
 
 - **Current phase:** P0: Reset & Foundation
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1 core logic; `gaggia-stock.md` from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); fill supplier/ETA in `docs/reference/orders.md` (P0.4); **go/no-go on replacing the WX-DC2412S** (fails V-15, 2026-12-12; Claude's proposed D-071: Mean Well IRM-90-24ST + 5 V buck, not yet in this roadmap); bench checks in `bench.md` → *Owner bench checks* (V-03, V-09 during the teardown, V-05) by Dec 14; review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11), P0.9 (2026-12-12)
+- **Next action:** Claude: P1 core logic; `gaggia-stock.md` from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); fill supplier/ETA in `docs/reference/orders.md` (P0.4); on arrival of the D-071 PSU order (Digi-Key, 2026-12-12), the V-16 arrival checks (labels, fuse marked time-lag); V-18 pump-below-300 RPM question; bench checks in `bench.md` → *Owner bench checks* (V-03, V-09 during the teardown, V-05) by Dec 14; review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11), P0.9 (2026-12-12)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
-- **Blocked on:** nothing for P0/P1. §8.2 #13/#15 (machine PSU and 5 V buck) wait for the owner's go/no-go on the replacement. P3 logging on the reassembled machine (D-070) waits for the P2 drivers (logger); the leak fix no longer blocks it
+- **Blocked on:** nothing for P0/P1. Machine PSU and 5 V parts ordered 2026-12-12 (D-071) P3 logging on the reassembled machine (D-070) waits for the P2 drivers (logger); the leak fix no longer blocks it
 
 *Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
 
@@ -247,9 +247,11 @@ flowchart LR
   HSSR --> HTR["Boiler heater<br/>≈ 1.3 kW"]
   PSW --> SSSR["Solenoid switch<br/>RobotDyn triac module, on/off"]
   SSSR --> SOL["3-way solenoid"]
-  PSW --> PSU["24 V PSU<br/>enclosed, certified"]
-  PSU --> FG["FG304 pump"]
-  PSU --> BUCK["5 V output<br/>(dual-output supply, V-15)"]
+  PSW --> PF["PSU branch fuse<br/>T3.15A time-lag, on Line"]
+  PF --> PSU["24 V PSU IRM-90-24ST<br/>potted, Class II (D-071)"]
+  PSU --> FG["FG304 pump<br/>P6KE33A TVS at connector"]
+  PSU --> HU["1N5819 + 1000 µF<br/>hold-up"]
+  HU --> BUCK["5 V buck TSR 1-2450E<br/>+ ferrite bead, caps"]
   BUCK --> LV["Blackpill · ESP32-C3<br/>sensors · LEDs"]
 ```
 
@@ -260,7 +262,10 @@ flowchart LR
 | FG304 `PWR_GND` (black) and `0V` (brown) **must never be connected together** | D-028 |
 | FG304 `TACHO` is 0–5 V: divide before the STM32 | D-028 |
 | High-temperature terminations within reach of the boiler (ceramic blocks or high-temp crimps; no WAGO, no solder on fuses) | D-026 |
-| One 24 V PSU; logic 5 V comes from the supply's 5 V output (common ground, V-15) or a **non-isolated** buck, so logic GND = PSU − = FG304 black. Star ground at PSU −; chassis earth is protective earth only, never a signal return | D-028, D-051 |
+| One 24 V PSU; logic 5 V comes from a **non-isolated** buck, so logic GND = PSU − = FG304 black. Star ground at PSU −; chassis earth is protective earth only, never a signal return | D-028, D-051, D-071 |
+| The PSU branch has its own **T3.15A 250 V time-lag** fuse on Line, after the rocker; the heater's thermal fuse (D-066) never covers it. The PSU is Class II and has no earth terminal; protective earth still goes to the chassis and boiler | D-071 |
+| 5 V buck input behind a Schottky + 1000 µF hold-up (rides through short 24 V dips and buffers pump-side spikes); P6KE33A TVS across 24 V at the pump connector; ferrite bead + capacitors on the 5 V output; keep the buck and its loops away from the ADS1015, XDB401 lines and TC leads | D-071 |
+| Stranded wire into screw terminals is twisted or ferruled, **never solder-tinned** (solder creeps under the screw and loosens with heat cycling) | D-026, D-071 |
 | FG304 `0V` (brown) is **left unconnected**, capped and insulated (connecting it to logic GND would join it to black) | D-051 |
 | Every MCU/ADC input stays ≤ 3.3 V: **10 kΩ / 20 kΩ** for 5 V signals (TACHO, 5 V rail sense), **10 kΩ / 27 kΩ** only for the XDB401 (4.5 V max) | D-052 |
 
@@ -679,7 +684,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P2.2 | Drivers with mock tests: `max6675`, `ads1015`, `xdb401` (pure math, ratiometric), `fg304` (speed by PWM duty, D-068; tacho capture), `ws2812` (+ level shifter), rocker inputs (debounced), outputs (heater SSR, relay, solenoid SSR) |
 | P2.3 | `firmware/machine`: Embassy tasks, IWDG, boot self-test, defmt telemetry, settings store (§4.6); `sim` feature runs `crates/model` on-chip in place of sensors |
 | P2.8 | **Relief-valve self-test** service mode (D-054): owner-only, started locally, boiler below 40 °C, steam knob closed, no portafilter; ramps to L-23, logs the opening pressure, pass = 11.0 ± 0.3 bar |
-| P2.4 | Bench verification: TC in a hot-water mug vs a reference thermometer; ADS1015 with AD3-injected voltages; PWM + RC speed voltage vs multimeter and its ripple on the scope (D-068); tacho with an AD3 square wave |
+| P2.4 | Bench verification: TC in a hot-water mug vs a reference thermometer; ADS1015 with AD3-injected voltages; PWM + RC speed voltage vs multimeter and its ripple on the scope (D-068); tacho with an AD3 square wave; 5 V rail ripple at the ADS1015 (P0.9 method) and worst-case 5 V current, Wi-Fi transmitting and LEDs full white (V-16, D-071) |
 | P2.5 | Dummy-load tests: heater SSR switching a ~1.3 kW resistive load (kettle) for 30 min; solenoid triac module, with its added RC snubber (§8.2 #25), on the real solenoid coil: confirm full release when off |
 | P2.6 | `tools/rtt-log`: probe-rs RTT → CSV, and `tools/plot` |
 | P2.7 | ESP32-C3 bring-up: `firmware/coproc` (skeleton from P0.6) on hardware, UART link with `proto`, error-injection test |
@@ -704,6 +709,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | TC accuracy | ±1 °C vs reference at ~25 °C and ~90 °C |
 | Pressure chain | Voltage→counts error ≤ 2 counts across 0.5–4.5 V |
 | Pump speed voltage (PWM + RC) | Filtered mean ±10 mV of command; ripple recorded (D-068) |
+| 5 V rail (D-071) | Ripple at the ADS1015 recorded; worst-case current within the TSR 1-2450E rating at the expected board temperature (V-16) |
 | Tacho | RPM within ±1 % of injected frequency |
 | Sim-on-target | 30-min scenario run, zero watchdog resets, control-loop jitter < 1 ms |
 | Watchdog | Forced hang → heater SSR off within IWDG period (hardware observed) |
@@ -722,7 +728,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 |---|---|
 | P3.1 | Install sensors without changing stock behavior: M4 TC clamped to the boiler wall (Kapton-isolated); bead TC on the group (P3.7); XDB401 tee'd into the stock pump line. Logger: Blackpill → RTT → Mac. |
 | P3.2 | Log: cold warm-up · idle cycling · ≥ 10 shots with the **basket probe** · ≥ 3 steam sessions incl. a **knob-closed steam heat-up** (hydraulic pressure rise) · back-to-back shots |
-| P3.3 | Map internal temperatures during a long steam session at the planned PSU, pump, fuse, controller and LED locations |
+| P3.3 | Map internal temperatures during a long steam session at the planned PSU, pump, fuse, controller and LED locations; the PSU slot and logic-board readings feed the IRM-90 and TSR derating check (V-16) |
 | P3.4 | Fit `crates/model` parameters; tune the L-09 heating-rate thresholds; measure the stock puck offset |
 | P3.5 | Physical fit: measure the chassis for CAD; place FG304, filter, PSU, controller, SSR, cutout |
 | P3.6 | Photograph and document stock wiring (as-found) in `docs/reference/gaggia-stock.md`; inspect crimps (prior fuse failures). *Photos taken 2026-12-11 (owner); the doc is written from them* |
@@ -764,6 +770,7 @@ flowchart LR
 | P4.7 | Tune pressure and flow loops; puck-erosion disturbance test (open the needle mid-shot) |
 | P4.8 | Run the default profile and pre-infusion variants |
 | P4.9 | Fault tests: empty bucket (L-13), tacho line cut (L-14), needle closed (L-01/L-02) |
+| P4.10 | FG304 supply current, Fluke in series on the 24 V feed (10 A range): start-up, steady 9 bar, needle closed toward L-02 (V-17); low-speed running at and below 300 RPM (V-18) |
 
 | Go/no-go | Target |
 |---|---|
@@ -774,6 +781,7 @@ flowchart LR
 | Pressure step 0→9 bar | Settles within ±0.2 bar in < 1.5 s, overshoot ≤ 0.5 bar |
 | Erosion disturbance | Held within ±0.3 bar |
 | Dry run | Detected per L-13; pump never exceeds L-01 with the needle closed |
+| Pump supply current | Peak within the IRM-90-24ST rating at the P3.3 slot temperature, no PSU hiccup (V-17, D-071) |
 
 ---
 
@@ -950,7 +958,7 @@ flowchart LR
 | 184 °C thermal fuses (10 A / 250 V) + spares | Machine has one inline fuse; 10 A is below the measured heater current (§8.2 #16) |
 | PTFE tubing, fittings | Final fitting set per D-065 |
 | Addressable LEDs | Model to confirm (§9) |
-| Power supplies (bench + others) | Bench: SPD1168X (analog), Tacklife MDC01 (P0.9, `bench.md`). Machine PSU: §9 V-15 |
+| Power supplies (bench + others) | Bench: SPD1168X (analog), Tacklife MDC01 (P0.9, `bench.md`). Machine PSU: IRM-90-24ST ordered (D-071, §8.2 #15) |
 | Nexus 7 (2013), LineageOS 14.1, Fully Kiosk | Tablet |
 | MAX6675 board(s) · level shifters · Songle SRD-05VDC relay board (10 A) · RobotDyn AC dimmer (triac, 1 A) · 24 V 4 A / 5 V 1 A power supply | MAX6675 = TC amplifier (D-058); dimmer = solenoid switch (D-059); relay = test rig only; supply (WX-DC2412S) **fails V-15** (2026-12-12), not for the machine |
 | Logic and driver stock: BSS138 (SOT-23, ×100) · IRLZ44N / IRFZ44N · PC817 · ULN2003/2803 · LM324/339/358/393 · NE555 · 74HC/74LS assortment · LP5907 LDO | Heater SSR input driven through a BSS138 low-side switch from 5 V (ZGT-40DA input wants > 3 V with margin) |
@@ -976,15 +984,21 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | 7 | MAX6675 board *(ordered 12-10)* | Only if fewer than 2 (+1 spare) in hand | P2 (Dec 15) |
 | 8 | Bead K-type TC ×1 *(ordered 12-09)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
 | 12 | 74AHCT125 level shifter *(in hand: SN74AHCT125N ×6)* | Powered from 5 V; LED data through one buffer, OE tied low; V-03 closed for the shifter | P2 |
-| 13 | Buck converter 24 → 5 V | **Needed:** the dual-output supply failed V-15 (2026-12-12). Part pending the owner's go/no-go (proposed: Pololu D36V28F5 + ferrite bead and capacitors) | P2 |
+| 13 | Buck converter 24 → 5 V *(ordered 12-12: Traco TSR 1-2450E ×2, one spare)* | Non-isolated, 7–36 V in, 5 V 1 A (D-071). Mount on the logic board, away from the boiler and PSU slot (derating above 61 °C) | P2 |
 | 14 | Wear-part kit (Classic Pro) **(deferred by owner 2026-12-11; needed by P5.6a)** | Shower screen, boiler gasket, steam valve seal kit, steam wand–boiler O-ring (correct size and material for the joint, replacing the stacked stopgap, P3.8). Group gasket not needed (replaced within the year, owner 2026-12-11). No longer blocks the reassembly: the leak is fixed | P5 (P5.6a, Jan 5) |
-| 15 | 24 V enclosed PSU | **Needed:** the 24 V 4 A / 5 V 1 A supply failed V-15 (2026-12-12). Part pending the owner's go/no-go (proposed: Mean Well IRM-90-24ST, from an authorized distributor) | P5 (Jan 5) |
+| 15 | 24 V enclosed PSU *(ordered 12-12: Mean Well IRM-90-24ST)* | 24 V 3.75 A, potted, Class II, 80–305 VAC, UL62368-1 / EN60335-1, screw terminals, 109 × 52 × 33.5 mm (D-071). Replaces the WX-DC2412S (failed V-15). On arrival: V-16 | P5 (Jan 5) |
 | 16 | Thermal fuse 184 °C / **15 A** *(fitted on the stock bracket 2026-12-11, spare in hand; body marking reads 184 °C and 15 A; owner)* | D-066. The machine has one inline thermal fuse on a single bracket and screw (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
 | 17 | Manual-reset cutout *(ordered 12-10)* | KSD301, M4, 16 A / 250 V, NC, manual reset, 170 °C variant (D-066). **On arrival:** the body marking must read 170 °C (the listing title says 185 °C) and 16 A; the listing gives no trip tolerance, and the lowest trip point must stay above the 155 °C steam cap (L-06). Trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand | P5 |
 | 18 | Mains wiring kit *(in hand; ceramic terminal blocks ordered 12-10)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
 | 23 | *(optional)* Inch 60° thread-pitch gauge | Includes 27 TPI; for identifying future fittings | — |
 | 24 | Bottomless portafilter, 58 mm, Gaggia Classic lugs *(ordering)* | Diagnosing channeling | Dial-in |
+| 26 | PSU branch fuse *(ordered 12-12: Bel 5HT 3.15-R ×5)* | 5 × 20 mm ceramic, **3.15 A 250 VAC time-lag** (D-071). On arrival: confirm the time-lag marking (V-16) | P5 |
+| 27 | PSU branch fuse holder *(ordered 12-12: Littelfuse 01500274Z ×2, one spare)* | Inline, enclosed, 5 × 20 mm, 350 V 10 A, wire leads (lead temperature rating unknown: cool end of the slot, short leads) | P5 |
+| 28 | Hold-up diode *(ordered 12-12: 1N5819 ×10)* | Schottky 40 V 1 A, in front of the 5 V buck (D-071) | P2 |
+| 29 | Hold-up capacitor *(ordered 12-12: Panasonic EEU-FR1H102 ×2)* | 1000 µF 50 V 105 °C, at the 5 V buck input. Kit capacitors (16–25 V) are not used on 24 V | P2 |
+| 30 | TVS diode *(ordered 12-12: P6KE33A ×10)* | 28.2 V standoff, 45.7 V clamp, across 24 V at the pump connector | P4 |
+| 31 | Ferrite bead *(ordered 12-12: Laird 28C0236-0EW-10 ×4)* | ≈ 1 kΩ at 100 MHz, 5 A, on the 5 V output; then 47–100 µF + 100 nF per IC from stock | P2 |
 | 25 | RC snubber for the solenoid triac module *(in hand: generic snubbers)* | The RobotDyn module has none (owner, 2026-12-10; D-059). **Used as supplied (D-067).** Future upgrade: replace C1 with a 0.1 µF X2 capacitor rated ≥ 275 VAC. **Measured 2026-12-12 (owner, off-circuit, multimeter):** R2 = **220.5 Ω** (the 220 Ω ±1 % reading: brown is the tolerance band), C1 = **99 nF** (within 0.1 µF ±5 %). **Markings read 2026-12-10 (owner):** C1 `CBB22 104J630V` = polypropylene film, 0.1 µF ±5 %, 630 V DC, **not X2-marked**; R1 `10D471K` = 10 mm varistor (MOV), 470 V ±10 %; R2 5-band brown-black-black-red-red: read red-red-black-black-brown = 220 Ω ±1 % (confirmed by measurement) | P2 (Dec 15) |
 
 ---
@@ -1000,7 +1014,10 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | V-05 | Which PSUs exist; bench vs machine | Inventory | P0 | Partial 2026-12-10: machine supply is the **WX-DC2412S** (24 V 4 A / 5 V 1 A, label, owner); bench: SPD1168X, Tacklife MDC01 (`bench.md`). Closes when the owner confirms that list is complete, due 2026-12-14 |
 | V-06 | FG304 port thread | Model code position 5 = D | — | ✅ Closed: 1/8" NPT female |
 | V-14 | Thread register (D-057): result recorded in `docs/reference/parts.md` | Thread gauge + calipers; order records | P0 | ✅ Closed 2026-12-10: every port in the circuit is 1/8" NPT (pump, check valve, tees, relief valve, boiler inlet, rig fittings); the only BSP thread is the XDB401 (1/4" BSP), joined by the 1/4" BSP → 1/8" NPT adapter (order 6a). Owner-identified |
-| V-15 | 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A) | Label / datasheet; P3.3 temperature map | P3 | ❌ **Fails** 2026-12-12 (owner bench session; ripple in `bench.md` P0.9). WX-DC2412S: label reads "AC 220V" only, no input range, **no certification marks**; two AC terminals, no earth terminal; **open board, no enclosure**. On 120 V it regulates at light load (5.0 V, 23.7 V) but is out of its rating. Input → output open on a DMM (not a hipot test). 24 V− and 5 V− are one node (common ground; D-051 applies to this unit). 5 V ripple 296 mVpp / 22.8 mV RMS (≈ 6 %); 24 V 240 mVpp (1 %); radiates 50 mVpp into a nearby probe. Heat check not run: moot for this unit. The replacement (§8.2 #13, #15) needs its own check of these points, and its heat derating against P3.3 |
+| V-15 | 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A) | Label / datasheet; P3.3 temperature map | P3 | ❌ **Fails** 2026-12-12 (owner bench session; ripple in `bench.md` P0.9). WX-DC2412S: label reads "AC 220V" only, no input range, **no certification marks**; two AC terminals, no earth terminal; **open board, no enclosure**. On 120 V it regulates at light load (5.0 V, 23.7 V) but is out of its rating. Input → output open on a DMM (not a hipot test). 24 V− and 5 V− are one node (common ground; D-051 applies to this unit). 5 V ripple 296 mVpp / 22.8 mV RMS (≈ 6 %); 24 V 240 mVpp (1 %); radiates 50 mVpp into a nearby probe. Heat check not run: moot for this unit. The replacement (§8.2 #13, #15) needs its own check of these points, and its heat derating against P3.3. Replaced by D-071 (2026-12-12); those checks are V-16 |
+| V-16 | D-071 supply parts: IRM-90-24ST, TSR 1-2450E, branch fuse | **On arrival:** IRM label reads 80–305 VAC and UL62368-1; fuse body or datasheet marked time-lag (T). **P2:** 5 V ripple at the ADS1015 with all 5 V loads running (P0.9 method); worst-case 5 V current (Fluke in series, Wi-Fi transmitting, LEDs full white; estimate ≈ 650 mA); the IRM-90 starts cleanly into the hold-up capacitor. **P3.3:** PSU slot and logic-board temperatures vs IRM-90 derating (p.3) and TSR derating above 61 °C | P2 / P3 | Open (ordered 2026-12-12) |
+| V-17 | FG304 real supply current (start-up, steady 9 bar, choked) vs the IRM-90-24ST rating; the typical-shot 0.3–0.6 A pump figure is an estimate | Fluke in series on the 24 V feed, P4 rig (P4.10) | P4 | Open. If the peak trips the IRM-90's hiccup or exceeds its derated rating, the owner decides on a pump-speed cap and ramped changes (new `L-##`) |
+| V-18 | FG304 below its 300 RPM rated minimum (§8.1): a typical shot is estimated at ≈ 330–430 RPM, pre-infusion and low-flow lower. Affects smooth running, speed resolution and the L-14 threshold (≥ 300 RPM commanded) | Run at 300 RPM and below on the P4 rig; tacho stability and flow (P4.10) | P4 | Open: owner question raised 2026-12-12 |
 | V-13 | NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks** | Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body | — | ✅ Closed |
 | V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | ✅ Closed 2026-12-10: USART1, **RX PA10, TX PA9**, 8 bits even parity, baud auto-detected; entry by Pattern 1 (BOOT0 = 1, BOOT1/PB2 = 0) [AN2606 Rev 71, Table 84, p.190; Table 2]. USART2 uses PD5/PD6, which the 48-pin package lacks [DS10314 Rev 8, Figure 10, p.35], so USART1 is the only bootloader UART on the Blackpill. **P2.1 notes:** the bootloader also listens on SPI1 (PA4–PA7, PA6 driven as output) and I2C1 (PB6/PB7) [AN2606 Table 84, p.191]; keep the MAX6675 chip selects pulled high so no sensor drives MISO while the bootloader runs; OTA needs the C3 to drive BOOT0 and NRST |
 | V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open. Owner has several ESP32 boards; the board is chosen in P2 (2026-12-10). Applies if the XIAO ESP32-C3 (D-010) is kept. The maker's page (Seeed wiki, 2026-12-11) mentions only the U.FL external antenna and doesn't say whether a selection bridge exists, so inspect: owner bench check (`bench.md`) at P2 start, 2026-12-15 |
@@ -1033,7 +1050,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 |---|---|---|---|---|
 | R-01 | Holiday shipping delays parts | H | H | Order Dec 9; software phases (P1/P2) don't need them; slack rule (§6.3) |
 | R-02 | Heater current exceeds fuse rating → nuisance trips (the single inline fuse sees the full 11.0 A, V-01; 10 A parts in hand; likely cause of past blown fuses) | M | M | 15 A fuse fitted 2026-12-11 (§8.2 #16, D-066); P5.7 still re-crimps every boiler connection |
-| R-03 | Internal heat exceeds FG304 / PSU / LED ratings | M | H | P3.3 temperature map; placement; ventilation |
+| R-03 | Internal heat exceeds FG304 / PSU / LED ratings | M | H | P3.3 temperature map; placement; ventilation; PSU and 5 V buck derating checked in V-16 (D-071; LRS-100-24 as fallback) |
 | R-04 | XDB401 over-temperature on the boiler side | M | M | V-02; PTFE thermal buffer loop if marginal |
 | R-05 | Hydraulic lock in steam heat-up causes faults or relief-valve venting | M | M | L-17 logic; observed in P3, verified P6 |
 | R-06 | Stuck SSR | L | H | L-11 alarm + thermal backstop (D-062); never leave the power rocker on unattended until P7 notifications work |
@@ -1120,7 +1137,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-025 | Fuse current rating must exceed measured heater current (15 A parts if needed) | — |
 | D-026 | High-temperature terminations near the boiler (ceramic blocks / high-temp crimps); no WAGO, no soldered fuses | — |
 | D-027 | 3-way solenoid driven by its own SSR with snubber; stock valve kept *(switch choice superseded by D-059)* | Brew switch switching pump + solenoid together |
-| D-028 | Enclosed certified 24 V PSU + 5 V supply inside the machine (dual-output unit in hand, pending V-15); FG304 wiring rules (§3.3) | Bench supplies |
+| D-028 | Enclosed certified 24 V PSU + 5 V supply inside the machine (dual-output unit in hand, pending V-15); FG304 wiring rules (§3.3) *(supply choice superseded by D-071; V-15 failed)* | Bench supplies |
 | D-029 | Fail-safe defaults: pull-downs, IWDG *(relay clause removed by D-062)* | — |
 | D-030 | Three addressable RGB status LEDs behind the rockers; patterns TBD | Stock neon lamps |
 | D-031 | v1 on perfboard; KiCad schematic before cutover; custom PCB in v2 | Stripboard / breadboard final build |
@@ -1146,6 +1163,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-068 | Pump speed (FG304 SPEED_IN) from a timer PWM through an RC low-pass filter, no DAC (owner decision, 2026-12-10). Full scale is 3.3 V, so speed tops out near 3100–3300 rpm (1000 rpm/V above 0.3 V; the filter resistor and the 162 kΩ input divide slightly); the owner does not need more. Pull-down on the PWM pin keeps the pump stopped through reset. The DAC module stays an upgrade for the full 300–5000 rpm range | D-014 drive (external DAC) |
 | D-069 | **Early teardown** (owner decision, 2026-12-10): the machine is disassembled now to find a leak above the group during brew, and stays apart until the new parts arrive. P3.5, P3.6 and P3.8 move to the teardown; the stock-baseline tasks (P3.1–P3.4, P3.7, V-10) wait for an owner decision: stock reassembly after the leak fix, or logging on the rebuilt machine. Any reassembly passes a cold leak test (P5.10 method) before heat | P3 assumption that the machine stays assembled and stock until shadow mode |
 | D-070 | Stock baseline (resolves D-069's open point; owner decision, 2026-12-10): after the leak fix the machine is reassembled semi-working to log data for the boiler model and the puck temperature offset (P3.1, P3.2, P3.4), before the cutover. Cold leak test first (D-069) | D-069 "owner decides" |
+| D-071 | **Machine power supply** (owner decision, 2026-12-12; parts ordered): Mean Well **IRM-90-24ST** (24 V 3.75 A, potted, Class II, 80–305 VAC, UL62368-1 / EN60335-1) on its own mains branch with a **T3.15A 250 V time-lag fuse** on Line after the rocker. Logic 5 V from a non-isolated **Traco TSR 1-2450E** behind a Schottky + 1000 µF hold-up, then a ferrite bead and capacitors; P6KE33A TVS across 24 V at the pump. Logic GND = PSU − = FG304 black (D-051 unchanged). Smallest adequate option for the prototype; heat derating checked against P3.3 (V-16), pump current measured in P4 (V-17) | D-028 supply choice (WX-DC2412S dual-output unit, failed V-15) |
 
 ### Control and behavior
 
@@ -1267,6 +1285,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.19.0 | 2026-12-12 | D-071: machine PSU is the IRM-90-24ST on a T3.15A time-lag branch fuse; 5 V from a TSR 1-2450E behind a Schottky + 1000 µF hold-up, with a ferrite bead and a TVS at the pump (supersedes D-028's supply choice). Parts ordered from Digi-Key (§8.2 #13, #15, #26–#31). §3.3 diagram and rules, P2.4, P3.3, P4.10, go/no-go rows, R-03; V-16 (arrival and heat), V-17 (pump current), V-18 (below 300 RPM) added. Current status. |
 | 1.18.6 | 2026-12-12 | P0.9 done: ripple for all three supplies on one method (`bench.md`); 2026-06-09 SPD1168X record superseded. V-15 fails (WX-DC2412S: 220 V-only rating, no certification, no enclosure, ≈ 6 % ripple on 5 V); §8.1, §8.2 #13/#15 now needed, part choice pending the owner's go/no-go. Current status. |
 | 1.18.5 | 2026-12-12 | §8.2 #25: snubber measured, R2 = 220.5 Ω (220 Ω ±1 %), C1 = 99 nF (owner). Removed from the owner's open bench checks. |
 | 1.18.4 | 2026-12-11 | §8.2 #14 wear parts deferred by owner (needed by P5.6a, Jan 5). |

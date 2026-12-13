@@ -16,10 +16,12 @@ The PDFs in this folder are third-party copyright, so they are **git-ignored** a
 | `STM32/AN2606.pdf` | STM32 microcontroller system memory boot mode (ROM bootloader); STM32F411xx in §38 | STMicroelectronics | AN2606 Rev 71 |
 | `STM32/STM32F4x1 v2.0+ Pin Layout.pdf` | Blackpill v2.0+ pinout | WeAct Studio (board vendor) | — |
 | `TOF/TOF_vl53l0x.pdf`, `TOF/UserManual.pdf`, `TOF/TOF_API.pdf`, `TOF/VL53L0X_API_v1.0.4.4960_externalx.pdf` | VL53L0X datasheet, user manual (UM2039) and API docs (DocID029184, DocID029105) | STMicroelectronics | Backlog part (D-040) |
+| `PSU/IRM-90-SPEC.pdf` | IRM-90 series 90 W AC-DC module | Mean Well | IRM-90-SPEC 2026-06-16 |
+| `PSU/tsr1e_datasheet.pdf` | TSR 1E series 1 A non-isolated DC/DC | Traco Power | October 8, 2026 |
 | `gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf` | Classic (2019) wiring schematic | Gaggia | — |
 | `gaggia/Classic_Pro_Parts_Diagram.pdf` | Classic Pro exploded parts diagram | Gaggia | Rev.01 |
 | `gaggia/Classic_Pro_User_Manual.pdf` | Classic Pro user manual | Gaggia | — |
 
 Kept in git-ignored `media/` instead (34 MB): `stm32f4-hal.pdf`, the STM32CubeF4 HAL/LL user manual (ST UM1725).
 
-**Missing:** each part listed under *Not yet on file* in `docs/reference/parts.md` (ZGT-40DA, DAC module, XIAO ESP32-C3, PSU, …).
+**Missing:** each part listed under *Not yet on file* in `docs/reference/parts.md` (ZGT-40DA, DAC module, XIAO ESP32-C3, …).
