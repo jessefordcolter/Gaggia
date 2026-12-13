@@ -6,7 +6,7 @@ Models, tuning rationale and the derivation behind every control constant (§4.2
 
 ## Pump speed cap (V-19)
 
-**Status:** derivation, 2026-12-13. **Awaiting owner review; not adopted.** If adopted, it becomes L-24 through §0.2.
+**Status:** adopted 2026-12-13 as [D-082](../decisions/D-082.md) and L-24 (§5.2), all four recommendations in §6 accepted by the owner.
 
 **Question:** what is the highest pump speed normal brewing can need, and what does capping the speed there protect against, especially if the pressure reading fails low (the sensor reads less than the true pressure, so L-01 and L-02 never act)?
 
