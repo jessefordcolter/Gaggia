@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.29.0** |
+| Version | **1.29.1** |
 | Status | Active |
 | Date | 2026-12-13 |
 | Owner | Jesse Smith |
@@ -20,7 +20,7 @@
 
 - **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1, P1.2 and P1.3 done 2026-12-13
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1.4 state machine (supplies the supervisor's permits); P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: P1.3 safety supervisor (2026-12-13); cleanup review (2026-12-13, files in `_to_delete/` for the owner); V-19 → D-082 / L-24, D-083 supervisor rules (2026-12-13); P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-081 (2026-12-13): LEDs, units, no_std model, link UART, link CRC, overflow checks. ESP32-C3 datasheet, TRM and XIAO datasheet on file
+- **Next action:** Claude: P1.4 state machine (supplies the supervisor's permits); P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: V-23 image licensing; empty `_to_delete/`; choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: P1.3 safety supervisor (2026-12-13); cleanup review (2026-12-13, files in `_to_delete/` for the owner); V-19 → D-082 / L-24, D-083 supervisor rules (2026-12-13); P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-081 (2026-12-13): LEDs, units, no_std model, link UART, link CRC, overflow checks. ESP32-C3 datasheet, TRM and XIAO datasheet on file
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** V-20 (Blackpill crystal) needed by P2.3. Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075)
@@ -367,7 +367,7 @@ stateDiagram-v2
 
 **Rocker mapping (stealth):** power = mains kill (hardware). Brew rocker = brew / flush. Steam rocker = steam mode. Both on = hot water. The steam knob stays fully manual and is never sensed.
 
-### 3.7 Repository structure (target after §15)
+### 3.7 Repository structure
 
 ```
 Gaggia/                         ← git repository root
@@ -401,8 +401,7 @@ Gaggia/                         ← git repository root
 │   ├── decisions/              ← D-### records
 │   ├── machine/                ← control design, technical reference; planned: pinout (P2.1), plumbing (P4.12), electrical (P5.1), commissioning (P5.4)
 │   ├── scale/                  ← GaggiaScale technical reference + user guide
-│   ├── reference/              ← bench equipment, parts, orders, stock Gaggia wiring
-│   └── reorganization-report.md ← P0.1 record (one-time)
+│   └── reference/              ← bench equipment, parts, orders, stock Gaggia wiring
 ├── hardware/
 │   ├── cad/                    ← 3D parts (ASA/PETG)
 │   ├── schematics/             ← KiCad (P5.1); stock-operation/ = stock machine states (D-073)
@@ -639,7 +638,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 
 | ID | Task | Owner |
 |---|---|---|
-| P0.1 | ✅ 2026-12-10 · Execute the reorganization (§15); deliver the move/merge/remove report (`docs/reorganization-report.md`) | Claude |
+| P0.1 | ✅ 2026-12-10 · Execute the reorganization (§15); deliver the move/merge/remove report (reviewed 2026-12-12; retired 2026-12-13, in git at tag `roadmap-v1.29.0`) | Claude |
 | P0.2 | ✅ 2026-12-10 · Merge GaggiaScale into `firmware/scale/` with full history (done as a path-prefix history rewrite + merge rather than `git subtree add`, so `git log -- firmware/scale` shows the 7 commits) | Claude |
 | P0.3 | ✅ 2026-12-10 · Create `docs/decisions/` records from §13 (13 records, per the §13 rule) | Claude |
 | P0.4 | ✅ 2026-12-12 · **Order every part in §8.2. Target Dec 9.** Holiday shipping is the top schedule risk. Order log with ETAs: `docs/reference/orders.md` (built 2026-12-11) Gate relaxed by D-072 (no ETAs; optional and deferred rows allowed) | Jesse |
@@ -1053,6 +1052,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | V-18 | FG304 below its 300 RPM rated minimum (§8.1): a typical shot was estimated at ≈ 330–430 RPM, pre-infusion and low-flow lower. Corrected 2026-12-13 by the V-19 derivation: with slip, 9 bar runs at ≈ 2000–2500 rpm, so below 300 rpm matters mainly at start and stop. Affects smooth running, speed resolution and the L-14 threshold (≥ 300 RPM commanded) | Run at 300 RPM and below on the P4 rig; tacho stability and flow (P4.10) | P4 | Open: owner question raised 2026-12-12; scheduled in the P4 window (by 2027-01-09) |
 | V-21 | Relief valve at full flow: the pressure at which it passes the worst-case pump flow at the L-24 cap (≈ 7.4 mL/s at 2800 rpm, 5 °C water) must be ≤ 12 bar (L-04). Only the opening pressure (L-03) is known | P4 rig with the reference gauge, cold water, needle valve closed, speed stepped up to the cap; above the L-23 self-test cap, so a supervised rig test | P4 | Open (2026-12-13), D-082 |
 | V-22 | Reservoir (pump inlet) water temperature over a session (shots + steam). Warm water raises slip: at 35 °C a 9 bar, 2 mL/s shot needs ≈ 2775 rpm; near 55 °C it exceeds the D-068 maximum | Thermometer in the reservoir before, during and after a P5 session | P5 | Open (2026-12-13), D-082 |
+| V-23 | Third-party images in the public repo: `hardware/schematics/stock-operation/0-wiring.png` and `overview.jpg` contain Gaggia's product photo. Carried over from the P0.1 report | Owner: confirm they may be published, or replace them with own drawings or photos | P1 | Open (2026-12-13) |
 | V-20 | Blackpill HSE crystal: present and its frequency (WeAct v3.1), so the firmware clocks the USART and timers from it. The internal HSI drifts −4 to +4 % over −10 to 85 °C [DS10314 Table 39, p.87], beyond the ≈ 3.3 % UART receiver tolerance [RM0383 Tables 83–84] | Board marking / WeAct schematic; confirm with the clock config on the bench | P2.3 | Open (2026-12-13). Raised by the ESP32-C3 link review; no value assumed in code until confirmed |
 | V-13 | NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks** | Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body | — | ✅ Closed |
 | V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | ✅ Closed 2026-12-10: USART1, **RX PA10, TX PA9**, 8 bits even parity, baud auto-detected; entry by Pattern 1 (BOOT0 = 1, BOOT1/PB2 = 0) [AN2606 Rev 71, Table 84, p.190; Table 2]. USART2 uses PD5/PD6, which the 48-pin package lacks [DS10314 Rev 8, Figure 10, p.35], so USART1 is the only bootloader UART on the Blackpill. **P2.1 notes:** the bootloader also listens on SPI1 (PA4–PA7, PA6 driven as output) and I2C1 (PB6/PB7) [AN2606 Table 84, p.191]; keep the MAX6675 chip selects pulled high so no sensor drives MISO while the bootloader runs; OTA needs the C3 to drive BOOT0 and NRST |
@@ -1267,7 +1267,6 @@ Each fact has exactly one owner. Everything else links to it.
 | Part specs and datasheet citations | `docs/reference/parts.md` |
 | Bench equipment and measurements | `docs/reference/bench.md` |
 | Parts orders: supplier, price, dates; ETA only when it matters (D-072) | `docs/reference/orders.md` |
-| P0.1 reorganization record (one-time) | `docs/reorganization-report.md` |
 | Stock Gaggia operation and wiring (as found); stealth behavior spec (D-073) | `docs/reference/gaggia-stock.md` |
 | 2026 pressure tester: reference and P4.11 comparison with the bench console | `docs/reference/pressure-tester.md` |
 | GaggiaScale build log, design rationale | `docs/scale/technical-reference.md` |
@@ -1279,33 +1278,7 @@ Each fact has exactly one owner. Everything else links to it.
 
 ## 15. Reorganization plan
 
-Executed by Claude in P0.1. Nothing is permanently deleted without the owner's approval: items marked **remove** go to `_to_delete/` (git-ignored), which the owner empties.
-
-| Current location | Action | Destination |
-|---|---|---|
-| `Gaggia/` (inner repo: `.git`, Cargo, `runner/`, `drivers/`) | **Move up** to become the repository root | `/` |
-| `Gaggia/runner/`, `memory.x`, `.cargo/` | Move | `firmware/machine/` |
-| `Gaggia/drivers/{ads1015,xdb401,fg304}` (empty stubs) | Move; implement in P2 | `crates/drivers/` |
-| `Gaggia/drivers/max6675` (stub) | Move; implement in P2 (D-058) | `crates/drivers/` |
-| `Gaggia/drivers/{hx711,vl53l0x,esp32c3}` (stubs) | Remove (D-047, D-040, D-010) | — |
-| `Gaggia/docs/PARTS.md`, `components/*` | Merge (corrected) | `docs/reference/parts.md`, `docs/machine/*` |
-| `Gaggia/docs/firmware/*`, `hardware/bom.md`, `overview.md` | Superseded by this roadmap → remove (overview → `README.md`) | — |
-| `Gaggia/docs/hardware/wiring.md`, `pinout.md` | Superseded → remove. Written fresh when there is content: `pinout.md` in P2.1 (when wired), `electrical.md` in P5.1 | — |
-| `Gaggia/docs/bench/*`, `instrument_course.md` | Condense (results + setups) | `docs/reference/bench.md` |
-| `Gaggia/hardware/{images,datasheets}` | Keep; merge in GaggiaOLD's extra datasheets (Classic Pro parts diagram, manual). Datasheets stay git-ignored; a committed `hardware/datasheets/README.md` lists each file and its source | `hardware/…` |
-| `Gaggia/hardware/schematics/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf` | Keep | `hardware/datasheets/gaggia/` |
-| `Gaggia/hardware/schematics/*.key` | Superseded by KiCad + §3 diagrams → remove. *Restored 2026-12-12 (owner): they document stock operation (D-073)* | `hardware/schematics/` |
-| `Gaggia/hardware/3d-prints/*` | Keep as reference for the redesign | `hardware/cad/legacy/` |
-| `Gaggia/hardware/firmware/esp8266/` (SDK) | Remove (D-010) | — |
-| `Gaggia/archive/` | Remove (old C/PlatformIO) | — |
-| `GaggiaScale/` | `git subtree` merge with history | `firmware/scale/` |
-| `GaggiaScale/TECHNICAL_REFERENCE.md`, `USER_GUIDE.md` | Move (+ P0.10 fixes) | `docs/scale/` |
-| `GaggiScale_Soul.md`, `_Build_Guide.md`, `_TDD_Addendum.md` | Merge still-valid rationale into the scale technical reference → remove | — |
-| `soul.md`, `state_machine.md` (top level and repo copies) | Superseded (D-001, §3.6) → remove | — |
-| `ROADMAP.md` (old, top level and repo) | Superseded → remove (already moved to `_to_delete/`) | — |
-| `GaggiaOLD/` | Extract extra datasheets → remove. *2026-12-12: PressureTester source and the display mockup restored (owner)* | `hardware/test-rig/`, `hardware/images/` |
-| `GaggiaOLD/media/*.mp4`, `stm32f4-hal.pdf` (34 MB) | Keep out of git | `media/` |
-| `.DS_Store` everywhere | Remove; add to `.gitignore` | — |
+Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full move/merge/remove plan and its report were retired on 2026-12-13; both are in git at tag `roadmap-v1.29.0` (§15 and `docs/reorganization-report.md`). The one item still open from them is V-23 (image licensing).
 
 ---
 
@@ -1336,6 +1309,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.29.1 | 2026-12-13 | §15 collapsed and the P0.1 reorganization report retired (both in git at `roadmap-v1.29.0`); V-23 carries its open image-licensing item. §3.7, §14 and P0.1 updated. |
 | 1.29.0 | 2026-12-13 | Cleanup review: §3.7 and §14 match the repo (planned items marked with their phase; scale drivers under `firmware/scale/`; `orders.md` ETA wording per D-072). P4.12 writes `plumbing.md`. P2.7: request retry on timeout and link-loss detection. §12: link DMA + idle-line reception. Five images moved to `_to_delete/`. |
 | 1.28.1 | 2026-12-13 | P1.3 done: `crates/control` safety supervisor (latching, output gate, D-082/D-083), CI no-HAL check. Shot timeout (L-15) assigned to P1.4. Current status. |
 | 1.28.0 | 2026-12-13 | D-083: F11 pressure sensor fault (L-25), clearing needs a fresh brew-rocker press (§5.1 invariant 6), solenoid released after L-20 in a fault (§3.6), L-06 also in the supervisor's gate. `rpm` added to the canonical units (§4.1). |
