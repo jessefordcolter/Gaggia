@@ -18,15 +18,15 @@ Built 2026-12-11 from §8.2 (roadmap v1.18.0). The docs record no supplier, link
 | 6a | XDB401 adapter, 1/8" NPT M × G1/4 F | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | Seal held airtight at 12 bar (owner, 2026-12-12) |
 | 6 | Compression fittings | — | — | — | — | Not needed (D-065) | — | — | — | Braided-hose end adapters are identified in P3.8; a part may be needed then |
 | 6b | Spring hose clamps, SS, 11–13.5 mm | plenty (owner) | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
-| 7 | MAX6675 board | 2 ordered + 1 in hand | | | | Ordered | 2026-12-12 | | | Boiler TC + bead TC + spare (D-060) |
+| 7 | MAX6675 board (+ K-type probe) | 1 in hand + 1 ordered | AliExpress | | $3.31 | Ordered | 2026-12-10 | | | 3 needed in total (boiler TC, bead TC, spare; D-060). **Owner to confirm** whether more than this one were ordered |
 | 8 | Bead K-type TC, 30 AWG, PTFE | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
 | 12 | 74AHCT125 level shifter | — | — | — | — | In hand (SN74AHCT125N ×6) | — | — | — | |
 | 13 | Buck converter 24 → 5 V: Traco TSR 1-2450E | 2 | Digi-Key | 1951-TSR1-2450E-ND | $3.76 ea | Ordered | 2026-12-12 | | | One spare (D-071) |
 | 14 | Wear parts (Classic Pro) | 1 set | | | | **Deferred** (owner, 2026-12-11) | | | | No part numbers. Contents in §8.2 #14 (group gasket dropped 2026-12-11). Needed by P5.6a (Jan 5); no longer blocks the reassembly. The steam wand O-ring needs the joint's size and material |
 | 15 | 24 V PSU: Mean Well IRM-90-24ST | 1 | Digi-Key | 1866-IRM-90-24ST-ND | $25.50 | Ordered | 2026-12-12 | | | On arrival: label 80–305 VAC, UL62368-1 (V-16) |
 | 16 | Thermal fuse 184 °C / 15 A | 2 | | | | In hand | | | ✅ by 2026-12-11 | One fitted on the stock bracket, one spare; marking reads 184 °C / 15 A (owner). Part number not recorded |
-| 17 | Manual-reset cutout, KSD301 170 °C 16 A M4 | 1 *(implied)* | | | | Ordered | 2026-12-10 | | | On arrival: body must read 170 °C and 16 A (listing title says 185 °C); see §8.2 #17 |
-| 18 | Ceramic terminal blocks | **?** | | | | Ordered | 2026-12-10 | | | Qty and pole count not stated. Rest of the wiring kit in hand |
+| 17 | Manual-reset cutout, KSD301 170 °C 16 A M4 | 1 | AliExpress | | $12.95 | Ordered | 2026-12-10 | | | Order variant reads M4, 170 °C, 16 A. On arrival: body marking must read 170 °C and 16 A (§8.2 #17) |
+| 18 | Ceramic terminal blocks, 1 in / 1 out, 60 A | 4 | AliExpress | | $2.19 ea | Ordered | 2026-12-10 | | | Listing gives wiring 8–10 mm², far larger than the 14–16 AWG (≈ 1.5–2 mm²) branch wire: on arrival check the screw clamps thin wire firmly (fold the stripped end double if needed) |
 | 19 | Perfboard, connectors, standoffs | — | — | — | — | In hand | — | — | — | |
 | 23 | *(optional)* Inch 60° thread-pitch gauge | 1 | | | | Not ordered (optional) | | | | |
 | 24 | Bottomless portafilter, 58 mm, Classic lugs | 1 | | | | *Optional* (owner, 2026-12-12) | | | | Not needed for P0; optional upgrade for dial-in |

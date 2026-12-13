@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.20.0** |
+| Version | **1.20.1** |
 | Status | Active |
 | Date | 2026-12-12 |
 | Owner | Jesse Smith |
@@ -20,7 +20,7 @@
 
 - **Current phase:** P0: Reset & Foundation
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1 core logic; `gaggia-stock.md` from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); #18 terminal-block qty and pole count in `orders.md`; on arrival of the D-071 PSU order (Digi-Key, 2026-12-12), the V-16 arrival checks (labels, fuse marked time-lag); V-18 pump-below-300 RPM question; V-09 teardown check in `bench.md` → *Owner bench checks* by Dec 14 (last open P0.5 item); review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11), P0.4, P0.9 (2026-12-12)
+- **Next action:** Claude: P1 core logic; `gaggia-stock.md` from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); #18 terminal-block qty and pole count in `orders.md`; on arrival of the D-071 PSU order (Digi-Key, 2026-12-12), the V-16 arrival checks (labels, fuse marked time-lag); V-18 pump-below-300 RPM question; confirm the #7 MAX6675 count; review `docs/reorganization-report.md`; empty `_to_delete/`. Done: P0.1–P0.3, P0.6, P0.7, P0.10, P0.11 (2026-12-10), P0.8 (2026-12-11), P0.4, P0.5, P0.9 (2026-12-12). **P0 left:** review `docs/reorganization-report.md` and empty `_to_delete/` (go/no-go "duplicate or superseded documents: 0")
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** nothing for P0/P1. Machine PSU and 5 V parts ordered 2026-12-12 (D-071) P3 logging on the reassembled machine (D-070) waits for the P2 drivers (logger); the leak fix no longer blocks it
@@ -620,7 +620,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P0.2 | ✅ 2026-12-10 · Merge GaggiaScale into `firmware/scale/` with full history (done as a path-prefix history rewrite + merge rather than `git subtree add`, so `git log -- firmware/scale` shows the 7 commits) | Claude |
 | P0.3 | ✅ 2026-12-10 · Create `docs/decisions/` records from §13 (13 records, per the §13 rule) | Claude |
 | P0.4 | ✅ 2026-12-12 · **Order every part in §8.2. Target Dec 9.** Holiday shipping is the top schedule risk. Order log with ETAs: `docs/reference/orders.md` (built 2026-12-11) Gate relaxed by D-072 (no ETAs; optional and deferred rows allowed) | Jesse |
-| P0.5 | Resolve the §9 checks that need no new parts. Triaged 2026-12-11: each open check has a date; owner steps in `bench.md` → *Owner bench checks* | Jesse + Claude |
+| P0.5 | ✅ 2026-12-12 · Resolve the §9 checks that need no new parts. Triaged 2026-12-11: each open check has a date; owner steps in `bench.md` → *Owner bench checks* | Jesse + Claude |
 | P0.6 | ✅ 2026-12-10 · Toolchain: current stable Rust, probe-rs, current Embassy (`embassy-stm32`, `embassy-nrf`), `esp-hal`; root + per-firmware workspaces | Claude |
 | P0.7 | ✅ 2026-12-10 · CI: fmt, clippy `-D warnings`, host tests, firmware builds for STM32F411 / nRF52840 / ESP32-C3 | Claude |
 | P0.8 | ✅ 2026-12-11 · Secrets policy: `secrets.example.toml` (no keys: nothing reads a secret yet; keys arrive with the code that reads them), `.gitignore` entries (`secrets.*.toml`, `.env*`); history of all 54 commits scanned, no secrets found | Claude |
@@ -981,7 +981,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | 6a | XDB401 port adapter *(in hand; seal held airtight at 12 bar, owner 2026-12-12)* | **1/8" NPT male × G1/4 female**, flat sealing face; seal the sensor with its O-ring or a bonded washer, no paste on the G thread (sensor thread 1/4" BSP, confirmed V-14) | P4 |
 | 6 | ~~Compression fittings for PTFE tube~~ *(not needed, D-065)* | The tee → boiler line is the stock braided silicone hose. Identify its end fittings in P3 (V-14 method) and adapt only where they meet the 1/8" NPT tee. Replace with a new OEM hose if the P3.8 survey finds it worn | P3 / P5 |
 | 6b | Spring hose clamps, stainless *(in hand, plenty; owner 2026-12-12)* | For TSI-6 silicone (6.3 × 12.3 mm) on 1/4" barbs: 11–13.5 mm range (relaxed ID ≈ 11 mm) | P4 |
-| 7 | MAX6675 board *(1 in hand; 2 ordered 12-12)* | 2 + 1 spare in total: boiler TC + bead TC (D-060) | P3 (Dec 30) |
+| 7 | MAX6675 board *(1 in hand; 1 ordered 12-10, AliExpress; owner to confirm any more)* | 2 + 1 spare in total: boiler TC + bead TC (D-060) | P3 (Dec 30) |
 | 8 | Bead K-type TC ×1 *(in hand, 2026-12-12)* | Exposed junction, 30 AWG, PTFE insulation (≥ 260 °C), 1–2 m, bare leads; basket probe + group lag; measurement only | P3 / P5 |
 | 12 | 74AHCT125 level shifter *(in hand: SN74AHCT125N ×6)* | Powered from 5 V; LED data through one buffer, OE tied low; V-03 closed for the shifter | P2 |
 | 13 | Buck converter 24 → 5 V *(ordered 12-12: Traco TSR 1-2450E ×2, one spare)* | Non-isolated, 7–36 V in, 5 V 1 A (D-071). Mount on the logic board, away from the boiler and PSU slot (derating above 61 °C) | P2 |
@@ -989,7 +989,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | 15 | 24 V enclosed PSU *(ordered 12-12: Mean Well IRM-90-24ST)* | 24 V 3.75 A, potted, Class II, 80–305 VAC, UL62368-1 / EN60335-1, screw terminals, 109 × 52 × 33.5 mm (D-071). Replaces the WX-DC2412S (failed V-15). On arrival: V-16 | P5 (Jan 5) |
 | 16 | Thermal fuse 184 °C / **15 A** *(fitted on the stock bracket 2026-12-11, spare in hand; body marking reads 184 °C and 15 A; owner)* | D-066. The machine has one inline thermal fuse on a single bracket and screw (owner, 2026-12-10), so it carries the full heater current: 11.0 A at 120 V, 11.5 A at 125 V (V-01). The 10 A SF184E parts in hand are undersized (D-025, R-02). Common feed confirmed from the stock schematic (V-09) | P5 |
 | 17 | Manual-reset cutout *(ordered 12-10)* | KSD301, M4, 16 A / 250 V, NC, manual reset, 170 °C variant (D-066). **On arrival:** the body marking must read 170 °C (the listing title says 185 °C) and 16 A; the listing gives no trip tolerance, and the lowest trip point must stay above the 155 °C steam cap (L-06). Trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand | P5 |
-| 18 | Mains wiring kit *(in hand; ceramic terminal blocks ordered 12-10)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
+| 18 | Mains wiring kit *(in hand; ceramic terminal blocks ×4, 1 in / 1 out, 60 A, ordered 12-10: check they clamp 14–16 AWG firmly)* | Ceramic terminal blocks · high-temp crimps · fiberglass sleeving · silicone/PTFE wire ≥ 150 °C, 14–16 AWG | P5 |
 | 19 | Perfboard, connectors, standoffs *(in hand)* | Labeled harness | P5 |
 | 23 | *(optional)* Inch 60° thread-pitch gauge | Includes 27 TPI; for identifying future fittings | — |
 | 24 | Bottomless portafilter, 58 mm, Gaggia Classic lugs *(optional upgrade, not P0; owner 2026-12-12)* | Diagnosing channeling | Dial-in |
@@ -1021,7 +1021,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | V-13 | NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks** | Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body | — | ✅ Closed |
 | V-07 | STM32F411 ROM bootloader USART pins (AN2606) | ST app note | P2 | ✅ Closed 2026-12-10: USART1, **RX PA10, TX PA9**, 8 bits even parity, baud auto-detected; entry by Pattern 1 (BOOT0 = 1, BOOT1/PB2 = 0) [AN2606 Rev 71, Table 84, p.190; Table 2]. USART2 uses PD5/PD6, which the 48-pin package lacks [DS10314 Rev 8, Figure 10, p.35], so USART1 is the only bootloader UART on the Blackpill. **P2.1 notes:** the bootloader also listens on SPI1 (PA4–PA7, PA6 driven as output) and I2C1 (PB6/PB7) [AN2606 Table 84, p.191]; keep the MAX6675 chip selects pulled high so no sensor drives MISO while the bootloader runs; OTA needs the C3 to drive BOOT0 and NRST |
 | V-08 | ESP32-C3 antenna solder bridge set to external | Inspection | P2 | Open. Owner has several ESP32 boards; the board is chosen in P2 (2026-12-10). Applies if the XIAO ESP32-C3 (D-010) is kept. The maker's page (Seeed wiki, 2026-12-11) mentions only the U.FL external antenna and doesn't say whether a selection bridge exists, so inspect: owner bench check (`bench.md`) at P2 start, 2026-12-15 |
-| V-09 | Stock fuse location and wiring; cause of prior fuse failures | Stock schematic (`hardware/datasheets/gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf`, p. 6/8) + inspection in P3 | P3 | Wiring answered 2026-12-10: **one** inline 184 °C fuse, laid on the boiler, in the **common feed** after the brew (107 °C) / steam (145 °C) thermostats; a splice then feeds each element's top terminal separately; both elements return on a shared grey wire. So it carries the full 11.0 A (V-01). Open: cause of prior failures (P3.8). Undersizing (11.0 A through 10 A, V-01) explains it; the teardown inspection looks for a second cause (owner bench check, `bench.md`), due 2026-12-14 |
+| V-09 | Stock fuse location and wiring; cause of prior fuse failures | Stock schematic (`hardware/datasheets/gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf`, p. 6/8) + inspection in P3 | P3 | ✅ Closed 2026-12-12: one inline 184 °C fuse in the **common feed** after the brew (107 °C) / steam (145 °C) thermostats, carrying the full 11.0 A (V-01; stock schematic p. 6/8). Cause of the prior failures: the **underrated 10 A fuse** (owner, teardown); no second cause found. Fixed by the 15 A part (D-066, §8.2 #16) |
 | V-10 | Hot-water behavior on the stock machine (rocker combination) | Observe in P3 | P3 | Open. Needs the machine assembled: scheduled with the D-070 semi-working reassembly, P3 window (Dec 30 – Jan 4) |
 | V-11 | FG304 food certification | Confirmed by owner | — | ✅ Closed |
 | V-12 | XDB401 range | 0–1.2 MPa confirmed | — | ✅ Closed |
@@ -1049,7 +1049,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | # | Risk | L | I | Mitigation |
 |---|---|---|---|---|
 | R-01 | Holiday shipping delays parts | H | H | Order Dec 9; software phases (P1/P2) don't need them; slack rule (§6.3) |
-| R-02 | Heater current exceeds fuse rating → nuisance trips (the single inline fuse sees the full 11.0 A, V-01; 10 A parts in hand; likely cause of past blown fuses) | M | M | 15 A fuse fitted 2026-12-11 (§8.2 #16, D-066); P5.7 still re-crimps every boiler connection |
+| R-02 | Heater current exceeds fuse rating → nuisance trips (the single inline fuse sees the full 11.0 A, V-01; 10 A parts in hand; confirmed cause of past blown fuses, V-09) | M | M | 15 A fuse fitted 2026-12-11 (§8.2 #16, D-066); P5.7 still re-crimps every boiler connection |
 | R-03 | Internal heat exceeds FG304 / PSU / LED ratings | M | H | P3.3 temperature map; placement; ventilation; PSU and 5 V buck derating checked in V-16 (D-071; LRS-100-24 as fallback) |
 | R-04 | XDB401 over-temperature on the boiler side | M | M | V-02; PTFE thermal buffer loop if marginal |
 | R-05 | Hydraulic lock in steam heat-up causes faults or relief-valve venting | M | M | L-17 logic; observed in P3, verified P6 |
@@ -1286,6 +1286,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.20.1 | 2026-12-12 | V-09 closed: past fuse failures were the underrated 10 A fuse (owner); P0.5 done; R-02 cause confirmed. #7, #17, #18 order details recorded (AliExpress, 2026-12-10; #18 ×4 single-pole, 60 A). #7 count corrected to 1 ordered pending owner confirmation. Current status. |
 | 1.20.0 | 2026-12-12 | D-072: P0 parts gate allows optional and deferred rows and drops ETAs; P0.4 done. #7 MAX6675 ×2 ordered; #3 micron rating accepted unknown; #6a seal held 12 bar; #24 optional. V-03 closed: WS2812B (data via 74AHCT125, junction −25 to +80 °C). Current status. |
 | 1.19.1 | 2026-12-12 | Order log reviewed: #1, #3, #4, #5, #6a, #6b, #8 in hand (owner); #7 MAX6675 not ordered, 1 in hand, 2 more needed before P3. V-05 closed; WX-DC2412S retired and removed from inventory and bench setup (history kept in V-15, P0.9, D-071). V-16–V-18 dated. Current status. |
 | 1.19.0 | 2026-12-12 | D-071: machine PSU is the IRM-90-24ST on a T3.15A time-lag branch fuse; 5 V from a TSR 1-2450E behind a Schottky + 1000 µF hold-up, with a ferrite bead and a TVS at the pump (supersedes D-028's supply choice). Parts ordered from Digi-Key (§8.2 #13, #15, #26–#31). §3.3 diagram and rules, P2.4, P3.3, P4.10, go/no-go rows, R-03; V-16 (arrival and heat), V-17 (pump current), V-18 (below 300 RPM) added. Current status. |
