@@ -52,6 +52,22 @@ If espflash finds no port, hold **BOOT** while plugging in the XIAO to force dow
 - **Fix:** made that step a block scalar (`run: |`). Rule from now on: parse `.github/workflows/*.yml` locally before pushing (`ruby -ryaml -e 'YAML.load_file(ARGV[0])' <file>`). The next run passed all five jobs.
 - **Commit:** 36dcf17
 
+### Flickering pressure reading hid an over-pressure (P1.3 review)
+
+- **Symptom:** found in the P1.3 final review (2026-12-13), not on hardware. A pressure reading alternating every 50 ms between 12 bar and unreadable latched nothing for 2 s; the pump kept running.
+- **Investigation:** a throwaway test fed that pattern to `Supervisor::step`. Neither F06 (L-02, 200 ms) nor F11 (L-25, 100 ms) latched.
+- **Root cause:** each kind of sample restarted the other fault's window: an unreadable sample cleared the over-pressure start time, and a valid one cleared the invalid-reading start time. A loose sensor connector under pressure produces exactly this.
+- **Fix:** an unreadable sample neither starts nor ends an over-pressure window, so the pattern latches F06 at 200 ms. The relief valve (L-03) was the mechanical backstop meanwhile. Test: `an_unreadable_sample_does_not_restart_the_over_pressure_window`, which fails without the fix.
+- **Commit:** 128d044
+
+### NaN reading counted as valid (P1.3 review)
+
+- **Symptom:** found in the same review. A pressure reading of NaN tripped neither F06 nor F11 and the pump ran; a NaN boiler reading kept the heater off but latched nothing.
+- **Investigation:** throwaway test with `Some(Bar::new(f32::NAN))` for 2 s.
+- **Root cause:** every comparison with NaN is false, so NaN was neither "over" nor "invalid". `Readings` only treated `None` as invalid.
+- **Fix:** the supervisor treats NaN and ±infinity exactly like `None`: F11 after 100 ms (L-25), F03 at once (L-10). The heater gate also rejects a non-finite temperature on its own. Tests: `a_non_finite_pressure_reading_latches_f11_after_100_ms`, `a_non_finite_boiler_reading_latches_f03_and_cuts_outputs_in_the_same_step`, both failing without the fix.
+- **Commit:** 9f08543
+
 ## Known limitations and open items
 
 - No tasks yet: both `main`s log and park. Tasks arrive in P2.3 (machine) and P7 (coproc).
