@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.28.0** |
+| Version | **1.28.1** |
 | Status | Active |
 | Date | 2026-12-13 |
 | Owner | Jesse Smith |
@@ -18,9 +18,9 @@
 
 ## Current status
 
-- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1 and P1.2 done 2026-12-13
+- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1, P1.2 and P1.3 done 2026-12-13
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1.3 safety supervisor (L-01–L-24, incl. the D-082 speed clamp); P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: V-19 → D-082 / L-24 (2026-12-13); P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-081 (2026-12-13): LEDs, units, no_std model, link UART, link CRC, overflow checks. ESP32-C3 datasheet, TRM and XIAO datasheet on file
+- **Next action:** Claude: P1.4 state machine (supplies the supervisor's permits); P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: P1.3 safety supervisor (2026-12-13); V-19 → D-082 / L-24, D-083 supervisor rules (2026-12-13); P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-081 (2026-12-13): LEDs, units, no_std model, link UART, link CRC, overflow checks. ESP32-C3 datasheet, TRM and XIAO datasheet on file
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** V-20 (Blackpill crystal) needed by P2.3. Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075)
@@ -675,8 +675,8 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 |---|---|
 | P1.1 | ✅ 2026-12-13 · `crates/proto`: message types, COBS framing, CRC-16, version field; round-trip, corruption and version-mismatch tests |
 | P1.2 | ✅ 2026-12-13 · Canonical unit newtypes (§4.1) in `crates/units` (D-077) |
-| P1.3 | **Safety supervisor:** §5.2 limits, latching, invariants 1–6 as output gating. A test for every fault asserting the safe state and its deadline. |
-| P1.4 | State machine (§3.6), with a test for every transition; status-LED patterns (D-076) |
+| P1.3 | ✅ 2026-12-13 · **Safety supervisor:** §5.2 limits, latching, invariants 1–6 as output gating. A test for every fault asserting the safe state and its deadline. |
+| P1.4 | State machine (§3.6), with a test for every transition; shot timeout (L-15); status-LED patterns (D-076). Supplies the supervisor's permits and latches F09 |
 | P1.5 | **Temperature controller:** PID with anti-windup; feed-forward at shot start scaled by flow; time-proportional SSR output (1 s window, 120 half-cycles at 60 Hz); puck-offset model |
 | P1.6 | **Pressure / flow controller:** PI with feed-forward from a pump model; bumpless switching between pressure and flow phases; L-01 clamp |
 | P1.7 | **Profile engine:** phases with a target (pressure *or* flow), ramp, limit, and exit conditions (time · volume · weight · pressure). Default profile: flow-limited pre-infusion → 9 bar. |
@@ -1334,6 +1334,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.28.1 | 2026-12-13 | P1.3 done: `crates/control` safety supervisor (latching, output gate, D-082/D-083), CI no-HAL check. Shot timeout (L-15) assigned to P1.4. Current status. |
 | 1.28.0 | 2026-12-13 | D-083: F11 pressure sensor fault (L-25), clearing needs a fresh brew-rocker press (§5.1 invariant 6), solenoid released after L-20 in a fault (§3.6), L-06 also in the supervisor's gate. `rpm` added to the canonical units (§4.1). |
 | 1.27.0 | 2026-12-13 | D-082: brewing envelope and pump speed cap L-24 = 2800 rpm (closes V-19). V-21 and V-22 confirmed. P1.3 unblocked. |
 | 1.26.2 | 2026-12-13 | V-19 derivation in `docs/machine/control-design.md` (owner review); `tools/pump_slip.py`. V-17 and V-18 estimates corrected for slip. V-21 (relief valve at full flow) and V-22 (reservoir temperature) proposed. Current status. |
