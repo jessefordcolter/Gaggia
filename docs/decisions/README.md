@@ -35,3 +35,4 @@ Records never restate limit values. They link to `L-##` in §5.2, which owns the
 | [D-080](D-080.md) | Link CRC: 16-bit, Koopman 0xD175 |
 | [D-082](D-082.md) | Pump speed cap and brewing envelope |
 | [D-083](D-083.md) | Safety supervisor rules: pressure sensor fault, clearing, solenoid, steam cap |
+| [D-085](D-085.md) | Boiler fill management |

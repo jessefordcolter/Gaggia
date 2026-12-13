@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.29.2** |
+| Version | **1.30.0** |
 | Status | Active |
 | Date | 2026-12-13 |
 | Owner | Jesse Smith |
@@ -20,7 +20,7 @@
 
 - **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1, P1.2 and P1.3 done 2026-12-13
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1.4 state machine (supplies the supervisor's permits); P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: V-23 image licensing; empty `_to_delete/`; choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: P1.3 safety supervisor (2026-12-13; final review fixed two pressure-supervision bugs, `docs/machine/technical-reference.md`); V-19 → D-082 / L-24, D-083 supervisor rules (2026-12-13); D-076–D-083 and `docs/machine/control-design.md` reviewed and accepted by the owner (2026-12-13); V-20 closed (25 MHz HSE); P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-081 (2026-12-13): LEDs, units, no_std model, link UART, link CRC, overflow checks. ESP32-C3 datasheet, TRM and XIAO datasheet on file
+- **Next action:** Claude: P1.4 state machine (supplies the supervisor's permits); P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: V-23 image licensing; empty `_to_delete/`; choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question; choose the D-084 notification channel before P7 (what's at home: Home Assistant, HomePod / Apple TV, Echo). Done: P1.3 safety supervisor (2026-12-13; final review fixed two pressure-supervision bugs, `docs/machine/technical-reference.md`); V-19 → D-082 / L-24, D-083 supervisor rules (2026-12-13); D-076–D-083 and `docs/machine/control-design.md` reviewed and accepted by the owner (2026-12-13); V-20 closed (25 MHz HSE); P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-081 (2026-12-13): LEDs, units, no_std model, link UART, link CRC, overflow checks. ESP32-C3 datasheet, TRM and XIAO datasheet on file
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075)
@@ -160,11 +160,13 @@ A Gaggia Classic Pro that pulls **consistently excellent espresso** and **steams
 | Hot water from wand | Required | P6 |
 | Full safety stack (§5) including stuck-SSR detection and alarm (D-062) | Required | P1, P2, P5 |
 | Software dry-run detection | Required | P1, P4 |
+| Boiler fill management: fill check before every shot, top-ups during long preheats, leak-rate log (D-085) | Required | P1, P5 |
 | Stealth operation with stock rockers + RGB status lights | Required | P2, P5 |
 | Standby / active modes, auto-off (45 min) | Required | P1 |
 | Settings in flash (versioned + CRC), export/import | Required | P2, P7 |
 | Web UI: owner admin page, status, profiles, shot log | Required | P7 |
 | Remote and scheduled warm-up | Required | P7 |
+| Ready notification when preheat is done; same channel as the D-062 stuck-SSR alert (D-084, channel to be decided) | Required | P7 |
 | Guest access via NFC sticker with shot guide | Required | P7 |
 | OTA updates for both chips with rollback | Required | P7 |
 | Shot logs on ESP32-C3 (≈200), CSV export | Required | P7 |
@@ -683,6 +685,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P1.9 | **Estimators / detectors:** flow from tacho with slip table; stuck SSR (L-11); heater dead (L-12); dry run (L-13); stall (L-14); TC heating-rate plausibility (L-09); stop-at-weight prediction (final weight from flow × lead time) |
 | P1.10 | `crates/model` (`no_std`, D-078): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
 | P1.11 | `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
+| P1.12 | **Boiler fill management (D-085):** fill check (solenoid closed, slow pump, volume until the pressure rises) before every shot and as the D-041 wake check; top-ups during Active idle; leak-rate log (mL/h). Shares the pumped-volume count with dry run (L-13); a leaky-boiler scenario joins the P1.11 library |
 
 **Deliverables:** `crates/proto`, `crates/control`, `crates/model`, `tools/sim`, passing in CI · `docs/machine/control-design.md` (models, tuning rationale per §4.2).
 
@@ -753,7 +756,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | ID | Task |
 |---|---|
 | P3.1 | Install sensors without changing stock behavior: M4 TC clamped to the boiler wall (Kapton-isolated); bead TC on the group (P3.7); XDB401 tee'd into the stock pump line. Logger: Blackpill → RTT → bench console (D-075). |
-| P3.2 | Log: cold warm-up · idle cycling · ≥ 10 shots with the **basket probe** · ≥ 3 steam sessions incl. a **knob-closed steam heat-up** (hydraulic pressure rise) · back-to-back shots |
+| P3.2 | Log: cold warm-up · idle cycling · ≥ 10 shots with the **basket probe** · ≥ 3 steam sessions incl. a **knob-closed steam heat-up** (hydraulic pressure rise) · back-to-back shots. The cold warm-up log includes boiler pressure: the stock baseline for V-24 |
 | P3.3 | Map internal temperatures during a long steam session at the planned PSU, pump, fuse, controller and LED locations, and the reservoir water (closes V-22); the PSU slot and logic-board readings feed the IRM-90 and TSR derating check (V-16) |
 | P3.4 | Fit `crates/model` parameters; tune the L-09 heating-rate thresholds; measure the stock puck offset |
 | P3.5 | Physical fit: measure the chassis for CAD; place FG304, filter, PSU, controller, SSR, cutout |
@@ -844,6 +847,7 @@ flowchart LR
 | P5.13 | Supervised first heat-up; tune the temperature loop on the real boiler |
 | P5.14 | **Puck-temperature calibration** with the basket probe (separate bead TC on TC channel 2 temporarily) |
 | P5.15 | First shots; dial in the default profile; record in the shot log; pre-infusion and profile variants (from P4.8, D-075); final pressure and flow loop tuning |
+| P5.16 | Tune boiler fill management on the machine (D-085): check speed, pressure-rise threshold, top-up interval; record the first leak-rate baseline |
 
 | Go/no-go | Target |
 |---|---|
@@ -899,6 +903,7 @@ flowchart LR
 | P7.7 | Shot log ring buffer (≈ 200 shots) with CSV export |
 | P7.8 | OTA: ESP32-C3 dual-slot with auto-rollback; Blackpill via its UART ROM bootloader driven by the C3 |
 | P7.9 | Nexus 7: Fully Kiosk as default launcher, pointed at `gaggia.local` |
+| P7.10 | **Ready notification (D-084)** on the channel chosen before P7; the same channel carries the D-062 stuck-SSR alert |
 
 | Go/no-go | Target |
 |---|---|
@@ -1052,6 +1057,7 @@ Open checks first, then closed ones, each in V-number order.
 | V-21 | Relief valve at full flow: the pressure at which it passes the worst-case pump flow at the L-24 cap (≈ 7.4 mL/s at 2800 rpm, 5 °C water) must be ≤ 12 bar (L-04). Only the opening pressure (L-03) is known | P4 rig with the reference gauge, cold water, needle valve closed, speed stepped up to the cap; above the L-23 self-test cap, so a supervised rig test | P4 | Open (2026-12-13), D-082 |
 | V-22 | Reservoir (pump inlet) water temperature over a session (shots + steam). Warm water raises slip: at 35 °C a 9 bar, 2 mL/s shot needs ≈ 2775 rpm; near 55 °C it exceeds the D-068 maximum | Reservoir water reading in the P3.3 temperature map (long steam session) | P3.3 | Open (2026-12-13), D-082. Owner, 2026-12-13: the reservoir is the stock tank, it can't be moved, and it is expected to stay at room temperature. The P3.3 reading closes this check |
 | V-23 | Third-party images in the public repo: `hardware/schematics/stock-operation/0-wiring.png` and `overview.jpg` contain Gaggia's product photo. Carried over from the P0.1 report | Owner: confirm they may be published, or replace them with own drawings or photos | P1 | Open (2026-12-13) |
+| V-24 | Boiler pressure during a cold brew heat-up with the check valve fitted. Water expands ≈ 3.6 % from 20 °C to 93 °C; a full boiler sealed by the check valve and the closed solenoid may push the pressure toward the relief valve (L-03, 11.0 bar) and past L-02 (10.8 bar), latching F06 in an ordinary heat-up. L-17 covers this only in steam heat-up. A trip is safe (heater off, pump 0) but would make the machine unusable | Log boiler pressure and TC through a cold heat-up: stock baseline in P3.2, then the first heat-up with the new plumbing (P5.13, supervised) | P5.13 | Open (2026-12-13), raised with D-085. If the pressure rises toward L-02, a fix (for example a short solenoid bleed when the pressure rises with the pump off) is decided then |
 
 ### Closed
 
@@ -1166,6 +1172,8 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-081 | Integer overflow is never silent (owner decision, 2026-12-13): `firmware/machine` release builds keep overflow checks on, so an overflow panics and resets to the safe state (invariant 4) instead of feeding a wrong value to control; expected overflow uses `checked_`/`saturating_` arithmetic (§4.5) | Rust's default release behavior (silent wrap) |
 | D-082 | **Pump speed cap and brewing envelope** (owner decision, 2026-12-13; [record](docs/decisions/D-082.md)): brewing envelope 10 bar at 3 mL/s with 20 °C inlet water; L-24 clamps every pump speed command at 2800 rpm (tune P4.6). The cap can't bound pressure alone (cold water dead-heads > 12 bar at brewing speeds), so L-03 stays the sensor-independent layer; V-21 and V-22 check the relief valve at full flow and the reservoir temperature. No tacho overspeed fault in v1 | — |
 | D-083 | **Safety supervisor rules** (owner decision, 2026-12-13; [record](docs/decisions/D-083.md)): a pressure reading invalid for 100 ms stops the pump and latches F11 (L-25); clearing a fault needs the brew rocker switched off → on after it latched, then held 3 s; in a fault the pump stops at once and the solenoid releases after L-20; the supervisor's gate also enforces L-06. Faults are not kept across a power cycle (a deliberate local action; SelfTest re-checks); a watchdog reset latches F10 at boot | §5.1 invariant 6 "brew rocker held 3 s" (refined) |
+| D-084 | **Ready notification** (owner decision, 2026-12-13): when the machine reaches Ready the ESP32-C3 notifies the owner, so a forgotten preheat is noticed; auto-off (L-19) still ends it after 45 min. Home network only, no cloud service (§2 out of scope). The same channel carries the D-062 stuck-SSR alert. The channel is chosen before P7 from: Home Assistant (local), Matter / HomeKit, self-hosted ntfy, tablet chime | — |
+| D-085 | **Boiler fill management** (owner decision, 2026-12-13; [record](docs/decisions/D-085.md)): with the solenoid closed the boiler is a sealed volume, so the pump (≈ 0.3 mL/rev, counted by the tacho) and the boiler-side pressure sensor measure any void: pump slowly until the pressure rises; the volume pumped first is the water that was missing. Used before every shot (the profile starts on a full boiler), as top-ups during Active idle, and as the D-041 wake check; the mL topped up per hour is logged as a leak-rate trend. Speeds, thresholds and the top-up interval are tuned in P5; L-01, L-02 and L-13 apply unchanged | — |
 | D-079 | **Link UART configuration** (owner decision, 2026-12-13; [record](docs/decisions/D-079.md)): 8N1; 115200 for bring-up, 1 Mbaud after the P2.7 error-injection test; both chips on crystal clocks (Blackpill HSE, V-20); ESP32-C3 on UART1 away from the GPIO20/21 boot-log pins; OTA reflashing switches to 8E1 at a low rate with retries (AN2606); no hardware flow control | — |
 | D-077 | **Units and hardware boundaries** (owner decision, 2026-12-13; [record](docs/decisions/D-077.md)): canonical units live in `crates/units` (types and arithmetic only); each sensor's raw → physical conversion is one pure function in that sensor's crate and its boundary returns units; boundary traits (`Thermocouple`, `PressureSensor`, `Tacho`, `PumpSpeed`) in `crates/drivers/io`, plain I/O as typed `embedded-hal` pin wrappers (`HeaterSsr`, `Solenoid`, `Rocker`, `StatusLed`); readings and differences are separate types, absolute pressure only inside the saturation function | §4.1 trait list (`PressureAdc`, `HeaterOutput`, `Relay`) |
 | D-078 | **Plant model is `no_std`** (owner decision, 2026-12-13; [record](docs/decisions/D-078.md)): `crates/model` uses `core` + `libm`, so the same model runs on the host and on the Blackpill in `sim` builds (P2.3); it never ships in a production build, checked in CI | §3.5 "`crates/model`: `std`, must never ship in firmware" |
@@ -1318,6 +1326,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.30.0 | 2026-12-13 | Owner feature requests: D-084 Ready notification (channel to be decided before P7; shares the D-062 alert channel), D-085 boiler fill management (fill check before every shot, top-ups during long preheats, leak-rate log). Scope rows, P1.12, P5.16, P7.10; V-24 (heat-up expansion against the check valve) with a P3.2 baseline. |
 | 1.29.2 | 2026-12-13 | Owner tidy-up: §9 split into Open and Closed, each in V-number order (rows unchanged); §8.2 renamed "Parts: status" with a status on every row; V-20 closed (WeAct V3.1 schematic: SJK 25.000 = 25 MHz HSE, TSS3643 = 32.768 kHz LSE); V-22 closed by a reservoir reading in P3.3 (stock tank, expected at room temperature). Current status. |
 | 1.29.1 | 2026-12-13 | §15 collapsed and the P0.1 reorganization report retired (both in git at `roadmap-v1.29.0`); V-23 carries its open image-licensing item. §3.7, §14 and P0.1 updated. |
 | 1.29.0 | 2026-12-13 | Cleanup review: §3.7 and §14 match the repo (planned items marked with their phase; scale drivers under `firmware/scale/`; `orders.md` ETA wording per D-072). P4.12 writes `plumbing.md`. P2.7: request retry on timeout and link-loss detection. §12: link DMA + idle-line reception. Five images moved to `_to_delete/`. |
