@@ -6,7 +6,7 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
 
 - **`ROADMAP.md` (this folder) governs everything.** Any other doc, comment or memory that disagrees is wrong and gets fixed.
 - **Change control (§0.2):** a change to a decision (`D-###`), limit (`L-##`), scope or phase is made in `ROADMAP.md` first: new or superseding decision, version bump, changelog entry, commit `docs(roadmap): …`. Then implement.
-- The `ROADMAP.md`, `soul.md` and `state_machine.md` inside `Gaggia/` and at this level (other than this folder's `ROADMAP.md`) are **superseded** (D-001). Don't follow them; §15 removes them.
+- Older `ROADMAP.md`, `soul.md` and `state_machine.md` copies are **superseded** (D-001) and were removed in P0.1 (§15). If one turns up, don't follow it.
 
 ## Roles (§0.3)
 

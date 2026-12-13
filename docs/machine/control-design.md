@@ -75,7 +75,7 @@ What the cap does do:
 
 ### 4. Recommendation
 
-- **L-24 (proposed): pump speed command clamp, 2800 rpm** *(tune P4)*. This is the envelope speed (2521 rpm) plus 10 % for fit error and wear, rounded up. It sits below the D-068 hardware maximum, so the clamp, not the hardware, sets the limit. It still brews 9 bar at 2 mL/s with inlet water up to 35 °C. Action: clamp, applied in the safety supervisor to every speed command. No fault: a command above the cap is clipped, not latched.
+- **L-24: pump speed command clamp, 2800 rpm** *(tune P4.6)*, adopted as D-082. This is the envelope speed (2521 rpm) plus 10 % for fit error and wear, rounded up. It sits below the D-068 hardware maximum, so the clamp, not the hardware, sets the limit. It still brews 9 bar at 2 mL/s with inlet water up to 35 °C. Action: clamp, applied in the safety supervisor to every speed command. No fault: a command above the cap is clipped, not latched.
 - **Re-derive at P4.6** from the measured flow table (rpm × bar → mL/s), and lower the cap if the real pump slips less than the datasheet curve.
 - **No tacho overspeed fault for now.** It would catch a PWM or driver fault running the pump above its command. The relief valve already covers the pressure consequence, and it adds a fault code and a test. Revisit if P4 shows the speed input running high.
 
@@ -85,16 +85,16 @@ These came out of the same curves and change earlier estimates:
 
 1. **V-18's premise is wrong at brewing pressure.** It estimated a typical shot at 330–430 rpm from displacement alone, ignoring slip. At 9 bar a shot runs at about 2000–2500 rpm. Extrapolated below the datasheet's lowest curve (1450 rpm), the model gives almost no flow under about 400 rpm even at 0 bar, so low speed matters mainly for starting and stopping. V-18 stays open (it's a measurement), but it's no longer a brewing concern.
 2. **V-17's current estimate is too low.** The datasheet torque at 9 bar is about 80–95 mNm, close to the 100 mNm nominal. At 2200 rpm that's about 20 W of shaft power, so at least 0.8 A from 24 V before motor and driver losses (efficiency isn't published). The 0.3–0.6 A figure (V-17) and D-071's 0.5–0.9 A were estimates; expect roughly 1–1.5 A at 9 bar. That's still under the 2.5 A continuous rating and the IRM-90's output, so D-071's choice stands; P4.10 measures it.
-3. **Warm inlet water costs speed fast.** At 35 °C the 9 bar, 2 mL/s shot needs 2775 rpm; at 55 °C (L-21's limit) slip is about double and 9 bar at 2 mL/s needs ≈ 3660 rpm, above the D-068 maximum. If the reservoir warms up over a session, the pump may not reach 9 bar at full flow. Measure the reservoir temperature first (proposed V-22) before changing anything.
-4. **The relief valve's flow capacity isn't known.** L-03 gives its opening pressure (11.0 ± 0.3 bar). The pressure at which it passes the cap's worst-case flow (7.4 mL/s) isn't on file. It must stay at or below L-04 (12 bar) (proposed V-21).
+3. **Warm inlet water costs speed fast.** At 35 °C the 9 bar, 2 mL/s shot needs 2775 rpm; at 55 °C (L-21's limit) slip is about double and 9 bar at 2 mL/s needs ≈ 3660 rpm, above the D-068 maximum. If the reservoir warms up over a session, the pump may not reach 9 bar at full flow. Measure the reservoir temperature first (V-22) before changing anything.
+4. **The relief valve's flow capacity isn't known.** L-03 gives its opening pressure (11.0 ± 0.3 bar). The pressure at which it passes the cap's worst-case flow (7.4 mL/s) isn't on file. It must stay at or below L-04 (12 bar) (V-21).
 5. **Possible future second pressure layer:** pump torque is close to proportional to pressure (curve F). Measuring the pump's 24 V supply current would give a pressure estimate independent of the XDB401. That would close the "sensor fails low" gap. It's a hardware change; for the backlog, not v1.
 
-### 6. Owner decisions
+### 6. Owner decisions (all four accepted 2026-12-13, D-082)
 
-1. **Brewing envelope:** 10 bar at 3 mL/s with 20 °C inlet water. *Recommended: yes.*
-2. **L-24 = 2800 rpm speed command clamp, tuned at P4.6.** *Recommended: yes.*
-3. **V-21** (relief-valve pressure at full cap flow) and **V-22** (reservoir temperature over a session) added to §9 as P4 checks. *Recommended: yes.* V-21 needs flow through the relief valve above the L-23 self-test cap of 11.6 bar, so it's a rig test with the reference gauge, not the firmware self-test.
-4. **Tacho overspeed fault:** not now. *Recommended: agree.*
+1. **Brewing envelope:** 10 bar at 3 mL/s with 20 °C inlet water. *Accepted.*
+2. **L-24 = 2800 rpm speed command clamp, tuned at P4.6.** *Accepted.*
+3. **V-21** (relief-valve pressure at full cap flow) and **V-22** (reservoir temperature over a session) added to §9 as P4 checks. *Accepted.* V-21 needs flow through the relief valve above the L-23 self-test cap of 11.6 bar, so it's a rig test with the reference gauge, not the firmware self-test.
+4. **Tacho overspeed fault:** not now. *Accepted.*
 
 ### How to re-derive
 

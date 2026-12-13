@@ -14,6 +14,7 @@ Firmware is Rust (Embassy) on an STM32F411 "Blackpill", which is the only contro
 | `firmware/machine/` | Blackpill firmware (own Cargo workspace) |
 | `firmware/scale/` | GaggiaScale firmware, nRF52840 (own Cargo workspace) |
 | `firmware/coproc/` | XIAO ESP32-C3 co-processor firmware (own Cargo workspace) |
+| `tools/` | Host scripts: the decision-record check (CI) and the scripts that reproduce numbers cited in the docs |
 | `docs/` | Technical references, see the documentation map in `ROADMAP.md` §14 |
 | `hardware/` | CAD, schematics, images; datasheets are kept locally (see `hardware/datasheets/README.md`) |
 
