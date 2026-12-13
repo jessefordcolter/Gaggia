@@ -15,6 +15,7 @@ The PDFs in this folder are third-party copyright, so they are **git-ignored** a
 | `STM32/STM32f411ce_Datasheet.pdf` | STM32F411xC/xE datasheet | STMicroelectronics | DS10314 Rev 8 |
 | `STM32/STM32F411CEU6_ReferenceManual.pdf` | STM32F411xC/E reference manual | STMicroelectronics | RM0383 Rev 3 |
 | `STM32/AN2606.pdf` | STM32 microcontroller system memory boot mode (ROM bootloader); STM32F411xx in §38 | STMicroelectronics | AN2606 Rev 71 |
+| `STM32/WeAct_MiniF4x1Cx_V31_SchDoc.pdf` | Blackpill (MiniF4x1Cx) V3.1 schematic, from `github.com/WeActStudio/WeActStudio.MiniSTM32F4x1`, `Hardware/MiniF4x1Cx_V31 SchDoc.pdf` | WeAct Studio (board vendor) | Revision V3.1, 2021-04-17 |
 | `STM32/STM32F4x1 v2.0+ Pin Layout.pdf` | Blackpill v2.0+ pinout | WeAct Studio (board vendor) | — |
 | `TOF/TOF_vl53l0x.pdf`, `TOF/UserManual.pdf`, `TOF/TOF_API.pdf`, `TOF/VL53L0X_API_v1.0.4.4960_externalx.pdf` | VL53L0X datasheet, user manual (UM2039) and API docs (DocID029184, DocID029105) | STMicroelectronics | Backlog part (D-040) |
 | `ESP32/esp32-c3_datasheet_en.pdf` | ESP32-C3 Series datasheet | Espressif Systems | Version 2.5 |

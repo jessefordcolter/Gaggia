@@ -88,13 +88,14 @@ Source: `MAX6675.pdf` (8 pages).
 
 ## ST STM32F411CEU6 (WeAct Blackpill v3.1)
 
-Sources: `STM32/STM32f411ce_Datasheet.pdf` (DS10314 Rev 8), `STM32/AN2606.pdf` (AN2606 Rev 71), `STM32/STM32F411CEU6_ReferenceManual.pdf`, `STM32/STM32F4x1 v2.0+ Pin Layout.pdf`.
+Sources: `STM32/STM32f411ce_Datasheet.pdf` (DS10314 Rev 8), `STM32/AN2606.pdf` (AN2606 Rev 71), `STM32/STM32F411CEU6_ReferenceManual.pdf`, `STM32/STM32F4x1 v2.0+ Pin Layout.pdf`, `STM32/WeAct_MiniF4x1Cx_V31_SchDoc.pdf` (board schematic, V3.1).
 
 | Parameter | Value | Source |
 |---|---|---|
 | Core | Cortex-M4F, up to 100 MHz | [STM32F411 datasheet DS10314, p.1] |
 | Memory | 512 KB flash, 128 KB SRAM | [STM32F411 datasheet DS10314, p.1] |
 | Supply and I/O | 1.7–3.6 V | [STM32F411 datasheet DS10314, p.1] |
+| Crystals (board) | HSE: Y2, 25 MHz (9 pF load; 8 pF caps C11, C12) on PH0-OSC_IN / PH1-OSC_OUT; can marked **SJK 25.000** on our board. LSE: Y1, 32.768 kHz (6 pF load; 1.5 pF caps C9, C10) on PC14 / PC15; can marked **TSS3643** (not a frequency marking; identified as Y1 because the board has only two crystals). The firmware clocks the USART and timers from the HSE (V-20, D-079) | [WeAct MiniF4x1Cx V3.1 schematic, Y1/Y2]; markings [owner, 2026-12-13] |
 | Analog | 1 × 12-bit ADC; **no DAC**; SPEED_IN is driven by timer PWM + RC filter (D-068) | [STM32F411 datasheet DS10314, p.1] |
 | ROM bootloader UART | USART1: RX PA10, TX PA9; 8 bits, even parity, auto baud; entry BOOT0 = 1, BOOT1 (PB2) = 0. USART2 (PD5/PD6) is not bonded on the 48-pin package | [AN2606 Rev 71, Table 84, p.190; Table 2]; [DS10314, Figure 10, p.35] (V-07) |
 | Bootloader also probes | SPI1 PA4–PA7 (PA6 as output), SPI2 PB12–PB15, I2C1 PB6/PB7, I2C2 PB10/PB3, I2C3 PA8/PB4, USB DFU PA11/PA12 | [AN2606 Rev 71, Table 84, p.190–192] |
