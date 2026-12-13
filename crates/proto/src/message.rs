@@ -139,6 +139,25 @@ pub enum FaultCode {
     SelfTest = 9,
     /// Watchdog reset seen, settings CRC fail, …
     Internal = 10,
+    /// L-25: pressure reading invalid (D-083).
+    PressureSensor = 11,
+}
+
+impl FaultCode {
+    /// Every fault, in number order: `ALL[i]` is F(i + 1).
+    pub const ALL: [FaultCode; 11] = [
+        FaultCode::OverTemperature,
+        FaultCode::TcImplausible,
+        FaultCode::TcOpen,
+        FaultCode::StuckSsr,
+        FaultCode::HeaterNotHeating,
+        FaultCode::OverPressure,
+        FaultCode::DryRun,
+        FaultCode::PumpStall,
+        FaultCode::SelfTest,
+        FaultCode::Internal,
+        FaultCode::PressureSensor,
+    ];
 }
 
 /// Periodic machine snapshot.
@@ -244,18 +263,7 @@ mod tests {
                 outcome: Outcome::Refused(reason),
             });
         }
-        for fault in [
-            FaultCode::OverTemperature,
-            FaultCode::TcImplausible,
-            FaultCode::TcOpen,
-            FaultCode::StuckSsr,
-            FaultCode::HeaterNotHeating,
-            FaultCode::OverPressure,
-            FaultCode::DryRun,
-            FaultCode::PumpStall,
-            FaultCode::SelfTest,
-            FaultCode::Internal,
-        ] {
+        for fault in FaultCode::ALL {
             all.push(FromMachine::Event(Event::FaultLatched(fault)));
         }
         all
@@ -296,11 +304,15 @@ mod tests {
 
     #[test]
     fn fault_numbers_match_the_fault_table() {
-        // §5.3: F01..F10, and the blink count (D-076).
+        // §5.3: F01..F11, and the blink count (D-076).
         assert_eq!(FaultCode::OverTemperature as u8, 1);
         assert_eq!(FaultCode::StuckSsr as u8, 4);
         assert_eq!(FaultCode::OverPressure as u8, 6);
         assert_eq!(FaultCode::Internal as u8, 10);
+        assert_eq!(FaultCode::PressureSensor as u8, 11);
+        for (i, fault) in FaultCode::ALL.iter().enumerate() {
+            assert_eq!(usize::from(*fault as u8), i + 1, "{fault:?}");
+        }
     }
 
     /// Longest data word (version byte + payload) with Hamming distance 6
