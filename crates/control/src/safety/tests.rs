@@ -209,6 +209,26 @@ fn a_dip_to_10_8_bar_restarts_the_over_pressure_window() {
 }
 
 #[test]
+fn an_unreadable_sample_does_not_restart_the_over_pressure_window() {
+    let mut sup = Supervisor::new();
+    // 12 bar for 50 ms, unreadable for 50 ms, repeat: neither window alone
+    // reaches its hold, but the over-pressure is real.
+    let flicker = |now: Instant| {
+        let mut i = brewing(now);
+        i.readings.pressure = (now.as_millis() % 100 < 50).then_some(Bar::new(12.0));
+        i
+    };
+    for (ms, step) in run(&mut sup, 0, 200, flicker) {
+        if ms < 200 {
+            assert!(step.newly_latched.is_empty(), "latched early at {ms} ms");
+        } else {
+            assert_eq!(step.newly_latched, FaultSet::of(FaultCode::OverPressure));
+            assert_safe(step);
+        }
+    }
+}
+
+#[test]
 fn invalid_pressure_latches_f11_after_100_ms() {
     let mut sup = Supervisor::new();
     let invalid = |now| {

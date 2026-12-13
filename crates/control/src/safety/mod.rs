@@ -267,10 +267,12 @@ impl Supervisor {
             }
         }
 
-        // L-02 and L-25: latch only after the condition has lasted.
+        // L-02 and L-25: latch only after the condition has lasted. An
+        // unreadable sample says nothing about the pressure, so it neither
+        // starts nor ends an over-pressure window: a reading that flickers
+        // between over-pressure and unreadable still latches F06.
         match readings.pressure {
             None => {
-                self.over_pressure_since = None;
                 let since = *self.pressure_invalid_since.get_or_insert(now);
                 present.insert(FaultCode::PressureSensor);
                 if now - since >= PRESSURE_INVALID_HOLD {
