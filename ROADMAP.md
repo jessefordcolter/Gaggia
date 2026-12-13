@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.28.1** |
+| Version | **1.29.0** |
 | Status | Active |
 | Date | 2026-12-13 |
 | Owner | Jesse Smith |
@@ -20,7 +20,7 @@
 
 - **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1, P1.2 and P1.3 done 2026-12-13
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1.4 state machine (supplies the supervisor's permits); P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: P1.3 safety supervisor (2026-12-13); V-19 → D-082 / L-24, D-083 supervisor rules (2026-12-13); P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-081 (2026-12-13): LEDs, units, no_std model, link UART, link CRC, overflow checks. ESP32-C3 datasheet, TRM and XIAO datasheet on file
+- **Next action:** Claude: P1.4 state machine (supplies the supervisor's permits); P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: P1.3 safety supervisor (2026-12-13); cleanup review (2026-12-13, files in `_to_delete/` for the owner); V-19 → D-082 / L-24, D-083 supervisor rules (2026-12-13); P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-081 (2026-12-13): LEDs, units, no_std model, link UART, link CRC, overflow checks. ESP32-C3 datasheet, TRM and XIAO datasheet on file
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** V-20 (Blackpill crystal) needed by P2.3. Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075)
@@ -383,23 +383,23 @@ Gaggia/                         ← git repository root
 │   ├── units/                  ← canonical unit newtypes (D-077)
 │   ├── proto/                  ← shared message types + framing
 │   ├── control/                ← state machine, profiles, PID, estimators, safety
-│   ├── model/                  ← plant models (no_std; on-chip only in sim builds, D-078)
-│   └── drivers/                ← io (boundary traits), max6675, ads1015, xdb401, fg304, nau7802, hx711, load-cell
+│   ├── model/                  ← plant models (no_std; on-chip only in sim builds, D-078) · planned, P1.10
+│   └── drivers/                ← max6675, ads1015, xdb401, fg304 (stubs until P2.2); io (boundary traits) planned, P2.2
 ├── firmware/
 │   ├── machine/                ← Blackpill runner (own workspace)
 │   ├── coproc/                 ← ESP32-C3 (own workspace)
-│   └── scale/                  ← GaggiaScale (own workspace, full history preserved)
-├── web/                        ← admin + guest UI (embedded into coproc)
+│   └── scale/                  ← GaggiaScale (own workspace, full history preserved); its drivers: hx711, load-cell; nau7802 planned, P8.6
+├── web/                        ← admin + guest UI (embedded into coproc) · planned, P7
 ├── tools/
-│   ├── sim/                    ← scenario runner → CSV
-│   ├── console/                ← bench console: Mac browser over RTT, logs to CSV (D-075)
-│   ├── plot/                   ← plotting scripts
+│   ├── sim/                    ← scenario runner → CSV · planned, P1.11
+│   ├── console/                ← bench console: Mac browser over RTT, logs to CSV (D-075) · planned, P2.6
+│   ├── plot/                   ← plotting scripts · planned, when first needed
 │   ├── check_decisions.py      ← §13 ↔ docs/decisions/ check (CI)
 │   ├── crc_hd.py               ← CRC Hamming distance by data-word length (D-080)
 │   └── pump_slip.py            ← FG304 slip model from the datasheet curves (V-19)
 ├── docs/
 │   ├── decisions/              ← D-### records
-│   ├── machine/                ← technical reference, electrical, plumbing, pinout, commissioning
+│   ├── machine/                ← control design, technical reference; planned: pinout (P2.1), plumbing (P4.12), electrical (P5.1), commissioning (P5.4)
 │   ├── scale/                  ← GaggiaScale technical reference + user guide
 │   ├── reference/              ← bench equipment, parts, orders, stock Gaggia wiring
 │   └── reorganization-report.md ← P0.1 record (one-time)
@@ -713,7 +713,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P2.5 | Dummy-load tests: heater SSR switching a ~1.3 kW resistive load (kettle) for 30 min; solenoid triac module, with its added RC snubber (§8.2 #25), on the real solenoid coil: confirm full release when off |
 | P2.6 | **Bench console** `tools/console` (D-075): local browser page on the Mac over probe-rs RTT, against the real firmware or the sim-on-target. Shows every telemetry channel (auto-plotted), machine state, active faults, event log with MARK; CSV export. Commands (requests over an RTT down-channel, `bench` build only): STOP (always visible), pump speed, heater / solenoid / LED test outputs, start a service mode (P2.8, P2.9). Nothing per-feature; no styling work. `tools/plot` stays for offline analysis |
 | P2.9 | **Calibration service modes** (D-074, D-075), each storing its result in settings (§4.6): pressure zero at rest; gauge cross-check points (D-061); PWM→RPM sweep; flow-table capture (RPM × bar → mL/s against weighed output). Startable from the console and, except flow capture, locally on the machine |
-| P2.7 | ESP32-C3 bring-up: `firmware/coproc` (skeleton from P0.6) on hardware, UART link with `proto` at 115200; link-quality counters (CRC errors, framing errors, overruns) on both chips; error-injection test with a written error model, which decides CRC-16 vs CRC-32 (D-080); then 1 Mbaud with edges checked on the scope (D-079) |
+| P2.7 | ESP32-C3 bring-up: `firmware/coproc` (skeleton from P0.6) on hardware, UART link with `proto` at 115200; link-quality counters (CRC errors, framing errors, overruns) on both chips; error-injection test with a written error model, which decides CRC-16 vs CRC-32 (D-080); then 1 Mbaud with edges checked on the scope (D-079). The ESP32-C3 resends a request that gets no reply within a timeout (every request is idempotent) and treats missing telemetry as link loss |
 
 **Peripheral allocation (preliminary):**
 
@@ -799,6 +799,7 @@ flowchart LR
 | P4.9 | Fault tests: empty bucket (L-13), tacho line cut (L-14), needle closed (L-01/L-02) |
 | P4.10 | FG304 supply current, Fluke in series on the 24 V feed (10 A range): start-up, steady 9 bar, needle closed toward L-02 (V-17); low-speed running at and below 300 RPM (V-18) |
 | P4.11 | Compare the bench console with the 2026 ESP32 pressure tester (behavior, look, ease of use); notes in `docs/reference/pressure-tester.md`. The old tester is a reference only (D-075) |
+| P4.12 | `docs/machine/plumbing.md`: the as-built pump-side plumbing (fittings, materials, threads, torque/sealant notes), linking §3.2 and the thread register in `parts.md` instead of restating them |
 
 | Go/no-go | Target |
 |---|---|
@@ -1116,6 +1117,7 @@ Grouped by the phase that first needs it. Threads: the rig is 1/8" NPT (D-057). 
 | GaggiaScale auto-start timer on first drip | Backlog | |
 | GaggiaScale 200 g cell + overload stop | Backlog | Pending P8.5 decision |
 | Usage-learned pre-heat schedule | Backlog | |
+| Link UART reception by DMA + idle-line interrupt | Backlog | Only if P2.7 shows CPU load or latency needs it (D-079 link) |
 | RGB status LEDs | Backlog | WS2812B + 74AHCT125 in hand; supersede D-076 if adopted |
 
 ---
@@ -1257,20 +1259,20 @@ Each fact has exactly one owner. Everything else links to it.
 | Decision rationale (long form) | `docs/decisions/D-###.md` |
 | Control design: models, tuning, constants rationale | `docs/machine/control-design.md` |
 | Machine build log, bugs, procedures | `docs/machine/technical-reference.md` |
-| Electrical design (mains + LV), wiring rules | `docs/machine/electrical.md` + `hardware/schematics/` |
-| Plumbing design, fittings, materials | `docs/machine/plumbing.md` |
-| Pin assignments (only when wired) | `docs/machine/pinout.md` |
-| Cutover checklist | `docs/machine/commissioning.md` |
+| Electrical design (mains + LV), wiring rules | `docs/machine/electrical.md` + `hardware/schematics/` (from P5.1) |
+| Plumbing design, fittings, materials | `docs/machine/plumbing.md` (from P4.12); until then §3.2 and the thread register in `docs/reference/parts.md` |
+| Pin assignments (only when wired) | `docs/machine/pinout.md` (from P2.1) |
+| Cutover checklist | `docs/machine/commissioning.md` (from P5.4) |
 | Message formats | `crates/proto` (rustdoc) |
 | Part specs and datasheet citations | `docs/reference/parts.md` |
 | Bench equipment and measurements | `docs/reference/bench.md` |
-| Parts orders: supplier, price, dates, ETA | `docs/reference/orders.md` |
+| Parts orders: supplier, price, dates; ETA only when it matters (D-072) | `docs/reference/orders.md` |
 | P0.1 reorganization record (one-time) | `docs/reorganization-report.md` |
 | Stock Gaggia operation and wiring (as found); stealth behavior spec (D-073) | `docs/reference/gaggia-stock.md` |
 | 2026 pressure tester: reference and P4.11 comparison with the bench console | `docs/reference/pressure-tester.md` |
 | GaggiaScale build log, design rationale | `docs/scale/technical-reference.md` |
 | GaggiaScale usage | `docs/scale/user-guide.md` |
-| Shot guide (guest page) | `web/` content, sourced from P5 notes |
+| Shot guide (guest page) | `web/` content (P7.5), sourced from P5 notes |
 | Printable field reference | GaggiaMod Field Reference (Design artifact, 6 pages): derived from this roadmap and the datasheets; on any conflict, this roadmap wins and the sheet is corrected |
 
 ---
@@ -1334,6 +1336,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.29.0 | 2026-12-13 | Cleanup review: §3.7 and §14 match the repo (planned items marked with their phase; scale drivers under `firmware/scale/`; `orders.md` ETA wording per D-072). P4.12 writes `plumbing.md`. P2.7: request retry on timeout and link-loss detection. §12: link DMA + idle-line reception. Five images moved to `_to_delete/`. |
 | 1.28.1 | 2026-12-13 | P1.3 done: `crates/control` safety supervisor (latching, output gate, D-082/D-083), CI no-HAL check. Shot timeout (L-15) assigned to P1.4. Current status. |
 | 1.28.0 | 2026-12-13 | D-083: F11 pressure sensor fault (L-25), clearing needs a fresh brew-rocker press (§5.1 invariant 6), solenoid released after L-20 in a fault (§3.6), L-06 also in the supervisor's gate. `rpm` added to the canonical units (§4.1). |
 | 1.27.0 | 2026-12-13 | D-082: brewing envelope and pump speed cap L-24 = 2800 rpm (closes V-19). V-21 and V-22 confirmed. P1.3 unblocked. |
