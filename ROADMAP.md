@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.24.0** |
+| Version | **1.24.1** |
 | Status | Active |
 | Date | 2026-12-13 |
 | Owner | Jesse Smith |
@@ -18,12 +18,12 @@
 
 ## Current status
 
-- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12 (completion audit; `_to_delete/` emptied by the owner)
+- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1 and P1.2 done 2026-12-13
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** Claude: P1.1 proto, P1.2 units, then P1.3 safety supervisor (after the V-19 speed-cap review); `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands (labels, fuse marked time-lag); V-18 pump-below-300 RPM question; V-19 speed-cap review. Done: P0 (2026-12-12)
+- **Next action:** Claude: V-19 pump speed cap derivation in `docs/machine/control-design.md` (owner review), then P1.3 safety supervisor; P1.10 boiler model can start meanwhile; `gaggia-stock.md` as-found section from the wiring photos (P3.6) once they are in `media/` · owner: V-19 review; choose the red status LEDs (§8.2 #32, D-076); rest of the teardown survey (P3.5 chassis measurements, P3.8 checklist); V-16 arrival checks when the D-071 Digi-Key order lands; V-18 pump-below-300 RPM question. Done: P0 (2026-12-12); P1.1, P1.2 and decisions D-076–D-078 (2026-12-13)
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
-- **Blocked on:** nothing for P1. Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075); the leak fix no longer blocks it
+- **Blocked on:** P1.3 waits for the owner's V-19 review. Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075)
 
 *Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
 
@@ -667,8 +667,8 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 
 | ID | Task |
 |---|---|
-| P1.1 | `crates/proto`: message types, COBS framing, CRC-16, version field; round-trip, corruption and version-mismatch tests |
-| P1.2 | Canonical unit newtypes (§4.1) in `crates/units` (D-077) |
+| P1.1 | ✅ 2026-12-13 · `crates/proto`: message types, COBS framing, CRC-16, version field; round-trip, corruption and version-mismatch tests |
+| P1.2 | ✅ 2026-12-13 · Canonical unit newtypes (§4.1) in `crates/units` (D-077) |
 | P1.3 | **Safety supervisor:** §5.2 limits, latching, invariants 1–6 as output gating. A test for every fault asserting the safe state and its deadline. |
 | P1.4 | State machine (§3.6), with a test for every transition; status-LED patterns (D-076) |
 | P1.5 | **Temperature controller:** PID with anti-windup; feed-forward at shot start scaled by flow; time-proportional SSR output (1 s window, 120 half-cycles at 60 Hz); puck-offset model |
@@ -1320,6 +1320,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.24.1 | 2026-12-13 | P1.1 (`crates/proto`) and P1.2 (`crates/units`) done; Current status. |
 | 1.24.0 | 2026-12-13 | P1 plan decisions (owner). D-076 supersedes D-030: three red on/off status LEDs, stock lamp behavior, Standby slow blink, fault blink codes (§3.6, §5.3, P2.1, P2.2, P2.4, §8 #12 and new #32, V-03, V-16, travel kit, RGB to backlog). D-077: `crates/units`, sensor conversion standard, boundary traits in `crates/drivers/io` (§3.5, §3.7, §4.1, P1.2, P2.2). D-078: `crates/model` is `no_std`, on-chip only in `sim` builds (§3.5, §3.7, P1.10). |
 | 1.23.6 | 2026-12-12 | V-19 opened: pump speed cap, derived in P1, owner review before P1.3; becomes an L-## only if adopted. |
 | 1.23.5 | 2026-12-12 | §3.3 diagram: the solenoid switch shows its RC snubber (D-067); no wiring change (owner approved, audit fix). |
