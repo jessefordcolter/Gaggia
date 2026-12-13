@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.27.0** |
+| Version | **1.28.0** |
 | Status | Active |
 | Date | 2026-12-13 |
 | Owner | Jesse Smith |
@@ -351,7 +351,7 @@ stateDiagram-v2
   }
 ```
 
-**Every state → `Fault`** on any §5.2 fault condition (not drawn, for readability). In `Fault`: heater SSR off, pump at 0, solenoid released, status LEDs show the fault code, and the reason is recorded.
+**Every state → `Fault`** on any §5.2 fault condition (not drawn, for readability). In `Fault`: heater SSR off, pump at 0, solenoid released after L-20 (D-083), status LEDs show the fault code, and the reason is recorded.
 
 | State | Heater | Pump | Solenoid | Notes |
 |---|---|---|---|---|
@@ -422,7 +422,7 @@ This standard is taken from GaggiaScale (formerly `ble-scale`), the project's be
 
 - **Logic is hardware-free.** All decisions (control, estimation, safety, UI state) live in `no_std` crates with no HAL dependency, and are tested on the Mac. Hardware crates only *wire* the logic to peripherals.
 - **One interface per hardware boundary (D-077).** Example: GaggiaScale's `LoadCellAdc`, where swapping the HX711 for a NAU7802 means implementing one trait and nothing more. Boundaries with a conversion get a trait in `crates/drivers/io` that returns canonical units: `Thermocouple`, `PressureSensor`, `Tacho`, `PumpSpeed`. Plain digital I/O uses `embedded-hal` pins in distinct wrapper types, so one can't be wired in place of another: `HeaterSsr`, `Solenoid`, `Rocker`, `StatusLed`.
-- **One canonical unit per quantity, converted in exactly one place (D-077).** Canonical units: **°C, bar (gauge), mL, mL/s, g, ms**, as newtypes in `crates/units` (`Celsius`, `Bar`, `Millilitres`, …), so mixing them is a compile error. A new unit is added to this list when code first uses it. The standard:
+- **One canonical unit per quantity, converted in exactly one place (D-077).** Canonical units: **°C, bar (gauge), mL, mL/s, g, ms, rpm**, as newtypes in `crates/units` (`Celsius`, `Bar`, `Millilitres`, …), so mixing them is a compile error. A new unit is added to this list when code first uses it. The standard:
   1. Every sensor's boundary returns canonical units or a typed error.
   2. Raw → physical is **one pure function in that sensor's crate**, citing its datasheet page and taking calibration as a parameter; only that crate calls it.
   3. A general-purpose bus part (ADS1015) returns its electrical value; the sensor crate (`xdb401`) converts.
@@ -490,7 +490,7 @@ These must hold in every state, in every build, including `sim` and test modes o
 3. **The heater SSR is commanded off on:** any fault, entering Standby, a watchdog reset, and before self-test passes. A heater that keeps heating anyway is a stuck SSR (L-11): alarm, and the thermal backstop (D-062) is the disconnect.
 4. **Reset or brown-out of the Blackpill leaves:** heater SSR off, pump at 0, solenoid released. This is guaranteed by hardware pull-downs plus the IWDG.
 5. **Nothing from the ESP32-C3 can bypass 1–4.**
-6. **Fault conditions latch.** Clearing requires the condition to be gone **and** a deliberate local action (brew rocker held 3 s). Faults cannot be cleared remotely.
+6. **Fault conditions latch.** Clearing requires the condition to be gone **and** a deliberate local action: the brew rocker switched off → on after the fault latched, then held on 3 s (D-083). Faults cannot be cleared remotely.
 
 ### 5.2 Limits and thresholds (normative)
 
@@ -503,7 +503,7 @@ Initial values: a value marked *(tune)* is finalized in the named phase and the 
 | L-03 | Relief valve | **11.0 bar** ±0.3 | Mechanical |
 | L-04 | FG304 absolute discharge maximum | 12 bar | Manufacturer, design constraint |
 | L-05 | Steam pressure target | **2.0 bar** default, settable 1.0–2.5 bar *(tune P6)* | Control |
-| L-06 | Boiler temperature cap (steam) | **155 °C** | Control clamp |
+| L-06 | Boiler temperature cap (steam) | **155 °C** | Control clamp; also in the safety supervisor's gate (D-083) |
 | L-07 | Over-temperature fault | > **165 °C** on the boiler TC (D-063) | Heater off, latch, alarm |
 | L-08 | Thermal fuse (one, inline) | **184 °C** | Hardware, one-shot |
 | L-09 | TC implausible (heating-rate check) | Heater ≥ 50 % for 30 s and measured rise < 50 % of the boiler model's prediction; or reading frozen (no change) for 20 s while heating *(tune P3)* | Heater off, latch |
@@ -522,6 +522,7 @@ Initial values: a value marked *(tune)* is finalized in the named phase and the 
 | L-22 | Brew lockout after steam | Brew blocked until puck temp ≤ setpoint + 2 °C | Control |
 | L-23 | Relief-valve self-test pressure cap | **11.6 bar** (L-02 suspended only inside this test); ramp ≤ 0.5 bar/s; boiler cold | Abort test, pump 0 |
 | L-24 | Pump speed command cap (D-082) | **2800 rpm** *(tune P4.6)* | Control clamp in the safety supervisor; clipped, not latched |
+| L-25 | Pressure reading invalid (D-083) | ADS1015 read error or XDB401 signal outside 0.5–4.5 V, continuously for **100 ms** *(tune P2)* | Pump 0, latch F11 |
 
 ### 5.3 Fault codes
 
@@ -539,6 +540,7 @@ Each fault maps to a blink code on the status LEDs (§3.6, D-076) and a reason s
 | F08 | Pump stall / driver protection | L-14 |
 | F09 | Self-test failure | SelfTest |
 | F10 | Internal (watchdog reset seen, settings CRC fail, …) | Runner |
+| F11 | Pressure sensor fault | L-25 |
 
 The status LEDs show the fault number as a blink count (§3.6, D-076).
 
@@ -1152,6 +1154,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-080 | **Link CRC: 16-bit Koopman 0xD175** (owner decision, 2026-12-13; [record](docs/decisions/D-080.md)): poly 0xA2EB, init 0xFFFF, no reflection, xorout 0, check 0x9DB1. HD 6 for every request, reply and event (≤ 93-bit data words), HD 4 for telemetry; never worse than CCITT at our lengths. CRC-16 vs CRC-32 is settled with the P2.7 error model | D-011 "CRC-16" (unspecified; first coded as IBM-3740) |
 | D-081 | Integer overflow is never silent (owner decision, 2026-12-13): `firmware/machine` release builds keep overflow checks on, so an overflow panics and resets to the safe state (invariant 4) instead of feeding a wrong value to control; expected overflow uses `checked_`/`saturating_` arithmetic (§4.5) | Rust's default release behavior (silent wrap) |
 | D-082 | **Pump speed cap and brewing envelope** (owner decision, 2026-12-13; [record](docs/decisions/D-082.md)): brewing envelope 10 bar at 3 mL/s with 20 °C inlet water; L-24 clamps every pump speed command at 2800 rpm (tune P4.6). The cap can't bound pressure alone (cold water dead-heads > 12 bar at brewing speeds), so L-03 stays the sensor-independent layer; V-21 and V-22 check the relief valve at full flow and the reservoir temperature. No tacho overspeed fault in v1 | — |
+| D-083 | **Safety supervisor rules** (owner decision, 2026-12-13; [record](docs/decisions/D-083.md)): a pressure reading invalid for 100 ms stops the pump and latches F11 (L-25); clearing a fault needs the brew rocker switched off → on after it latched, then held 3 s; in a fault the pump stops at once and the solenoid releases after L-20; the supervisor's gate also enforces L-06. Faults are not kept across a power cycle (a deliberate local action; SelfTest re-checks); a watchdog reset latches F10 at boot | §5.1 invariant 6 "brew rocker held 3 s" (refined) |
 | D-079 | **Link UART configuration** (owner decision, 2026-12-13; [record](docs/decisions/D-079.md)): 8N1; 115200 for bring-up, 1 Mbaud after the P2.7 error-injection test; both chips on crystal clocks (Blackpill HSE, V-20); ESP32-C3 on UART1 away from the GPIO20/21 boot-log pins; OTA reflashing switches to 8E1 at a low rate with retries (AN2606); no hardware flow control | — |
 | D-077 | **Units and hardware boundaries** (owner decision, 2026-12-13; [record](docs/decisions/D-077.md)): canonical units live in `crates/units` (types and arithmetic only); each sensor's raw → physical conversion is one pure function in that sensor's crate and its boundary returns units; boundary traits (`Thermocouple`, `PressureSensor`, `Tacho`, `PumpSpeed`) in `crates/drivers/io`, plain I/O as typed `embedded-hal` pin wrappers (`HeaterSsr`, `Solenoid`, `Rocker`, `StatusLed`); readings and differences are separate types, absolute pressure only inside the saturation function | §4.1 trait list (`PressureAdc`, `HeaterOutput`, `Relay`) |
 | D-078 | **Plant model is `no_std`** (owner decision, 2026-12-13; [record](docs/decisions/D-078.md)): `crates/model` uses `core` + `libm`, so the same model runs on the host and on the Blackpill in `sim` builds (P2.3); it never ships in a production build, checked in CI | §3.5 "`crates/model`: `std`, must never ship in firmware" |
@@ -1331,6 +1334,7 @@ Executed by Claude in P0.1. Nothing is permanently deleted without the owner's a
 
 | Version | Date | Change |
 |---|---|---|
+| 1.28.0 | 2026-12-13 | D-083: F11 pressure sensor fault (L-25), clearing needs a fresh brew-rocker press (§5.1 invariant 6), solenoid released after L-20 in a fault (§3.6), L-06 also in the supervisor's gate. `rpm` added to the canonical units (§4.1). |
 | 1.27.0 | 2026-12-13 | D-082: brewing envelope and pump speed cap L-24 = 2800 rpm (closes V-19). V-21 and V-22 confirmed. P1.3 unblocked. |
 | 1.26.2 | 2026-12-13 | V-19 derivation in `docs/machine/control-design.md` (owner review); `tools/pump_slip.py`. V-17 and V-18 estimates corrected for slip. V-21 (relief valve at full flow) and V-22 (reservoir temperature) proposed. Current status. |
 | 1.26.1 | 2026-12-13 | Current status. ESP32-C3 TRM v1.4 and XIAO datasheet on file; UART clock and baud facts in `parts.md`. |
