@@ -1,0 +1,12 @@
+[package]
+name = "proto"
+version = "0.1.0"
+edition = "2021"
+
+# Blackpill <-> ESP32-C3 link (D-011, §3.5): postcard + COBS + CRC-16, versioned.
+# no_std, no HAL: both firmwares and the host tools use it.
+[dependencies]
+cobs = { version = "0.5.1", default-features = false }
+crc = "3.4.0"
+postcard = { version = "1.2.0", default-features = false }
+serde = { version = "1.0.230", default-features = false, features = ["derive"] }
