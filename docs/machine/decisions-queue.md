@@ -178,3 +178,59 @@ SelfTest fails only on an invalid pressure reading. A sensor stuck at a valid-lo
 
 ### G9. Cooldown flush and brewing share the L-20 sequence but not a pressure ceiling (low)
 A flush grants flow and solenoid like a shot; the pressure limit comes from whatever demand the controllers send. With no portafilter the pressure stays near 0; with a blind basket it's a shot without L-15. **Question:** should a flush have its own timeout (L-15 or shorter)?
+
+---
+
+## Fresh-eyes findings (2026-12-14, second session)
+
+Read as a safety reviewer, a new contributor and a skeptic. Ordered by impact. **Fixed** items were low-risk and changed no behaviour; the rest need the owner.
+
+### FE1. Stored heat after the heater cuts looks like a stuck SSR (critical, owner)
+The boiler keeps warming after the SSR opens: the element's stored heat plus the TC's lag. On the placeholder model the boiler TC rose **4.7–5.4 °C within 20 s** of cutting 1000 W after 10–60 s of heating: more than double L-11's (stuck SSR) 2 °C in 20 s. Two consequences:
+- **SelfTest (D-086, state machine refinements):** a reset or brown-out during warm-up, or a quick fault clear after a heating fault, goes straight into SelfTest with a hot element, so it would raise a **false F04** ("switch the machine off").
+- **P1.9 (estimators / detectors):** the L-11 detector sees the same rise every time the temperature controller turns the heater off near the setpoint, so it would false-alarm on ordinary warm-ups.
+
+The real size depends on the P3 fit, but the mechanism is physical, not a model artefact. **Proposal:** judge L-11 against the boiler model's predicted coast-down (as L-09, TC implausible, already does for heating), or start its window only after a settle time since the last heater-on. SelfTest skips the rise check, or extends its window, when the boiler starts above room temperature. **Trade-off:** a model-based check is only as good as the fit; a settle time delays detecting a real stuck SSR by that much. L-11 is *(tune P2)*: changing it needs a §0.2 change, so this is queued.
+
+### FE2. A panic doesn't reset the Blackpill until the watchdog exists (high, P2.3)
+D-081 (integer overflow is never silent) says an overflow "panics, and a panic resets the Blackpill to the safe state". `firmware/machine` uses `panic-probe`, which executes `UDF` → HardFault; with no debugger attached the default handler **spins forever with every GPIO in its last state**. A heater SSR that was on stays on until something resets the chip, and the IWDG (L-18, watchdog) isn't started in the skeleton yet. Invariant 4 (reset leaves everything off) therefore depends on two P2.3 items that aren't written down: start the IWDG before any output is enabled, and in release builds use a panic handler that resets (`panic-reset`) or drives the outputs low first. **Proposal:** add both to P2.3's task text and a P2 bench test ("force a panic with the heater on; the SSR output drops within L-18"). **Trade-off:** `panic-reset` loses the defmt panic message on the bench; keep `panic-probe` in dev builds only.
+
+### FE3. The runner can hand the supervisor any permit (high, P2.3)
+D-007 (Blackpill is the sole control and safety authority) is enforced for `Command` (only the supervisor builds one). But `Permit` has public fields, so a runner bug, or future code, can pass `Permit { heat: true, .. }` regardless of the state. Invariants 1–2 ("the state allows heat / flow") are then only as good as the wiring in `firmware/machine`. **Proposal:** one `control::Machine::step(now, inputs) -> Command` that owns the state machine and the supervisor and wires them in the one correct order (state machine, then supervisor, `faulted` from the supervisor); `Permit` built only by `State::permit` (`pub(crate)` fields plus a test constructor). **Trade-off:** one more type; the supervisor's tests need a crate-internal way to build permits.
+
+### FE4. Nothing checked the limit constants against §5.2 (fixed)
+Hard rule 1 says every limit constant matches §5.2 exactly, but only review enforced it. **Fixed:** `tools/check_limits.py` in CI fails on any L-## constant whose value isn't in its §5.2 row (it caught a deliberately drifted 10.9 bar for L-02 in testing).
+
+### FE5. Green sim scenarios could be read as "go/no-go passed" (medium)
+P1's go/no-go is "in simulation". The two scenarios pass on stand-in controllers and placeholder boiler values, and test only state flow and the safety chain. A reader who sees green CI could think warm-up overshoot or puck stability was proven. **Proposal:** keep the stand-ins in `standin.rs` (done); when the first real controller lands, name go/no-go scenarios `go_no_go_*` so the CI output says which targets are actually checked.
+
+### FE6. Rocker bounce turns into a shot and a fault-clear (medium, P2.2)
+The state machine and the supervisor treat the rockers as clean levels. A bouncing contact gives off → on → off → on edges: a shot that starts and ends in one bounce, a fault-clear sequence armed by a bounce, a Standby wake. P2.2 puts the debouncer in `crates/control`; the state machine should never see a raw pin. **Proposal:** a debouncer type whose output is the only way to build the rocker inputs, plus a test that a 5 ms bounce burst produces one edge. Bounce time from P2.4.
+
+### FE7. `reported` has two meanings; pressure validity is judged twice (medium)
+Repeats G3/G4 from the gap analysis, because they're the kind of thing a new contributor gets wrong: `safety::Inputs::reported` is "present now" for detectors and "happened this step" for the self-test, and `state::Inputs::pressure_valid` duplicates the supervisor's rule for `Option<Bar>`.
+
+### FE8. Four empty driver crates (low, skeptic)
+`crates/drivers/{ads1015,fg304,max6675,xdb401}` are one-line crates (now with a header saying so). They build and test nothing. **Proposal:** keep them (§3.7 lists them as P2.2 stubs, and the workspace layout is settled), or remove them until P2.2 creates them with content. **Trade-off:** none either way; it's tidiness.
+
+### FE9. Test helpers duplicated across three crates (low)
+`at()`, `PERIOD_MS` and the boiler test parameters appear in the supervisor tests, the state machine tests, the model tests and `tools/sim`. Each copy is small, and sharing would need a test-support crate (a layer with no second use). **Proposal:** leave as is; revisit if a fourth copy appears.
+
+### FE10. Eleven fault codes on a blink count (low, D-076 three red status LEDs)
+D-076 chose a blink count because "ten faults fit a count"; there are now eleven (F11, pressure sensor fault, added by D-083). Eleven blinks at 600 ms is 6.6 s plus the pause: countable, but miscounts between 10 and 11 are easy, and F10 and F11 have very different fixes. **Owner decision:** accept it, or give F10/F11 a distinct pattern.
+
+### FE11. The roadmap's Current status is hard to read (low, usability)
+"Next action" is one run-on bullet of 200+ words mixing owner and Claude items, done and to-do. **Proposal:** split it into three short lists: owner, Claude, done this session.
+
+### FE12. Firmware clocks still on defaults (low, P2)
+`firmware/machine` calls `embassy_stm32::init(Default::default())`, which runs from the internal RC oscillator. D-079 (link UART configuration) needs both ends on crystal clocks for 1 Mbaud, and the 25 MHz HSE is confirmed (V-20). Already in the clock plan in `parts.md`; noting it because the skeleton gives no hint of it.
+
+### Extra clippy lints worth adopting (proposed, not enabled)
+- `clippy::float_cmp`: flags `==` on floats; the tests compare exact binary values on purpose, so allow it in tests only.
+- `clippy::cast_possible_truncation`, `clippy::cast_sign_loss`, `clippy::cast_lossless`: every `as` must be justified; fits D-081 (integer overflow is never silent).
+- `clippy::arithmetic_side_effects` in `crates/control` only: forces `checked_`/`saturating_` on integers, as D-081 asks. Noisy on `f32`; try it on one module first.
+- `clippy::indexing_slicing` in `crates/control` and `crates/proto`: a panic on an index is a reset on the machine.
+- `clippy::missing_panics_doc`, `clippy::missing_errors_doc`: pair with `missing_docs` (now on).
+- `clippy::doc_markdown`: catches unbackticked identifiers in docs.
+- `clippy::match_same_arms`, `clippy::redundant_else`, `clippy::needless_pass_by_value`: readability.
+- `unused_qualifications`, `unreachable_pub` (rustc lints): tidier APIs.
