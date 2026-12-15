@@ -102,3 +102,5 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: python3 -I tools/check_decisions.py
+      # Hard rule 1: every limit constant matches §5.2 (limits and thresholds).
+      - run: python3 -I tools/check_limits.py

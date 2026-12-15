@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Check crates/control/src/limits.rs against ROADMAP.md §5.2 (limits and thresholds).
+
+Every constant documented as `/// L-##...` must have a value that appears,
+with its unit, in that limit's Value or Limit cell in §5.2. Catches a
+constant that drifted from the roadmap (hard rule 1 in CLAUDE.md).
+
+Fails (exit 1) when:
+- a constant's L-## is not in §5.2;
+- a constant's value (converted to the §5.2 unit) is not in the row.
+
+Usage: python3 -I tools/check_limits.py [repo-root]   (default: this script's repo)
+Standard library only; run by CI.
+"""
+import os
+import re
+import sys
+
+# Rust type of a limit constant → the unit §5.2 writes it in.
+UNIT_OF_TYPE = {"Bar": "bar", "Celsius": "°C", "CelsiusDelta": "°C", "Millis": "ms", "Rpm": "rpm"}
+# §5.2 time units, in ms.
+MS_PER = {"ms": 1, "s": 1_000, "min": 60_000}
+
+
+def row_values(cell):
+    """Every (number, unit) in a §5.2 cell, times converted to ms."""
+    found = set()
+    # Case-insensitive: §5.2 writes both "rpm" and "RPM".
+    for num, unit in re.findall(r"(\d+(?:\.\d+)?)\s*(bar|°C|ms|s|min|rpm)\b", cell, re.I):
+        value, unit = float(num), unit if unit == "°C" else unit.lower()
+        if unit in MS_PER:
+            value, unit = value * MS_PER[unit], "ms"
+        found.add((value, unit))
+    return found
+
+
+def code_value(expr):
+    """The value of a constant's literal: digits, '_', '.', and '*' only."""
+    if not re.fullmatch(r"[\d_.\s*]+", expr):
+        raise ValueError(f"unsupported expression {expr!r}")
+    value = 1.0
+    for factor in expr.replace("_", "").split("*"):
+        value *= float(factor)
+    return value
+
+
+def main():
+    root = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "ROADMAP.md"), encoding="utf-8") as f:
+        roadmap = f.read()
+    with open(os.path.join(root, "crates", "control", "src", "limits.rs"), encoding="utf-8") as f:
+        code = f.read()
+
+    rows = {m.group(1): m.group(2) for m in re.finditer(r"^\| (L-\d\d) \|(.*)$", roadmap, re.M)}
+    errors, checked, limit = [], 0, None
+    for line in code.splitlines():
+        doc = re.match(r"\s*/// (L-\d\d)\b", line)
+        if doc:
+            limit = doc.group(1)
+            continue
+        const = re.match(r"pub const (\w+): (\w+) = \w+::(?:new|from_millis)\((.+)\);", line.strip())
+        if not const:
+            if not line.strip().startswith("///"):
+                limit = None
+            continue
+        name, ty, expr = const.groups()
+        if limit is None:
+            continue  # not an L-## constant (e.g. invariant 6's hold time)
+        if limit not in rows:
+            errors.append(f"{name}: {limit} is not in §5.2")
+            continue
+        value = (code_value(expr), UNIT_OF_TYPE[ty])
+        if not any(abs(value[0] - v) < 1e-9 and value[1] == u for v, u in row_values(rows[limit])):
+            errors.append(f"{name} = {value[0]:g} {value[1]}: not in the §5.2 row for {limit}")
+        checked += 1
+        limit = None
+
+    print(f"{checked} limit constants checked against §5.2")
+    print("\n".join(errors) or "OK")
+    return 1 if errors or checked == 0 else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
