@@ -1016,3 +1016,20 @@ fn every_transition_has_a_test_and_every_listed_test_passes() {
         test();
     }
 }
+
+#[test]
+fn a_brew_rocker_left_on_neither_blocks_auto_off_nor_wakes_standby() {
+    // On since power-on, so it is never an edge.
+    let mut rig = Rig::new();
+    rig.inputs.brew_rocker = true;
+    rig.step();
+    rig.step_at(ms(STUCK_SSR_WINDOW));
+    rig.inputs.brew_temp = BrewTemp::InBand;
+    rig.step();
+    assert_eq!(rig.kind(), M::Ready);
+    rig.step_at(rig.entered() + ms(AUTO_OFF));
+    assert_eq!(rig.kind(), M::Standby, "a held rocker is not activity");
+    rig.step();
+    rig.step();
+    assert_eq!(rig.kind(), M::Standby, "a held rocker does not wake it");
+}
