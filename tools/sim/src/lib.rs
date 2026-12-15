@@ -21,6 +21,9 @@
 //! controllers replace the stand-ins. Each stand-in is listed in
 //! `docs/machine/decisions-queue.md` (S-entries).
 
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+
 use control::safety::{self, Command, FaultSet, Readings, Supervisor};
 use control::state::{self, StateMachine};
 use model::boiler::{Boiler, Drive, Params};
@@ -69,7 +72,9 @@ pub struct Record {
 /// The rockers, set by the scenario.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Rockers {
+    /// Brew rocker on.
     pub brew: bool,
+    /// Steam rocker on.
     pub steam: bool,
 }
 

@@ -127,28 +127,40 @@ pub enum Flush {
     Ending(Instant),
 }
 
-/// A state and the data only it needs.
+/// A state (§3.6) and the data only it needs. Permits per state:
+/// [`State::permit`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum State {
-    /// Checks before heating (D-086). `start` is the boiler reading at the
-    /// first step, for the stuck-SSR check.
+    /// Checks before heating, heater off (D-086, state machine refinements).
     SelfTest {
+        /// The boiler reading at the first step, for the stuck-SSR check.
         start: Option<Celsius>,
     },
+    /// Electronics awake, heater off (D-041, Standby / Active modes).
     Standby,
+    /// Heating to the brew band.
     Heating,
+    /// In the brew band, waiting for the brew rocker.
     Ready,
-    /// A shot; `started` is when the brew rocker went on.
+    /// A shot.
     Brewing {
+        /// When the brew rocker went on; L-15 (shot timeout) counts from here.
         started: Instant,
+        /// Running, or ending with the pump-stop → solenoid-release sequence.
         shot: Shot,
     },
+    /// Hot water from the wand: pump on, solenoid released.
     HotWater,
+    /// Heating to the steam pressure target.
     SteamHeat,
+    /// At steam pressure.
     Steaming,
+    /// Cooling back to the brew band after steam.
     Cooldown {
+        /// Whether a cooling flush is running.
         flush: Flush,
     },
+    /// A fault is latched in the supervisor; nothing permitted.
     Fault,
 }
 
@@ -300,6 +312,7 @@ impl StateMachine {
         }
     }
 
+    /// The current state.
     pub const fn state(&self) -> State {
         self.state
     }

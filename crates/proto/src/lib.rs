@@ -22,6 +22,7 @@
 //!   error, a genuine mismatch is [`DecodeError::Version`].
 #![no_std]
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 mod frame;
 mod message;

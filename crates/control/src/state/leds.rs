@@ -20,8 +20,11 @@ const ALARM_HALF_PERIOD: Millis = Millis::from_millis(100);
 /// The three status LEDs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Leds {
+    /// Power rocker window.
     pub power: bool,
+    /// Brew rocker window.
     pub brew: bool,
+    /// Steam rocker window.
     pub steam: bool,
 }
 

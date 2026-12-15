@@ -7,5 +7,6 @@
 //! - [`boiler`]: lumped boiler thermal model.
 #![no_std]
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 pub mod boiler;

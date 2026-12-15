@@ -103,15 +103,25 @@ pub enum RefusalReason {
 /// Machine state (§3.6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MachineState {
+    /// Checks before heating.
     SelfTest,
+    /// Electronics awake, heater off.
     Standby,
+    /// Heating to the brew band.
     Heating,
+    /// At brew temperature.
     Ready,
+    /// A shot.
     Brewing,
+    /// Hot water from the wand.
     HotWater,
+    /// Heating to steam pressure.
     SteamHeat,
+    /// At steam pressure.
     Steaming,
+    /// Cooling back to the brew band after steam.
     Cooldown,
+    /// A fault is latched.
     Fault,
 }
 

@@ -12,6 +12,7 @@
 //!   LEDs (D-076) and the self-test (F09).
 #![no_std]
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 pub mod limits;
 pub mod safety;
