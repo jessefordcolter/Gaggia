@@ -6,9 +6,9 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.30.0** |
+| Version | **1.31.0** |
 | Status | Active |
-| Date | 2026-12-13 |
+| Date | 2026-12-14 |
 | Owner | Jesse Smith |
 | Machine | Gaggia Classic Pro (2019), SIN035R, 120 V / 60 Hz / 1350 W |
 | Repository | `github.com/jessefordcolter/Gaggia` (public) |
@@ -330,35 +330,43 @@ stateDiagram-v2
   SelfTest --> Heating: pass
   Standby --> SelfTest: wake (phone · schedule · rocker flick)
   Heating --> Ready: puck temp in band
-  Ready --> Brewing: brew rocker on
-  Brewing --> Ready: rocker off · target reached · timeout
-  Ready --> HotWater: brew + steam rockers on
-  HotWater --> Ready: rocker off
+  Ready --> Brewing: brew rocker off → on
+  Brewing --> Ready: rocker off · target reached · timeout (L-15)
+  Ready --> HotWater: brew + steam rockers on together
+  SteamHeat --> HotWater: brew rocker on (D-086)
+  Steaming --> HotWater: brew rocker on (D-086)
+  HotWater --> Ready: steam rocker off (D-086)
+  HotWater --> SteamHeat: brew rocker off (D-086)
   Ready --> SteamHeat: steam rocker on
   Heating --> SteamHeat: steam rocker on
+  Cooldown --> SteamHeat: steam rocker on (D-086)
   SteamHeat --> Steaming: steam pressure reached
   Steaming --> Cooldown: steam rocker off
   SteamHeat --> Cooldown: steam rocker off
   Cooldown --> Ready: temp in brew band
+  Cooldown --> Heating: below brew band (D-086)
   Heating --> Standby: idle 45 min
   Ready --> Standby: idle 45 min
   Cooldown --> Standby: idle 45 min
+  SteamHeat --> Standby: idle 45 min (D-086)
+  Steaming --> Standby: idle 45 min (D-086)
   Fault --> SelfTest: cause cleared + brew held 3 s
 
   state Brewing {
-    [*] --> PreInfusion
-    PreInfusion --> Extraction: phase exit condition
-    Extraction --> ShotEnd
+    [*] --> Running
+    Running --> ShotEnd: rocker off · target reached · timeout
     ShotEnd --> [*]: pump stop → hold 2 s → solenoid release
   }
 ```
+
+**D-086 (provisional, owner review pending):** the brew rocker starts a shot only on an off → on edge, so a rocker left on (after a fault clear, at boot, after a timeout) never starts one; the steam rocker is a level (a mode switch). Pre-infusion and extraction phases belong to the profile engine (P1.7), not the state machine. Steaming stays until the steam rocker goes off. Idle = time since the latest rocker edge or state entry. A remote Standby request is accepted in Heating, Ready, Cooldown, SteamHeat and Steaming. SelfTest lasts L-11's window: a rise above L-11 with the heater off reports F04; a sanity failure reports F09; the boiler/bead TC agreement check waits for P3 (offset unknown). Open questions and alternatives: `docs/machine/decisions-queue.md`.
 
 **Every state → `Fault`** on any §5.2 fault condition (not drawn, for readability). In `Fault`: heater SSR off, pump at 0, solenoid released after L-20 (D-083), status LEDs show the fault code, and the reason is recorded.
 
 | State | Heater | Pump | Solenoid | Notes |
 |---|---|---|---|---|
 | Standby | off | 0 | released | Electronics awake, Wi-Fi up, ≈ 1–3 W |
-| SelfTest | off | 0 | released | Sensor sanity, TC agreement, no unexplained heating (stuck SSR), boiler fill check before a remote wake |
+| SelfTest | off | 0 | released | Sensor sanity, no unexplained heating over L-11's window (stuck SSR → F04), boiler fill check before a remote wake (P1.12). TC agreement deferred to P3 (D-086) |
 | Heating / Ready | PID (brew) | 0 | released | |
 | Brewing | PID + feed-forward | profile | **energized** | Profile engine active |
 | HotWater | PID | low flow | released | Knob must be open; pressure rise → stop |
@@ -1174,6 +1182,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-083 | **Safety supervisor rules** (owner decision, 2026-12-13; [record](docs/decisions/D-083.md)): a pressure reading invalid for 100 ms stops the pump and latches F11 (L-25); clearing a fault needs the brew rocker switched off → on after it latched, then held 3 s; in a fault the pump stops at once and the solenoid releases after L-20; the supervisor's gate also enforces L-06. Faults are not kept across a power cycle (a deliberate local action; SelfTest re-checks); a watchdog reset latches F10 at boot | §5.1 invariant 6 "brew rocker held 3 s" (refined) |
 | D-084 | **Ready notification** (owner decision, 2026-12-13): when the machine reaches Ready the ESP32-C3 notifies the owner, so a forgotten preheat is noticed; auto-off (L-19) still ends it after 45 min. Home network only, no cloud service (§2 out of scope). The same channel carries the D-062 stuck-SSR alert. The channel is chosen before P7 from: Home Assistant (local), Matter / HomeKit, self-hosted ntfy, tablet chime | — |
 | D-085 | **Boiler fill management** (owner decision, 2026-12-13; [record](docs/decisions/D-085.md)): with the solenoid closed the boiler is a sealed volume, so the pump (≈ 0.3 mL/rev, counted by the tacho) and the boiler-side pressure sensor measure any void: pump slowly until the pressure rises; the volume pumped first is the water that was missing. Used before every shot (the profile starts on a full boiler), as top-ups during Active idle, and as the D-041 wake check; the mL topped up per hour is logged as a leak-rate trend. Speeds, thresholds and the top-up interval are tuned in P5; L-01, L-02 and L-13 apply unchanged | — |
+| D-086 | **State machine refinements** (**provisional, owner review pending**, 2026-12-14; [record](docs/decisions/D-086.md)): hot water reachable from SteamHeat / Steaming by the brew rocker and left by either rocker; Cooldown → Heating below the brew band, → SteamHeat on the steam rocker; auto-off (L-19) also in SteamHeat and Steaming; brew rocker acts on an off → on edge; SelfTest runs for L-11's window, F04 on a rise, F09 on sanity failure, TC agreement deferred to P3. Details §3.6 | §3.6 transitions and SelfTest row (refined) |
 | D-079 | **Link UART configuration** (owner decision, 2026-12-13; [record](docs/decisions/D-079.md)): 8N1; 115200 for bring-up, 1 Mbaud after the P2.7 error-injection test; both chips on crystal clocks (Blackpill HSE, V-20); ESP32-C3 on UART1 away from the GPIO20/21 boot-log pins; OTA reflashing switches to 8E1 at a low rate with retries (AN2606); no hardware flow control | — |
 | D-077 | **Units and hardware boundaries** (owner decision, 2026-12-13; [record](docs/decisions/D-077.md)): canonical units live in `crates/units` (types and arithmetic only); each sensor's raw → physical conversion is one pure function in that sensor's crate and its boundary returns units; boundary traits (`Thermocouple`, `PressureSensor`, `Tacho`, `PumpSpeed`) in `crates/drivers/io`, plain I/O as typed `embedded-hal` pin wrappers (`HeaterSsr`, `Solenoid`, `Rocker`, `StatusLed`); readings and differences are separate types, absolute pressure only inside the saturation function | §4.1 trait list (`PressureAdc`, `HeaterOutput`, `Relay`) |
 | D-078 | **Plant model is `no_std`** (owner decision, 2026-12-13; [record](docs/decisions/D-078.md)): `crates/model` uses `core` + `libm`, so the same model runs on the host and on the Blackpill in `sim` builds (P2.3); it never ships in a production build, checked in CI | §3.5 "`crates/model`: `std`, must never ship in firmware" |
@@ -1276,6 +1285,7 @@ Each fact has exactly one owner. Everything else links to it.
 | Decision rationale (long form) | `docs/decisions/D-###.md` |
 | Control design: models, tuning, constants rationale | `docs/machine/control-design.md` |
 | Machine build log, bugs, procedures | `docs/machine/technical-reference.md` |
+| Design choices awaiting owner review (provisional decisions, open questions) | `docs/machine/decisions-queue.md` |
 | Electrical design (mains + LV), wiring rules | `docs/machine/electrical.md` + `hardware/schematics/` (from P5.1) |
 | Plumbing design, fittings, materials | `docs/machine/plumbing.md` (from P4.12); until then §3.2 and the thread register in `docs/reference/parts.md` |
 | Pin assignments (only when wired) | `docs/machine/pinout.md` (from P2.1) |
@@ -1326,6 +1336,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.31.0 | 2026-12-14 | D-086 (provisional, owner review pending): §3.6 state machine refinements from the P1.4 plan (hot-water entry and exit, Cooldown exits, auto-off in steam states, brew-rocker edge, SelfTest checks). Review items in `docs/machine/decisions-queue.md`. |
 | 1.30.0 | 2026-12-13 | Owner feature requests: D-084 Ready notification (channel to be decided before P7; shares the D-062 alert channel), D-085 boiler fill management (fill check before every shot, top-ups during long preheats, leak-rate log). Scope rows, P1.12, P5.16, P7.10; V-24 (heat-up expansion against the check valve) with a P3.2 baseline. |
 | 1.29.2 | 2026-12-13 | Owner tidy-up: §9 split into Open and Closed, each in V-number order (rows unchanged); §8.2 renamed "Parts: status" with a status on every row; V-20 closed (WeAct V3.1 schematic: SJK 25.000 = 25 MHz HSE, TSS3643 = 32.768 kHz LSE); V-22 closed by a reservoir reading in P3.3 (stock tank, expected at room temperature). Current status. |
 | 1.29.1 | 2026-12-13 | §15 collapsed and the P0.1 reorganization report retired (both in git at `roadmap-v1.29.0`); V-23 carries its open image-licensing item. §3.7, §14 and P0.1 updated. |

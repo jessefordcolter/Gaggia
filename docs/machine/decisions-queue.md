@@ -1,0 +1,81 @@
+# Decisions queue (owner review pending)
+
+Design choices made without the owner, waiting for review. Each entry: what was chosen, the options, why, and what changes if the owner reverses it. An entry leaves this file when the owner accepts or reverses it; the result goes into `ROADMAP.md` (§0.2).
+
+Session 2026-12-14 (unattended P1.4 run). Q1–Q12 are the P1.4 plan questions, accepted "as recommended" provisionally as [D-086](../decisions/D-086.md).
+
+---
+
+## P1.4 plan (D-086, provisional)
+
+### Q1. Hot water reachable from SteamHeat and Steaming
+- **Chosen:** brew rocker on in SteamHeat or Steaming → HotWater. Ready → HotWater kept for both rockers coming on in the same sample.
+- **Options:** (a) as chosen; (b) only Ready → HotWater as drawn (unreachable in practice: brew first starts a shot, steam first goes to SteamHeat); (c) a short window in Ready during which a second rocker turns a starting shot into hot water.
+- **Why:** matches the stock machine (states 5/6 → 7, D-073); no timing window to tune.
+- **If reversed:** (c) needs a window constant and a "shot cancelled" path in Brewing; transition tests change.
+
+### Q2. Leaving HotWater
+- **Chosen:** brew rocker off → SteamHeat (steam still on); steam rocker off → Ready, with no shot (no brew edge).
+- **Options:** (a) as chosen; (b) either rocker off → Ready as drawn (then Ready with steam on goes to SteamHeat next step anyway).
+- **Why:** each rocker means one thing; (b) reaches the same place one step later via Ready.
+- **If reversed:** one transition target changes; one test.
+
+### Q3. Brew rocker acts on an off → on edge
+- **Chosen:** a shot starts only on a brew off → on edge in Ready. The first sample after boot only sets the starting position. Steam rocker is a level.
+- **Options:** (a) as chosen; (b) level, as §3.6 reads.
+- **Why:** clearing a fault (invariant 6, D-083) ends with the brew rocker on; with (b) the shot would start as soon as Ready came. Same after a target-reached or timed-out shot.
+- **If reversed:** unsafe-feeling behaviour (pump starts on its own after a clear). Not recommended.
+
+### Q4. SelfTest checks and duration
+- **Chosen:** SelfTest lasts `SELF_TEST_WINDOW` = L-11's window (20 s). A boiler rise above L-11's 2 °C with the heater commanded off reports **F04**. Sanity failures report **F09**: boiler TC outside a plausible span, or no valid pressure reading by the end of the window. TC agreement (boiler vs bead) deferred to P3.
+- **Plausible span (new constants, not limits):** 0 °C to 165 °C (L-07). Below 0 °C a MAX6675 type-K reading in a kitchen means a wiring or cold-junction fault; above L-07 is F01 anyway.
+- **Options:** (a) as chosen; (b) instant checks only and rely on the P1.9 L-11 detector running in every state; (c) a shorter window with a scaled threshold.
+- **Why:** §3.6 names the stuck-SSR check; at boot the heater has been off since reset, so this is the earliest a stuck SSR can be seen. 20 s against a warm-up of minutes.
+- **If reversed:** (b) removes the window and the F04 report from SelfTest; boots 20 s faster.
+
+### Q5. Brewing sub-states
+- **Chosen:** the state machine owns Running → Ending (pump stop, L-20, solenoid release). Pre-infusion and extraction phases belong to the profile engine (P1.7). The D-085 fill check before a shot becomes a sub-state in P1.12.
+- **Options:** (a) as chosen; (b) PreInfusion/Extraction as states here.
+- **Why:** phase exits are profile-defined (time, volume, weight, pressure); duplicating them here couples the two.
+- **If reversed:** the state machine would need profile data.
+
+### Q6. Steaming stays until the steam rocker goes off
+- **Chosen:** no Steaming → SteamHeat when pressure drops.
+- **Options:** (a) as chosen; (b) fall back with hysteresis (stock lamp behaviour).
+- **Why:** the steam LED would flicker while steaming; the steam controller keeps heating either way.
+- **If reversed:** add a transition with a hysteresis constant.
+
+### Q7. Cooldown below the brew band → Heating
+- **Chosen:** Cooldown → Heating when the brew temperature is below the band; → Ready when in band.
+- **Why:** a short steam session from cold would otherwise end in Ready while cold, or stay in Cooldown.
+- **If reversed:** Cooldown waits for the band; heating from below still happens (PID) but the LEDs and state say Cooldown.
+
+### Q8. Steam rocker on in Cooldown → SteamHeat
+- **Chosen:** yes. **Why:** otherwise steam on during Cooldown would be ignored until Ready. **If reversed:** one transition removed.
+
+### Q9. Brew rocker in Heating, steam rocker during a shot
+- **Chosen:** both ignored. A brew edge in Heating does nothing (no flush); steam on during a shot is acted on when the shot ends (steam is a level).
+- **Options:** flush in Heating as stock does (pump runs during heat-up).
+- **If reversed:** Heating gets a flush sub-state like Cooldown's.
+
+### Q10. Idle, Standby request, auto-off in steam, wake
+- **Idle:** time since the latest rocker edge or entry into the current state. Remote requests do not count (a phone polling `Ping` must not keep the machine awake).
+- **Remote Standby:** accepted in Heating, Ready, Cooldown, SteamHeat, Steaming (the plan said Heating/Ready/Cooldown; steam states added for consistency with auto-off there). Refused `NotInThisState` in SelfTest, Brewing, HotWater, Standby; `FaultLatched` in Fault.
+- **Auto-off in SteamHeat / Steaming:** added (L-19 unchanged). **Why:** a steam rocker left on would hold 155 °C indefinitely.
+- **Wake:** a remote `Wake` or an edge on either rocker in Standby. `Wake` elsewhere: `NotInThisState` (`FaultLatched` in Fault).
+- **If reversed:** idle counting remote requests needs a list of which ones count.
+
+### Q11. HotWater pressure stop and steam injection
+- **Chosen:** controller behaviour (P1.6, P1.8) through the demand. HotWater grants the flow permit; SteamHeat / Steaming grant none in P1.4.
+- **Consequence:** steam water injection (L-16) needs the flow permit in the steam states when P1.8 lands; that is a P1.8 change to `permit()`.
+
+### Q12. Status LED timing
+- **Chosen:** Standby power LED 1 s on / 1 s off. Fault: all three, 300 ms on / 300 ms off per count, then 2 s dark, repeat. F04: 100 ms on / 100 ms off. Brew LED: Ready, and Brewing while in band. Steam LED: Steaming, and HotWater while steam pressure is reached. Power LED: every state but Standby and Fault. Fault pattern timed from entry into Fault.
+- **Why:** a count at 300 ms is readable up to 11; 2 s pause separates repeats.
+- **If reversed:** constants only.
+
+---
+
+## Further choices made during implementation
+
+(Added as they come up.)
