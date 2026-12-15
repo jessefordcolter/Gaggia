@@ -145,3 +145,36 @@ Session 2026-12-14 (unattended P1.4 run). Q1–Q12 are the P1.4 plan questions, 
 ### S3. What the two scenarios assert today
 - **Cold warm-up:** heater off until SelfTest passes (invariant 3), heating happens, Ready within 60–300 s on the placeholder set (99.9 s observed), no fault, no pumping, solenoid released.
 - **Single shot:** rocker on → Brewing, pump and solenoid on, the boiler cools; rocker off → pump 0 in the same step, solenoid released exactly L-20 later, Ready, no fault.
+
+---
+
+## Gap analysis: §3.6 vs the supervisor (P1.3) vs the state machine (P1.4)
+
+Analysis only (2026-12-14); nothing below is changed in code or the roadmap. Ordered by how much each matters.
+
+### G1. Hot water into a closed steam knob ends in an F06 latch (high)
+§3.6 HotWater: "Knob must be open; pressure rise → stop". The state machine grants flow with the solenoid released, so the pump feeds a boiler sealed by the closed knob. Nothing stops it below L-02, so the pressure climbs to 10.8 bar and F06 latches: safe, but a fault for an ordinary mistake. P1.6 must stop the pump at a non-latching threshold well below L-02 (value to decide; not a limit today). **Owner decision:** the threshold, and whether it lives in the controller (demand) or as a state machine exit (HotWater → Ready). Ties to V-10 (stock hot-water behaviour) and V-24 (sealed-boiler pressure).
+
+### G2. Steam water injection has no flow permit (high, blocks P1.8)
+§3.6 says SteamHeat / Steaming pump "injection only", but the state machine grants no flow there (Q11), so the supervisor will stop any injection. P1.8 must add flow to those states' permit, and the supervisor then bounds it only by L-01, L-24 and L-02. L-16 (80 mL budget) and L-17 (hydraulic lock) live in the steam controller, not the supervisor. **Question:** should L-16 also be enforced in the supervisor (like L-06 after D-083), so a steam-controller bug can't overfill the boiler?
+
+### G3. `reported` means "present now" in the supervisor, "happened this step" from the self-test (medium)
+The supervisor's `Inputs::reported` is documented as conditions present now; clearing needs none present. The self-test reports F09/F04 for one step only, so they are never "present" afterwards and clear on the rocker sequence alone. That's intended (SelfTest re-checks after the clear), but it's a second meaning for one field. When the P1.9 L-11 detector lands it will report F04 as a present condition; the self-test's one-step F04 and the detector's continuous F04 must agree. **Proposal:** document both meanings on the field, or give the self-test its own one-shot field.
+
+### G4. Pressure validity is judged in two places (medium)
+The supervisor decides validity from `Readings::pressure` (None or non-finite). The state machine's self-test takes a separate `pressure_valid: bool` from the runner. If the runner derives the bool differently (for example, forgets NaN), the two disagree. **Proposal:** the runner sets `pressure_valid` from the same rule (a shared helper in `control::safety`), or the state machine reads `Option<Bar>` and applies the supervisor's rule.
+
+### G5. The state machine learns of a fault one step late (low, by design)
+It enters Fault the step after the supervisor latches; outputs are cut in the latching step by the gate, and the LEDs use `shown_fault` directly. Only telemetry shows the old state for one step (10 ms). Recorded so nobody "fixes" it by having the state machine gate outputs.
+
+### G6. Fill check and the L-15 timer (low, P1.12)
+D-085 puts a fill check before every shot. If it runs inside Brewing, L-15 counts it; if before, the shot start (and `ShotStarted`) moves. **Owner decision at P1.12:** L-15 measured from the rocker edge or from the end of the fill check.
+
+### G7. Fault never times out to Standby (low)
+L-19 doesn't apply in Fault: a latched fault blinks until the owner acts or switches off. Heater, pump and solenoid are already off, so it's safe; only the LEDs and the electronics stay on. **Owner decision:** is that the wanted behaviour for a fault while away (P7 notifications cover F04)?
+
+### G8. Self-test pressure check is "valid", not "plausible" (low)
+SelfTest fails only on an invalid pressure reading. A sensor stuck at a valid-looking value (for example 3 bar on a cold, vented boiler) passes. A cold boiler can hold pressure (check valve, V-24), so "near 0 bar" can't be required without the P3.2 baseline. **Revisit after P3.2.**
+
+### G9. Cooldown flush and brewing share the L-20 sequence but not a pressure ceiling (low)
+A flush grants flow and solenoid like a shot; the pressure limit comes from whatever demand the controllers send. With no portafilter the pressure stays near 0; with a blind basket it's a shot without L-15. **Question:** should a flush have its own timeout (L-15 or shorter)?
