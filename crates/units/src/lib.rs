@@ -94,5 +94,8 @@
 mod quantity;
 mod time;
 
-pub use quantity::{Bar, BarDelta, Celsius, CelsiusDelta, Grams, Millilitres, MlPerSec, Rpm};
+pub use quantity::{
+    Bar, BarDelta, Celsius, CelsiusDelta, Grams, JoulesPerKelvin, Millilitres, MlPerSec, Rpm,
+    Watts, WattsPerKelvin,
+};
 pub use time::{Instant, Millis};

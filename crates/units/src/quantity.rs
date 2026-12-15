@@ -167,6 +167,27 @@ quantity!(
 );
 linear!(Rpm);
 
+quantity!(
+    /// A power, W (heater output, heat loss).
+    Watts,
+    "W"
+);
+linear!(Watts);
+
+quantity!(
+    /// A heat capacity, J/K (energy to warm a body by 1 °C).
+    JoulesPerKelvin,
+    "J/K"
+);
+linear!(JoulesPerKelvin);
+
+quantity!(
+    /// A thermal conductance, W/K (heat flow per °C of difference).
+    WattsPerKelvin,
+    "W/K"
+);
+linear!(WattsPerKelvin);
+
 /// A flow kept up for a duration is a volume.
 impl Mul<Millis> for MlPerSec {
     type Output = Millilitres;
