@@ -9,7 +9,7 @@ use units::{Bar, Celsius, CelsiusDelta, MlPerSec, Rpm, Watts};
 
 /// Brew setpoint at the boiler TC. Replaced by the P1.5 setpoint, which is
 /// at the puck (D-035).
-pub const SETPOINT: Celsius = Celsius::new(93.0);
+const SETPOINT: Celsius = Celsius::new(93.0);
 
 /// Half-width of the brew band. Replaced by P1.5's band.
 const BAND: CelsiusDelta = CelsiusDelta::new(1.0);

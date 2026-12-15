@@ -187,11 +187,6 @@ impl Sim {
         }
         None
     }
-
-    /// The model, for checks on temperatures the sensors don't see.
-    pub fn boiler(&self) -> &Boiler {
-        &self.boiler
-    }
 }
 
 #[cfg(test)]
