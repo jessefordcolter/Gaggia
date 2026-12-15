@@ -405,11 +405,12 @@ Gaggia/                         ← git repository root
 │   ├── console/                ← bench console: Mac browser over RTT, logs to CSV (D-075) · planned, P2.6
 │   ├── plot/                   ← plotting scripts · planned, when first needed
 │   ├── check_decisions.py      ← §13 ↔ docs/decisions/ check (CI)
+│   ├── check_limits.py         ← §5.2 ↔ crates/control/src/limits.rs check (CI)
 │   ├── crc_hd.py               ← CRC Hamming distance by data-word length (D-080)
 │   └── pump_slip.py            ← FG304 slip model from the datasheet curves (V-19)
 ├── docs/
 │   ├── decisions/              ← D-### records
-│   ├── machine/                ← control design, technical reference; planned: pinout (P2.1), plumbing (P4.12), electrical (P5.1), commissioning (P5.4)
+│   ├── machine/                ← control design, technical reference, decisions queue (owner review); planned: pinout (P2.1), plumbing (P4.12), electrical (P5.1), commissioning (P5.4)
 │   ├── scale/                  ← GaggiaScale technical reference + user guide
 │   └── reference/              ← bench equipment, parts, orders, stock Gaggia wiring
 ├── hardware/

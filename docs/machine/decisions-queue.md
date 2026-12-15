@@ -234,3 +234,27 @@ D-076 chose a blink count because "ten faults fit a count"; there are now eleven
 - `clippy::doc_markdown`: catches unbackticked identifiers in docs.
 - `clippy::match_same_arms`, `clippy::redundant_else`, `clippy::needless_pass_by_value`: readability.
 - `unused_qualifications`, `unreachable_pub` (rustc lints): tidier APIs.
+
+## P1.5 temperature controller (started 2026-12-14)
+
+### T1. Conditional-integration anti-windup
+- **Chosen:** the integral is not updated in a step where the output is saturated and the error pushes it further out.
+- **Options:** back-calculation (bleeds the integral at a tracking rate: one more gain to tune); clamping the integral alone to 0–1 (still winds up to 1 during warm-up and overshoots).
+- **Trade-off:** a step that would cross into saturation is rejected whole, so the integral can sit a little below the edge. Harmless at 10 ms steps.
+
+### T2. Derivative on the measurement, unfiltered
+- **Chosen:** D acts on the boiler reading, not the error, so a setpoint change gives no kick. No filter yet: the MAX6675's 0.25 °C steps will make the D term jumpy at a 10 ms step.
+- **Needs:** a derivative filter time constant, or a slower PID rate (for example one update per 1 s SSR window). Decide with the P3 noise data; queued, not guessed.
+
+### T3. Duty taken once per 1 s window
+- **Chosen:** the time-proportional output takes the duty at each window's start and puts all on-time at the start of the window.
+- **Options:** spread the half-cycles evenly over the window (smoother current draw, same heat); take the duty every step (reacts faster, but changes the on-time mid-window).
+
+### T4. Feed-forward from estimated flow, whenever water flows
+- **Chosen:** flow × c_water × (target − inlet) ÷ heater power, active whenever `flow` > 0 (shots, flushes, hot water).
+- **Spec says** "at shot start, scaled by flow" (D-036, heater feed-forward at shot start). Continuous feed-forward from the flow estimate covers the start and keeps covering the load. **Owner:** OK, or limit it to the first seconds of a shot?
+
+### T5. Still open for P1.5
+- The brew band behind `BrewTemp` (InBand / Below / Above) for Ready and L-22 (brew lockout after steam) is not in the spec: its width is a decision (the sim stand-in uses ±1 °C).
+- The time-proportional output isn't wired into the sim yet; the sim still uses the on/off stand-in.
+- No gains until the model is fitted (P3.4), so no closed-loop overshoot test yet.

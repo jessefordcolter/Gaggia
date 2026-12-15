@@ -127,3 +127,22 @@ Re-derive with the same logs if the boiler, element, insulation or TC mounting c
 ### Physical constants
 
 - Water's volumetric heat capacity, 4.18 J/(mL·K) (specific heat × density, CRC Handbook). Varies under 1 % from 20 to 95 °C.
+
+---
+
+## Temperature controller (P1.5)
+
+**Status:** structure implemented 2026-12-14 (`crates/control/src/temperature/`); **no gains or offsets yet**. Model, anti-windup and output scheme are in the module docs.
+
+### Parameters and how to derive them
+
+| Parameter | Unit | Derived from |
+|---|---|---|
+| `kp`, `ki`, `kd` | duty/°C, duty/(°C·s), duty/(°C/s) | Tuned on `crates/model` once P3.4 has fitted it, against the P1 go/no-go (overshoot ≤ 1.0 °C, puck ±0.5 °C through a 30 s shot); refined on the machine in P5 |
+| `heater_power` | W | Measured at the heater in P3.3 (Fluke, V × A at mains voltage); the same value drives the model |
+| `puck_offset` | °C | Boiler TC minus basket-probe temperature at steady state, P3.4 (stock puck offset), then P5 |
+
+### Fixed by the spec, not tuned
+
+- **Window 1 s, 120 half-cycles** (P1.5): 60 Hz mains, from the machine's 120 V / 60 Hz rating. Re-derive for 50 Hz mains (100 half-cycles).
+- **Water's volumetric heat capacity**, 4.18 J/(mL·K), for the feed-forward: same physical constant as the boiler model.

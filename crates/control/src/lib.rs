@@ -10,6 +10,8 @@
 //! - [`state`]: the machine state machine (P1.4, §3.6, D-086 state machine refinements): supplies the
 //!   supervisor's permits, ends shots (L-15 shot timeout), auto-off (L-19), the status
 //!   LEDs (D-076 three red status LEDs) and the self-test (F09 self-test failure).
+//! - [`temperature`]: the temperature controller (P1.5): PID, shot
+//!   feed-forward, puck offset, time-proportional SSR output.
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -17,3 +19,4 @@
 pub mod limits;
 pub mod safety;
 pub mod state;
+pub mod temperature;
