@@ -76,4 +76,14 @@ mod tests {
         assert_eq!(both.without(a), b);
         assert!(FaultSet::EMPTY.is_empty() && !both.is_empty());
     }
+
+    #[test]
+    fn a_fault_in_both_sets_stays_in_their_union() {
+        // An exclusive-or would cancel it: a fault both detected and
+        // reported in one step must still latch.
+        let a = FaultSet::of(FaultCode::TcOpen);
+        let both = a.union(FaultSet::of(FaultCode::OverPressure));
+        assert_eq!(a.union(a), a);
+        assert!(both.union(a).contains(FaultCode::TcOpen));
+    }
 }

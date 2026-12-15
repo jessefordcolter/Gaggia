@@ -575,3 +575,16 @@ fn leds_show_f04_over_any_other_fault_otherwise_the_first() {
     sup.step(at(20), &inputs);
     assert_eq!(sup.shown_fault(), Some(FaultCode::StuckSsr));
 }
+
+#[test]
+fn a_fault_both_detected_and_reported_in_one_step_still_latches() {
+    // The supervisor sees the open TC itself and a detector reports F03
+    // (TC open / short) in the same step: the two must not cancel.
+    let mut sup = Supervisor::new();
+    let mut inputs = brewing(at(0));
+    inputs.readings.boiler = None;
+    inputs.reported = FaultSet::of(FaultCode::TcOpen);
+    let step = sup.step(at(0), &inputs);
+    assert!(step.newly_latched.contains(FaultCode::TcOpen));
+    assert_safe(step);
+}
