@@ -4,7 +4,7 @@
 //! A limit joins this file with the code that enforces it, so nothing here
 //! is unused.
 
-use units::{Bar, Celsius, Millis, Rpm};
+use units::{Bar, Celsius, CelsiusDelta, Millis, Rpm};
 
 /// L-01: brew pressure ceiling. The pump may run only while the active
 /// pressure target or limit is at or below this (invariant 2).
@@ -22,10 +22,23 @@ pub const BOILER_TEMPERATURE_CAP: Celsius = Celsius::new(155.0);
 /// L-07: over-temperature fault (F01): boiler TC above this (D-063).
 pub const OVER_TEMPERATURE: Celsius = Celsius::new(165.0);
 
+/// L-11: stuck SSR (F04): with the SSR commanded off, a boiler rise above
+/// this…
+pub const STUCK_SSR_RISE: CelsiusDelta = CelsiusDelta::new(2.0);
+/// L-11: …within this window. SelfTest lasts exactly this long (D-086).
+pub const STUCK_SSR_WINDOW: Millis = Millis::from_millis(20_000);
+
 /// L-14: pump stall (F08): commanded at or above this speed…
 pub const STALL_MIN_COMMAND: Rpm = Rpm::new(300.0);
 /// L-14: …with no tacho edge for this long.
 pub const STALL_NO_EDGE: Millis = Millis::from_millis(1_000);
+
+/// L-15: shot timeout. The state machine ends the shot this long after it
+/// started.
+pub const SHOT_TIMEOUT: Millis = Millis::from_millis(120_000);
+
+/// L-19: auto-off. This long idle in an active state goes to Standby.
+pub const AUTO_OFF: Millis = Millis::from_millis(45 * 60 * 1_000);
 
 /// L-20: solenoid release delay after the pump stops. In a fault the pump
 /// stops at once and the solenoid releases after this (D-083).

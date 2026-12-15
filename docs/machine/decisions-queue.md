@@ -79,3 +79,30 @@ Session 2026-12-14 (unattended P1.4 run). Q1–Q12 are the P1.4 plan questions, 
 ## Further choices made during implementation
 
 (Added as they come up.)
+### I1. Wake while already awake is accepted
+- **Chosen:** a remote `Wake` in any awake state is `Accepted` with no effect; `Standby` in Standby likewise.
+- **Options:** refuse with `NotInThisState`.
+- **Why:** `proto` makes every request idempotent so the ESP32-C3 can resend on a lost reply; a refusal on the resend would look like a failure.
+- **If reversed:** two match arms in `StateMachine::request`; one test.
+
+### I2. Remote Standby refused during a Cooldown flush
+- **Chosen:** Cooldown accepts Standby (and auto-off applies) only with no flush running or ending.
+- **Why:** water is moving; Standby would cut the pump and the solenoid without the L-20 sequence.
+
+### I3. Request before rockers in one step
+- **Chosen:** in one step a latched fault wins, then a request that changes the state, then rockers and conditions. A request that changes nothing leaves the step to the rockers.
+- **If reversed:** only matters when a request and a rocker edge land in the same 10 ms step.
+
+### I4. State machine inputs are booleans from later controllers
+- **Chosen:** `brew_temp` (Below / InBand / Above, P1.5), `steam_ready` (P1.8), `shot_done` (P1.7) are inputs. The bands and thresholds are defined once, by their owners.
+- **Consequence:** until P1.5–P1.8 exist, the runner has nothing to feed these; P2.3 wiring waits for them or uses fixed values in sim.
+
+### I5. SelfTest needs a boiler reading at its first step
+- **Chosen:** the stuck-SSR rise is measured from the first valid boiler reading in SelfTest; a SelfTest that never sees a valid reading fails F09 at the end of the window (the supervisor has latched F03 long before).
+
+### I6. LED fault pattern timing
+- **Chosen:** the fault pattern is timed from entry into the Fault state. In the one step between the supervisor latching and the state machine entering Fault, the LEDs show the pattern's first instant (all on).
+- **Options:** pass the latch time in from the runner (an extra parameter for one step of difference).
+
+### I7. Shot event on a fault mid-shot
+- **Chosen:** a fault during a running shot emits `ShotEnded` (so the log closes the shot). No event if the shot was already ending.
