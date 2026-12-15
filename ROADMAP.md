@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.31.0** |
+| Version | **1.31.1** |
 | Status | Active |
 | Date | 2026-12-14 |
 | Owner | Jesse Smith |
@@ -431,7 +431,7 @@ This standard is taken from GaggiaScale (formerly `ble-scale`), the project's be
 
 - **Logic is hardware-free.** All decisions (control, estimation, safety, UI state) live in `no_std` crates with no HAL dependency, and are tested on the Mac. Hardware crates only *wire* the logic to peripherals.
 - **One interface per hardware boundary (D-077).** Example: GaggiaScale's `LoadCellAdc`, where swapping the HX711 for a NAU7802 means implementing one trait and nothing more. Boundaries with a conversion get a trait in `crates/drivers/io` that returns canonical units: `Thermocouple`, `PressureSensor`, `Tacho`, `PumpSpeed`. Plain digital I/O uses `embedded-hal` pins in distinct wrapper types, so one can't be wired in place of another: `HeaterSsr`, `Solenoid`, `Rocker`, `StatusLed`.
-- **One canonical unit per quantity, converted in exactly one place (D-077).** Canonical units: **°C, bar (gauge), mL, mL/s, g, ms, rpm**, as newtypes in `crates/units` (`Celsius`, `Bar`, `Millilitres`, …), so mixing them is a compile error. A new unit is added to this list when code first uses it. The standard:
+- **One canonical unit per quantity, converted in exactly one place (D-077).** Canonical units: **°C, bar (gauge), mL, mL/s, g, ms, rpm, W, J/K, W/K** (the last three for the plant model, P1.10), as newtypes in `crates/units` (`Celsius`, `Bar`, `Millilitres`, …), so mixing them is a compile error. A new unit is added to this list when code first uses it. The standard:
   1. Every sensor's boundary returns canonical units or a typed error.
   2. Raw → physical is **one pure function in that sensor's crate**, citing its datasheet page and taking calibration as a parameter; only that crate calls it.
   3. A general-purpose bus part (ADS1015) returns its electrical value; the sensor crate (`xdb401`) converts.
@@ -1336,6 +1336,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.31.1 | 2026-12-14 | §4.1 canonical units: W, J/K, W/K added for the boiler model (P1.10), per D-077's "added when code first uses it". |
 | 1.31.0 | 2026-12-14 | D-086 (provisional, owner review pending): §3.6 state machine refinements from the P1.4 plan (hot-water entry and exit, Cooldown exits, auto-off in steam states, brew-rocker edge, SelfTest checks). Review items in `docs/machine/decisions-queue.md`. |
 | 1.30.0 | 2026-12-13 | Owner feature requests: D-084 Ready notification (channel to be decided before P7; shares the D-062 alert channel), D-085 boiler fill management (fill check before every shot, top-ups during long preheats, leak-rate log). Scope rows, P1.12, P5.16, P7.10; V-24 (heat-up expansion against the check valve) with a P3.2 baseline. |
 | 1.29.2 | 2026-12-13 | Owner tidy-up: §9 split into Open and Closed, each in V-number order (rows unchanged); §8.2 renamed "Parts: status" with a status on every row; V-20 closed (WeAct V3.1 schematic: SJK 25.000 = 25 MHz HSE, TSS3643 = 32.768 kHz LSE); V-22 closed by a reservoir reading in P3.3 (stock tank, expected at room temperature). Current status. |
