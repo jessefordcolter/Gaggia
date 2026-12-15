@@ -1,4 +1,4 @@
-//! Blackpill ↔ ESP32-C3 link protocol (D-011, `ROADMAP.md` §3.5).
+//! Blackpill ↔ ESP32-C3 link protocol (D-011 shared proto crate, `ROADMAP.md` §3.5).
 //!
 //! This crate is the owner of the message formats (§14). It is `no_std` and
 //! has no HAL, so both firmwares and the host tools share one definition.
@@ -11,7 +11,7 @@
 //!
 //! - **COBS** removes every `0x00` from the frame, so `0x00` only ever marks
 //!   the end of a frame and a receiver resyncs at the next one.
-//! - **CRC** (D-080): 16 bits, Koopman 0xD175 = poly 0xA2EB, init 0xFFFF,
+//! - **CRC** (D-080 link CRC): 16 bits, Koopman 0xD175 = poly 0xA2EB, init 0xFFFF,
 //!   no reflection, xorout 0x0000, check 0x9DB1, residue 0x0000. It covers
 //!   the version and the payload, and detects every error of up to 5 bits in
 //!   data words up to 93 bits (Hamming distance 6: every request, reply and

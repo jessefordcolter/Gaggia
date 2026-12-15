@@ -7,9 +7,9 @@
 //! - [`limits`]: the §5.2 limits this crate enforces, each citing its `L-##`.
 //! - [`safety`]: the safety supervisor (P1.3): fault latching and the output
 //!   gate that enforces invariants 1–6 (§5.1).
-//! - [`state`]: the machine state machine (P1.4, §3.6, D-086): supplies the
-//!   supervisor's permits, ends shots (L-15), auto-off (L-19), the status
-//!   LEDs (D-076) and the self-test (F09).
+//! - [`state`]: the machine state machine (P1.4, §3.6, D-086 state machine refinements): supplies the
+//!   supervisor's permits, ends shots (L-15 shot timeout), auto-off (L-19), the status
+//!   LEDs (D-076 three red status LEDs) and the self-test (F09 self-test failure).
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]

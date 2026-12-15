@@ -1,6 +1,6 @@
 //! Message types for the Blackpill ↔ ESP32-C3 link.
 //!
-//! The ESP32-C3 only **requests** (D-007). The Blackpill checks every request
+//! The ESP32-C3 only **requests** (D-007 Blackpill is the sole control and safety authority). The Blackpill checks every request
 //! against §5 and answers with a [`Reply`](FromMachine::Reply).
 //!
 //! Some requests are left out on purpose, so they cannot be sent or decoded:
@@ -43,7 +43,7 @@ pub struct ToMachine {
 pub enum Request {
     /// Link check; always accepted.
     Ping,
-    /// Leave Standby: self-test, then heat (D-041; fill check first).
+    /// Leave Standby: self-test, then heat (D-041 Standby / Active modes; fill check first).
     Wake,
     /// Go to Standby.
     Standby,
@@ -51,9 +51,9 @@ pub enum Request {
     SelectProfile(ProfileId),
     /// Brew temperature at the puck (D-035).
     SetBrewSetpoint(Celsius),
-    /// Steam boiler pressure target (L-05).
+    /// Steam boiler pressure target (L-05 steam pressure target).
     SetSteamPressure(Bar),
-    /// Latest GaggiaScale weight, forwarded from BLE (D-048). The Blackpill
+    /// Latest GaggiaScale weight, forwarded from BLE (D-048 scale via BLE to the ESP32-C3). The Blackpill
     /// time-stamps it on arrival; the scale's clock is never used.
     ScaleWeight(Grams),
 }
@@ -125,31 +125,31 @@ pub enum MachineState {
     Fault,
 }
 
-/// Fault codes (§5.3). The number is the status-LED blink count (D-076).
+/// Fault codes (§5.3). The number is the status-LED blink count (D-076 three red status LEDs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum FaultCode {
-    /// L-07.
+    /// L-07 (over-temperature fault).
     OverTemperature = 1,
-    /// L-09.
+    /// L-09 (TC implausible).
     TcImplausible = 2,
-    /// L-10.
+    /// L-10 (boiler TC open).
     TcOpen = 3,
-    /// L-11.
+    /// L-11 (stuck SSR).
     StuckSsr = 4,
-    /// L-12: check the fuse.
+    /// L-12 (heater not heating): check the fuse.
     HeaterNotHeating = 5,
-    /// L-02.
+    /// L-02 (over-pressure fault).
     OverPressure = 6,
-    /// L-13.
+    /// L-13 (dry run).
     DryRun = 7,
-    /// L-14.
+    /// L-14 (pump stall).
     PumpStall = 8,
     /// Self-test failed.
     SelfTest = 9,
     /// Watchdog reset seen, settings CRC fail, …
     Internal = 10,
-    /// L-25: pressure reading invalid (D-083).
+    /// L-25: pressure reading invalid (D-083 safety supervisor rules).
     PressureSensor = 11,
 }
 
@@ -179,13 +179,13 @@ pub struct Telemetry {
     pub state: MachineState,
     /// The latched fault, if any.
     pub fault: Option<FaultCode>,
-    /// Boiler TC; `None` when the reading is invalid (L-10).
+    /// Boiler TC; `None` when the reading is invalid (L-10 boiler TC open).
     pub boiler: Option<Celsius>,
-    /// Bead TC (measurement only, D-060); `None` when absent or invalid.
+    /// Bead TC (measurement only, D-060 one boiler thermocouple); `None` when absent or invalid.
     pub bead: Option<Celsius>,
     /// Boiler-side pressure; `None` when the reading is invalid.
     pub pressure: Option<Bar>,
-    /// Estimated pump flow (D-034).
+    /// Estimated pump flow (D-034 flow from the tacho with a slip table).
     pub flow: MlPerSec,
 }
 
@@ -196,7 +196,7 @@ pub enum Event {
     FaultLatched(FaultCode),
     /// The brew rocker started a shot.
     ShotStarted,
-    /// The shot ended (rocker, target or L-15 timeout).
+    /// The shot ended (rocker, target or L-15 shot timeout timeout).
     ShotEnded,
 }
 
@@ -314,7 +314,7 @@ mod tests {
 
     #[test]
     fn fault_numbers_match_the_fault_table() {
-        // §5.3: F01..F11, and the blink count (D-076).
+        // §5.3: F01 (over-temperature)..F11 (pressure sensor fault), and the blink count (D-076 three red status LEDs).
         assert_eq!(FaultCode::OverTemperature as u8, 1);
         assert_eq!(FaultCode::StuckSsr as u8, 4);
         assert_eq!(FaultCode::OverPressure as u8, 6);
@@ -327,7 +327,7 @@ mod tests {
 
     /// Longest data word (version byte + payload) with Hamming distance 6
     /// under the link CRC: 93 bits, from `tools/crc_hd.py 0xA2EB --max 6`
-    /// (D-080). Re-derive it if the CRC changes.
+    /// (D-080 link CRC). Re-derive it if the CRC changes.
     const HD6_MAX_DATA_BITS: usize = 93;
 
     /// Data-word length of a message, in bits, as the CRC sees it.
@@ -337,7 +337,7 @@ mod tests {
         (1 + payload.len()) * 8
     }
 
-    /// Requests, replies and events keep HD 6 (D-080): a message that grows
+    /// Requests, replies and events keep HD 6 (D-080 link CRC): a message that grows
     /// past 93 bits silently drops to HD 4. Telemetry is allowed HD 4.
     #[test]
     fn requests_replies_and_events_stay_within_the_hd6_length() {
@@ -366,7 +366,7 @@ mod tests {
         let mut out = [0u8; MAX_WIRE];
         let n = encode(&msg, &mut out).expect("fits");
         // Body: version 01 · seq 01 · variant 04 (SetBrewSetpoint) ·
-        // 93.0 f32 LE 00 00 BA 42 · CRC 0xC536 LE 36 C5 (D-080; computed
+        // 93.0 f32 LE 00 00 BA 42 · CRC 0xC536 LE 36 C5 (D-080 link CRC; computed
         // independently). COBS blocks: 04|01 01 04, 01, 05|BA 42 36 C5; then 00.
         assert_eq!(
             &out[..n],

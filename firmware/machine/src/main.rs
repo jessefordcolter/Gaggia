@@ -10,7 +10,7 @@ async fn main(_spawner: Spawner) {
     let _p = embassy_stm32::init(Default::default());
     defmt::info!("machine: boot");
 
-    // Skeleton until P2.3 adds tasks: park main without busy-spinning, so the
+    // Skeleton until P2.3 (machine firmware runner) adds tasks: park main without busy-spinning, so the
     // executor can sleep the core (WFE) instead of burning cycles.
     core::future::pending::<()>().await;
 }

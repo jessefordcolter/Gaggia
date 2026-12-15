@@ -1,4 +1,4 @@
-//! Machine state machine (P1.4): `ROADMAP.md` §3.6 as refined by D-086
+//! Machine state machine (P1.4): `ROADMAP.md` §3.6 as refined by D-086 (state machine refinements)
 //! (provisional).
 //!
 //! # How it is used
@@ -10,7 +10,7 @@
 //! 2. the supervisor's step gets `out.permit` and `out.reported`.
 //!
 //! The state machine only says what the state *allows* ([`Permit`]). The
-//! supervisor stays the only builder of an actuator command (D-007), so a
+//! supervisor stays the only builder of an actuator command (D-007 Blackpill is the sole control and safety authority), so a
 //! wrong state here can never get past invariants 1–6.
 //!
 //! The state machine sees a fault one step after the supervisor latched it.
@@ -20,7 +20,7 @@
 //! # Rockers
 //!
 //! The brew rocker acts on an off → on edge, the steam rocker as a level
-//! (D-086): brewing is an action, steam is a mode. A rocker already on at
+//! (D-086 state machine refinements): brewing is an action, steam is a mode. A rocker already on at
 //! boot, or left on after a fault was cleared, is not an edge.
 
 use proto::{Event, FaultCode, MachineState, Outcome, RefusalReason};
@@ -38,14 +38,14 @@ mod tests;
 
 pub use leds::Leds;
 
-/// SelfTest sanity span for the boiler TC (D-086, provisional). Below 0 °C
+/// SelfTest sanity span for the boiler TC (D-086 state machine refinements, provisional). Below 0 °C
 /// a type-K reading in a kitchen is a wiring or cold-junction fault; the
-/// top is L-07, above which F01 latches anyway. Not a §5.2 limit: a
+/// top is L-07 (over-temperature fault), above which F01 (over-temperature) latches anyway. Not a §5.2 limit: a
 /// plausibility bound, re-derived if the TC or the amplifier changes.
 const PLAUSIBLE_BOILER_MIN: Celsius = Celsius::new(0.0);
 
 /// Where the brew temperature stands against its band. The temperature
-/// controller (P1.5) owns the setpoint and the band (L-22 included), so
+/// controller (P1.5 temperature controller) owns the setpoint and the band (L-22 brew lockout after steam included), so
 /// this crate never defines them twice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrewTemp {
@@ -53,11 +53,11 @@ pub enum BrewTemp {
     Below,
     /// In the band: ready to brew.
     InBand,
-    /// Above the band (after steam): brewing blocked (L-22).
+    /// Above the band (after steam): brewing blocked (L-22 brew lockout after steam).
     Above,
 }
 
-/// The two link requests that change the state (§3.6, D-041). The runner
+/// The two link requests that change the state (§3.6, D-041 Standby / Active modes). The runner
 /// maps `proto::Request::Wake` and `::Standby` to these; every other
 /// request is not the state machine's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,21 +71,21 @@ pub enum Remote {
 /// Everything the state machine reads in one step.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Inputs {
-    /// Brew rocker on (debounced, P2.2).
+    /// Brew rocker on (debounced, P2.2 drivers with mock tests).
     pub brew_rocker: bool,
-    /// Steam rocker on (debounced, P2.2).
+    /// Steam rocker on (debounced, P2.2 drivers with mock tests).
     pub steam_rocker: bool,
-    /// Boiler TC; `None` when invalid (the supervisor latches F03 for it).
+    /// Boiler TC; `None` when invalid (the supervisor latches F03 TC open / short for it).
     pub boiler: Option<Celsius>,
     /// The pressure reading is valid this step.
     pub pressure_valid: bool,
     /// The supervisor has a fault latched.
     pub faulted: bool,
-    /// Brew temperature against its band (P1.5).
+    /// Brew temperature against its band (P1.5 temperature controller).
     pub brew_temp: BrewTemp,
-    /// Steam pressure reached (P1.8).
+    /// Steam pressure reached (P1.8 steam controller).
     pub steam_ready: bool,
-    /// The profile's target is reached (P1.7).
+    /// The profile's target is reached (P1.7 profile engine).
     pub shot_done: bool,
     /// A link request this step, if any.
     pub request: Option<Remote>,
@@ -105,13 +105,13 @@ pub struct Output {
     pub reply: Option<Outcome>,
 }
 
-/// Brewing: the shot runs, then ends with pump stop → L-20 → solenoid
-/// release (D-038).
+/// Brewing: the shot runs, then ends with pump stop → L-20 (solenoid release delay) → solenoid
+/// release (D-038 shot end sequence).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shot {
     /// Pump and solenoid allowed.
     Running,
-    /// The pump stopped at this time; the solenoid is held until L-20.
+    /// The pump stopped at this time; the solenoid is held until L-20 (solenoid release delay).
     Ending(Instant),
 }
 
@@ -123,7 +123,7 @@ pub enum Flush {
     Off,
     /// Pump and solenoid allowed.
     Running,
-    /// The pump stopped at this time; the solenoid is held until L-20.
+    /// The pump stopped at this time; the solenoid is held until L-20 (solenoid release delay).
     Ending(Instant),
 }
 
@@ -198,7 +198,7 @@ impl State {
             flow: true,
             solenoid: true,
         };
-        // Pump stopped, solenoid held until L-20 (D-038).
+        // Pump stopped, solenoid held until L-20 (D-038 shot end sequence).
         const ENDING: Permit = Permit {
             heat: true,
             flow: false,
@@ -232,8 +232,8 @@ impl State {
         }
     }
 
-    /// States that go to Standby after L-19 idle, and accept a remote
-    /// Standby request (D-086). Not while water is moving.
+    /// States that go to Standby after L-19 (auto-off) idle, and accept a remote
+    /// Standby request (D-086 state machine refinements). Not while water is moving.
     const fn may_sleep(self) -> bool {
         matches!(
             self,
@@ -246,7 +246,7 @@ impl State {
     }
 }
 
-/// Every transition the state machine may take: §3.6 with D-086. The tests
+/// Every transition the state machine may take: §3.6 with D-086 (state machine refinements). The tests
 /// check that each one has a test, and the state machine checks (in debug
 /// builds) that it never takes one that is not listed.
 pub const TRANSITIONS: &[(MachineState, MachineState)] = {
@@ -295,7 +295,7 @@ pub struct StateMachine {
     state: State,
     /// When the current state was entered.
     entered: Instant,
-    /// The latest rocker edge or state entry: idle (L-19) counts from here.
+    /// The latest rocker edge or state entry: idle (L-19 auto-off) counts from here.
     active: Instant,
     /// Rocker positions in the previous step; `None` before the first.
     rockers: Option<(bool, bool)>,
@@ -437,7 +437,7 @@ impl StateMachine {
                 started,
                 shot: Shot::Running,
             } => {
-                // L-15: the shot ends at the timeout at the latest.
+                // L-15 (shot timeout): the shot ends at the timeout at the latest.
                 if !inputs.brew_rocker || inputs.shot_done || now - started >= SHOT_TIMEOUT {
                     out.event = Some(Event::ShotEnded);
                     self.state = State::Brewing {
@@ -549,10 +549,10 @@ enum Check {
     Fail(FaultCode),
 }
 
-/// SelfTest checks (§3.6, D-086, provisional): heater off for L-11's
+/// SelfTest checks (§3.6, D-086 state machine refinements, provisional): heater off for L-11's
 /// window. A rise above L-11 is a stuck SSR (F04); a boiler reading outside
-/// the plausible span, or no valid pressure reading at the end, is F09. An
-/// invalid TC is left to the supervisor (F03).
+/// the plausible span, or no valid pressure reading at the end, is F09 (self-test failure). An
+/// invalid TC is left to the supervisor (F03 TC open / short).
 fn self_test(
     start: Option<Celsius>,
     boiler: Option<Celsius>,

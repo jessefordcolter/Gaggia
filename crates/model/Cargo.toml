@@ -3,7 +3,7 @@ name = "model"
 version = "0.1.0"
 edition = "2021"
 
-# Plant models (P1.10, D-078): no_std so the `sim` build can run them on the
+# Plant models (P1.10, D-078 plant model is no_std): no_std so the `sim` build can run them on the
 # Blackpill; never in a production build (§3.5).
 [dependencies]
 units = { version = "0.1.0", path = "../units" }

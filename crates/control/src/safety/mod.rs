@@ -24,14 +24,14 @@
 //! ```
 //!
 //! - There is no function that clears a fault. Clearing happens inside
-//!   `step`, only on the local brew rocker (invariant 6, D-083).
+//!   `step`, only on the local brew rocker (invariant 6, D-083 safety supervisor rules).
 //!
 //! # Deadlines
 //!
 //! Conditions are checked before the gate in the same step, so a fault cuts
-//! the heater and the pump in the step that latches it. Time windows (L-02,
-//! L-14, L-25) are measured from `now`, not counted in steps, so they hold
-//! whatever the loop period is. The solenoid releases L-20 after a fault.
+//! the heater and the pump in the step that latches it. Time windows (L-02 over-pressure fault,
+//! L-14 (pump stall), L-25 (pressure reading invalid)) are measured from `now`, not counted in steps, so they hold
+//! whatever the loop period is. The solenoid releases L-20 (solenoid release delay) after a fault.
 
 use core::cmp::Ordering;
 
@@ -67,7 +67,7 @@ pub struct Permit {
 /// What the controllers ask for this step.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Demand {
-    /// Heater SSR on for this step (the time-proportional window, P1.5).
+    /// Heater SSR on for this step (the time-proportional window, P1.5 temperature controller).
     pub heater: bool,
     /// Pump speed.
     pub pump: Rpm,
@@ -83,10 +83,10 @@ pub struct Demand {
 /// treats exactly like `None`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Readings {
-    /// Boiler TC; `None` when the MAX6675 reports it open (L-10).
+    /// Boiler TC; `None` when the MAX6675 reports it open (L-10 boiler TC open).
     pub boiler: Option<Celsius>,
     /// Boiler-side pressure; `None` on a read error or a signal outside the
-    /// XDB401's 0.5–4.5 V band (L-25).
+    /// XDB401's 0.5–4.5 V band (L-25 pressure reading invalid).
     pub pressure: Option<Bar>,
     /// Time of the latest FG304 tacho edge; `None` if none since boot.
     pub last_tacho_edge: Option<Instant>,
@@ -104,7 +104,7 @@ pub struct Inputs {
     /// Brew rocker on.
     pub brew_rocker: bool,
     /// Fault conditions present now, found outside the supervisor: the
-    /// detectors (P1.9), the self-test (P1.4) and the runner (P2.3).
+    /// detectors (P1.9 estimators / detectors), the self-test (P1.4 state machine) and the runner (P2.3 machine firmware runner).
     pub reported: FaultSet,
 }
 
@@ -131,7 +131,7 @@ impl Command {
         self.heater
     }
 
-    /// Pump speed, never above L-24.
+    /// Pump speed, never above L-24 (pump speed command cap).
     pub const fn pump(self) -> Rpm {
         self.pump
     }
@@ -161,13 +161,13 @@ pub struct Supervisor {
     first: Option<FaultCode>,
     /// The command of the previous step.
     last: Command,
-    /// Since when the pressure has been above L-02.
+    /// Since when the pressure has been above L-02 (over-pressure fault).
     over_pressure_since: Option<Instant>,
-    /// Since when the pressure reading has been invalid (L-25).
+    /// Since when the pressure reading has been invalid (L-25 pressure reading invalid).
     pressure_invalid_since: Option<Instant>,
-    /// Since when the pump has been commanded at or above L-14's speed.
+    /// Since when the pump has been commanded at or above the L-14 (pump stall) speed.
     pump_on_since: Option<Instant>,
-    /// When the solenoid releases after a fault (L-20).
+    /// When the solenoid releases after a fault (L-20 solenoid release delay).
     solenoid_release_at: Option<Instant>,
     /// The brew rocker has been off since the latest fault latched.
     clear_armed: bool,
@@ -202,7 +202,7 @@ impl Supervisor {
         self.latched
     }
 
-    /// The fault the status LEDs show (D-076): F04 overrides, otherwise the
+    /// The fault the status LEDs show (D-076 three red status LEDs): F04 (stuck SSR) overrides, otherwise the
     /// first fault latched since the last clear.
     pub fn shown_fault(&self) -> Option<FaultCode> {
         if self.latched.contains(FaultCode::StuckSsr) {
@@ -253,14 +253,14 @@ impl Supervisor {
             trip.insert(fault);
         };
 
-        // L-10 and L-07: immediate.
+        // L-10 (boiler TC open) and L-07 (over-temperature fault): immediate.
         match boiler {
             None => both(FaultCode::TcOpen),
             Some(t) if t > OVER_TEMPERATURE => both(FaultCode::OverTemperature),
             Some(_) => {}
         }
 
-        // L-14: commanded ≥ 300 rpm with no tacho edge for 1 s. The window
+        // L-14 (pump stall): commanded ≥ 300 rpm with no tacho edge for 1 s. The window
         // starts at the later of the pump starting and the latest edge.
         if let Some(on_since) = self.pump_on_since {
             let start = match readings.last_tacho_edge {
@@ -272,7 +272,7 @@ impl Supervisor {
             }
         }
 
-        // L-02 and L-25: latch only after the condition has lasted. An
+        // L-02 (over-pressure fault) and L-25 (pressure reading invalid): latch only after the condition has lasted. An
         // unreadable sample says nothing about the pressure, so it neither
         // starts nor ends an over-pressure window: a reading that flickers
         // between over-pressure and unreadable still latches F06.
@@ -302,11 +302,11 @@ impl Supervisor {
     }
 
     /// Latches one fault. Every new fault needs a fresh rocker press to
-    /// clear (D-083).
+    /// clear (D-083 safety supervisor rules).
     fn latch(&mut self, now: Instant, fault: FaultCode) {
         if self.latched.is_empty() {
             self.first = Some(fault);
-            // The pump stops now; the solenoid follows after L-20.
+            // The pump stops now; the solenoid follows after L-20 (solenoid release delay).
             self.solenoid_release_at = self.last.solenoid.then_some(now + SOLENOID_RELEASE_DELAY);
         }
         self.latched.insert(fault);
@@ -314,7 +314,7 @@ impl Supervisor {
         self.clear_held_since = None;
     }
 
-    /// Invariant 6 (D-083): the brew rocker goes off → on after the latest
+    /// Invariant 6 (D-083 safety supervisor rules): the brew rocker goes off → on after the latest
     /// fault latched, then stays on for `CLEAR_HOLD` with no fault condition
     /// present.
     fn update_clear(&mut self, now: Instant, brew_rocker: bool, present: FaultSet) {
@@ -340,7 +340,7 @@ impl Supervisor {
         }
     }
 
-    /// Invariants 1–3 and the clamps (L-01, L-06, L-24).
+    /// Invariants 1–3 and the clamps (L-01 brew pressure ceiling, L-06 boiler temperature cap, L-24 pump speed command cap).
     fn gate(&self, now: Instant, inputs: &Inputs) -> Command {
         let Inputs {
             readings,
@@ -350,13 +350,13 @@ impl Supervisor {
         } = inputs;
         let faulted = !self.latched.is_empty();
 
-        // Invariant 1, and L-06 (D-083).
+        // Invariant 1, and L-06 (D-083 safety supervisor rules).
         let heater = !faulted
             && permit.heat
             && demand.heater
             && matches!(readings.boiler, Some(t) if t.get().is_finite() && t < BOILER_TEMPERATURE_CAP);
 
-        // Invariant 2, and L-24 (D-082). A NaN limit or speed stops the pump.
+        // Invariant 2, and L-24 (D-082 pump speed cap). A NaN limit or speed stops the pump.
         let pump = if faulted
             || !permit.flow
             || !matches!(
@@ -372,8 +372,8 @@ impl Supervisor {
             }
         };
 
-        // In a fault the solenoid only stays energized until L-20 runs out;
-        // it is never newly energized (D-083).
+        // In a fault the solenoid only stays energized until L-20 (solenoid release delay) runs out;
+        // it is never newly energized (D-083 safety supervisor rules).
         let solenoid = if faulted {
             self.last.solenoid && matches!(self.solenoid_release_at, Some(t) if now < t)
         } else {

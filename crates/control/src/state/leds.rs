@@ -1,5 +1,5 @@
-//! Status LED patterns (D-076, §3.6). Three red LEDs behind the power, brew
-//! and steam rocker windows, each on or off. Timing values are D-086
+//! Status LED patterns (D-076 three red status LEDs, §3.6). Three red LEDs behind the power, brew
+//! and steam rocker windows, each on or off. Timing values are D-086 (state machine refinements)
 //! choices (provisional, `docs/machine/decisions-queue.md` Q12), not §5.2
 //! limits: they only have to be readable.
 
@@ -8,7 +8,7 @@ use units::{Instant, Millis};
 
 use super::{BrewTemp, Inputs, State, StateMachine};
 
-/// Standby: the power LED is on this long, then off this long (D-076).
+/// Standby: the power LED is on this long, then off this long (D-076 three red status LEDs).
 const STANDBY_HALF_PERIOD: Millis = Millis::from_millis(1_000);
 /// Fault count: each blink is on this long, then off this long.
 const COUNT_HALF_PERIOD: Millis = Millis::from_millis(300);

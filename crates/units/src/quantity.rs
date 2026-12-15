@@ -202,9 +202,9 @@ mod tests {
 
     // Test values are exact in binary floating point, so equality is exact.
 
-    /// L-07 as code will write it: a limit is a constant reading.
+    /// L-07 (over-temperature fault) as code will write it: a limit is a constant reading.
     const OVER_TEMPERATURE: Celsius = Celsius::new(165.0);
-    /// L-11 as code will write it: a rise is a difference.
+    /// L-11 (stuck SSR) as code will write it: a rise is a difference.
     const STUCK_SSR_RISE: CelsiusDelta = CelsiusDelta::new(2.0);
 
     #[test]
@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn gauge_pressure_works_like_temperature() {
-        // L-17 shape: a reading plus a margin is a reading.
+        // L-17 (hydraulic-lock discrimination) shape: a reading plus a margin is a reading.
         let p_sat = Bar::new(5.0);
         let margin = BarDelta::new(1.0);
         assert_eq!(p_sat + margin, Bar::new(6.0));
@@ -275,7 +275,7 @@ mod tests {
 
     #[test]
     fn pump_speeds_compare_and_scale() {
-        // L-24 shape: a command compares with a cap.
+        // L-24 (pump speed command cap) shape: a command compares with a cap.
         assert!(Rpm::new(3000.0) > Rpm::new(2800.0));
         assert_eq!(Rpm::new(1400.0) * 2.0, Rpm::new(2800.0));
     }

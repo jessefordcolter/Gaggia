@@ -1,4 +1,4 @@
-//! Canonical units (`ROADMAP.md` §4.1, D-077).
+//! Canonical units (`ROADMAP.md` §4.1, D-077 units and hardware boundaries).
 //!
 //! One type per quantity, so mixing quantities is a compile error:
 //!
@@ -22,11 +22,11 @@
 //!   other does not compile. Volume, flow and mass have a true zero and add
 //!   and scale freely.
 //! - **No constructor takes raw sensor counts.** Raw → physical happens in
-//!   exactly one pure function in each sensor's crate (D-077). Values here
+//!   exactly one pure function in each sensor's crate (D-077 units and hardware boundaries). Values here
 //!   are built from physical numbers, and those functions guarantee they are
 //!   finite (they compute from integer counts).
 //! - **Gauge only.** Absolute pressure exists only inside the saturation
-//!   function, which returns gauge [`Bar`] (D-077).
+//!   function, which returns gauge [`Bar`] (D-077 units and hardware boundaries).
 //! - Physical values are `f32` (the STM32F411 has an FPU and the controllers
 //!   are floating point). Time is `u64` milliseconds: it wraps after about
 //!   584 million years, where a `u32` would wrap after 49.7 days in Standby.

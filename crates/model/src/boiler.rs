@@ -1,4 +1,4 @@
-//! Lumped boiler thermal model (P1.10).
+//! Lumped boiler thermal model (P1.10 plant model).
 //!
 //! # Model
 //!
@@ -13,7 +13,7 @@
 //! ```
 //!
 //! - **Element:** the heating element has its own heat capacity, so the
-//!   boiler keeps warming after the SSR opens (the overshoot P1.5 fights).
+//!   boiler keeps warming after the SSR opens (the overshoot P1.5 temperature controller fights).
 //! - **Boiler:** water and aluminium together. Water pumped through
 //!   replaces boiler water with inlet water, removing
 //!   `flow × c_water × (T_boiler − T_inlet)`.
@@ -28,8 +28,8 @@
 //!
 //! # Parameters
 //!
-//! [`Params`] has no default. Every value is fitted from the P3.1/P3.2 logs
-//! (cold warm-up, idle cycling, shots, bead TC on the group: D-070) and
+//! [`Params`] has no default. Every value is fitted from the P3.1 (sensor install)/P3.2 (stock logging) logs
+//! (cold warm-up, idle cycling, shots, bead TC on the group: D-070 stock baseline) and
 //! documented in `docs/machine/control-design.md` with what was measured
 //! and how to re-derive it (§4.2). Until then only tests construct one.
 //!

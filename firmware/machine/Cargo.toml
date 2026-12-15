@@ -33,7 +33,7 @@ defmt = "1"
 defmt-rtt = "1"
 panic-probe = { version = "1", features = ["print-defmt"] }
 
-# Local driver crates (crates/drivers/*) are added as tasks use them (P2.3).
+# Local driver crates (crates/drivers/*) are added as tasks use them (P2.3 machine firmware runner).
 
 # Own workspace: builds for thumbv7em-none-eabihf, separate from the host
 # workspace at the repository root (§3.7).
@@ -44,7 +44,7 @@ opt-level = "s"       # optimize for size
 lto = true
 codegen-units = 1
 debug = 2             # keep debug symbols in release
-overflow-checks = true # D-081: an overflow panics and resets to the safe state, never wraps silently
+overflow-checks = true # D-081 (integer overflow is never silent): an overflow panics and resets to the safe state, never wraps silently
 
 [profile.dev]
 opt-level = 1         # dev builds are very slow at opt-level 0

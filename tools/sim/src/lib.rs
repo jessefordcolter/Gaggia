@@ -1,8 +1,8 @@
-//! Closed-loop simulation (P1.11): the real state machine and safety
+//! Closed-loop simulation (P1.11 sim scenarios): the real state machine and safety
 //! supervisor from `crates/control` running the boiler model from
 //! `crates/model`, one 10 ms control step at a time.
 //!
-//! Each step does what the firmware runner will do (P2.3):
+//! Each step does what the firmware runner will do (P2.3 machine firmware runner):
 //!
 //! ```text
 //! model → readings → state machine → permit ─┐
@@ -11,8 +11,8 @@
 //!
 //! # Stand-ins
 //!
-//! The temperature controller (P1.5), pressure/flow controller (P1.6),
-//! profile engine (P1.7) and hydraulics model (P1.10, second half) do not
+//! The temperature controller (P1.5), pressure/flow controller (P1.6 pressure / flow controller),
+//! profile engine (P1.7) and hydraulics model (P1.10 plant model, second half) do not
 //! exist yet. Until they do, [`standin`] supplies the simplest behaviour
 //! that exercises the chain: an on/off thermostat, a fixed shot flow and a
 //! fixed brewing pressure. Scenarios therefore check the state flow and the
@@ -32,14 +32,14 @@ use units::{Celsius, Instant, JoulesPerKelvin, Millis, Rpm, Watts, WattsPerKelvi
 
 pub mod standin;
 
-/// The control loop period the firmware will run (P2.3).
+/// The control loop period the firmware will run (P2.3 machine firmware runner).
 pub const PERIOD: Millis = Millis::from_millis(10);
 
 /// Room and reservoir temperature for every scenario.
 pub const ROOM: Celsius = Celsius::new(20.0);
 
 /// A boiler parameter set **for exercising the chain only**, not the
-/// machine's: no value is measured (hard rule 5; the P3.2 fit replaces it,
+/// machine's: no value is measured (hard rule 5; the P3.2 stock logging fit replaces it,
 /// `docs/machine/control-design.md`). Sized like a small espresso boiler so
 /// warm-up takes minutes, not hours or milliseconds.
 pub const PLACEHOLDER_BOILER: Params = Params {

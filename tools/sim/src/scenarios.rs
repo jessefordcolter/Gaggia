@@ -1,5 +1,5 @@
-//! P1.11 scenarios. Each runs the full chain and checks the state flow and
-//! the safety chain; control-quality go/no-go targets join with P1.5–P1.7.
+//! P1.11 (sim scenarios) scenarios. Each runs the full chain and checks the state flow and
+//! the safety chain; control-quality go/no-go targets join with P1.5 (temperature controller)–P1.7 (profile engine).
 
 use proto::MachineState as M;
 use units::{Millis, Rpm};
@@ -82,7 +82,7 @@ fn single_shot_runs_ends_on_the_rocker_and_releases_the_solenoid_after_l20() {
         .iter()
         .position(|r| !r.command.solenoid())
         .expect("solenoid released");
-    // L-20: held 2 s after the pump stopped, then released.
+    // L-20 (solenoid release delay): held 2 s after the pump stopped, then released.
     assert_eq!(end[released].t - end[0].t, Millis::from_millis(2_000));
     assert_eq!(end[released].state, M::Ready);
     assert!(end.iter().chain(&shot).all(|r| r.latched.is_empty()));

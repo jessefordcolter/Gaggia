@@ -7,25 +7,25 @@ use control::safety::{Command, Demand};
 use control::state::BrewTemp;
 use units::{Bar, Celsius, CelsiusDelta, MlPerSec, Rpm, Watts};
 
-/// Brew setpoint at the boiler TC. Replaced by the P1.5 setpoint, which is
-/// at the puck (D-035).
+/// Brew setpoint at the boiler TC. Replaced by the P1.5 (temperature controller) setpoint, which is
+/// at the puck (D-035 brew temperature at the puck).
 const SETPOINT: Celsius = Celsius::new(93.0);
 
 /// Half-width of the brew band. Replaced by P1.5's band.
 const BAND: CelsiusDelta = CelsiusDelta::new(1.0);
 
-/// Heater output when on. Not measured (P3.3 measures it): a round value
+/// Heater output when on. Not measured (P3.3 internal temperature map measures it): a round value
 /// below the 1350 W machine nameplate, which includes the pump.
 pub const HEATER_POWER: Watts = Watts::new(1_000.0);
 
-/// Pump speed asked for during a shot. Replaced by P1.6.
+/// Pump speed asked for during a shot. Replaced by P1.6 (pressure / flow controller).
 const SHOT_SPEED: Rpm = Rpm::new(2_000.0);
 
-/// Pressure the profile allows during a shot. Replaced by P1.7.
+/// Pressure the profile allows during a shot. Replaced by P1.7 (profile engine).
 const SHOT_PRESSURE: Bar = Bar::new(9.0);
 
 /// Flow through the puck while the pump runs with the solenoid open.
-/// Replaced by the hydraulics model (P1.10).
+/// Replaced by the hydraulics model (P1.10 plant model).
 const SHOT_FLOW: MlPerSec = MlPerSec::new(2.0);
 
 /// Where the boiler TC stands against the stand-in band.

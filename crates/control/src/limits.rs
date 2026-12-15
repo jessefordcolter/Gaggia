@@ -12,25 +12,25 @@ pub const BREW_PRESSURE_CEILING: Bar = Bar::new(10.0);
 
 /// L-02: over-pressure fault threshold (F06): above this…
 pub const OVER_PRESSURE: Bar = Bar::new(10.8);
-/// L-02: …continuously for this long.
+/// L-02 (over-pressure fault): …continuously for this long.
 pub const OVER_PRESSURE_HOLD: Millis = Millis::from_millis(200);
 
 /// L-06: boiler temperature cap (steam). The supervisor's gate keeps the
-/// heater off at or above it (D-083). A clamp, not a fault.
+/// heater off at or above it (D-083 safety supervisor rules). A clamp, not a fault.
 pub const BOILER_TEMPERATURE_CAP: Celsius = Celsius::new(155.0);
 
-/// L-07: over-temperature fault (F01): boiler TC above this (D-063).
+/// L-07: over-temperature fault (F01): boiler TC above this (D-063 over-temperature on the boiler TC).
 pub const OVER_TEMPERATURE: Celsius = Celsius::new(165.0);
 
 /// L-11: stuck SSR (F04): with the SSR commanded off, a boiler rise above
 /// this…
 pub const STUCK_SSR_RISE: CelsiusDelta = CelsiusDelta::new(2.0);
-/// L-11: …within this window. SelfTest lasts exactly this long (D-086).
+/// L-11 (stuck SSR): …within this window. SelfTest lasts exactly this long (D-086 state machine refinements).
 pub const STUCK_SSR_WINDOW: Millis = Millis::from_millis(20_000);
 
 /// L-14: pump stall (F08): commanded at or above this speed…
 pub const STALL_MIN_COMMAND: Rpm = Rpm::new(300.0);
-/// L-14: …with no tacho edge for this long.
+/// L-14 (pump stall): …with no tacho edge for this long.
 pub const STALL_NO_EDGE: Millis = Millis::from_millis(1_000);
 
 /// L-15: shot timeout. The state machine ends the shot this long after it
@@ -41,17 +41,17 @@ pub const SHOT_TIMEOUT: Millis = Millis::from_millis(120_000);
 pub const AUTO_OFF: Millis = Millis::from_millis(45 * 60 * 1_000);
 
 /// L-20: solenoid release delay after the pump stops. In a fault the pump
-/// stops at once and the solenoid releases after this (D-083).
+/// stops at once and the solenoid releases after this (D-083 safety supervisor rules).
 pub const SOLENOID_RELEASE_DELAY: Millis = Millis::from_millis(2_000);
 
-/// L-24: pump speed command cap (D-082): every command is clipped to this.
+/// L-24: pump speed command cap (D-082 pump speed cap): every command is clipped to this.
 /// Derivation and how to re-derive it: `docs/machine/control-design.md`.
 pub const PUMP_SPEED_CAP: Rpm = Rpm::new(2_800.0);
 
-/// L-25: pressure reading invalid (F11) continuously for this long (D-083).
+/// L-25: pressure reading invalid (F11 pressure sensor fault) continuously for this long (D-083 safety supervisor rules).
 pub const PRESSURE_INVALID_HOLD: Millis = Millis::from_millis(100);
 
-/// §5.1 invariant 6 (D-083): after the brew rocker goes off → on, it must
+/// §5.1 invariant 6 (D-083 safety supervisor rules): after the brew rocker goes off → on, it must
 /// stay on this long, with no fault condition present, to clear a fault.
 /// Not an `L-##`: it is part of the invariant's text.
 pub const CLEAR_HOLD: Millis = Millis::from_millis(3_000);

@@ -98,7 +98,7 @@ fn a_healthy_step_passes_the_demand_through() {
     assert!(step.newly_latched.is_empty());
 }
 
-// ---- Heater gate (invariant 1, L-06) ----
+// ---- Heater gate (invariant 1, L-06 boiler temperature cap) ----
 
 #[test]
 fn heater_needs_permit_demand_and_a_valid_tc() {
@@ -142,7 +142,7 @@ fn heater_stays_off_at_the_l06_cap_without_latching() {
 fn over_temperature_latches_f01_and_cuts_outputs_in_the_same_step() {
     let mut sup = Supervisor::new();
     let mut inputs = brewing(at(0));
-    inputs.readings.boiler = Some(Celsius::new(165.0)); // at L-07: not above
+    inputs.readings.boiler = Some(Celsius::new(165.0)); // at L-07 (over-temperature fault): not above
     sup.step(at(0), &inputs);
     assert!(sup.latched().is_empty());
     inputs.readings.boiler = Some(Celsius::new(165.25));
@@ -364,7 +364,7 @@ fn a_pump_commanded_below_300_rpm_never_stalls() {
     }
 }
 
-// ---- Pump gate (invariant 2, L-01, L-24) ----
+// ---- Pump gate (invariant 2, L-01 brew pressure ceiling, L-24 pump speed command cap) ----
 
 #[test]
 fn pump_speed_is_clipped_to_the_l24_cap() {
@@ -431,7 +431,7 @@ fn a_latched_fault_is_reported_once() {
     assert!(sup.step(at(10), &inputs).newly_latched.is_empty());
 }
 
-// ---- Solenoid in a fault (D-083, L-20) ----
+// ---- Solenoid in a fault (D-083 safety supervisor rules, L-20 solenoid release delay) ----
 
 #[test]
 fn the_solenoid_releases_l20_after_a_fault() {
@@ -460,7 +460,7 @@ fn a_fault_never_energizes_the_solenoid() {
     }
 }
 
-// ---- Latching and clearing (invariant 6, D-083) ----
+// ---- Latching and clearing (invariant 6, D-083 safety supervisor rules) ----
 
 /// Brewing inputs with the rocker as given.
 fn with_rocker(on: bool) -> impl Fn(Instant) -> Inputs {
@@ -562,7 +562,7 @@ fn a_new_fault_during_the_hold_needs_a_fresh_press() {
     assert!(sup.latched().contains(FaultCode::HeaterNotHeating));
 }
 
-// ---- What the LEDs show (D-076) ----
+// ---- What the LEDs show (D-076 three red status LEDs) ----
 
 #[test]
 fn leds_show_f04_over_any_other_fault_otherwise_the_first() {

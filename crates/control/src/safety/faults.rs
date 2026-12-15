@@ -15,7 +15,7 @@ impl FaultSet {
         Self(Self::bit(fault))
     }
 
-    /// Bit `n` stands for F`n`; F01–F11 fit in a `u16`.
+    /// Bit `n` stands for F`n`; F01 (over-temperature)–F11 (pressure sensor fault) fit in a `u16`.
     const fn bit(fault: FaultCode) -> u16 {
         1 << fault as u8
     }

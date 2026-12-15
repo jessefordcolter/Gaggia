@@ -1,4 +1,4 @@
-//! Plant models for simulation (P1.10, D-078): what the control code is
+//! Plant models for simulation (P1.10, D-078 plant model is no_std): what the control code is
 //! tested against before it meets the machine.
 //!
 //! `no_std` and hardware-free, like `crates/control`; time is passed in.

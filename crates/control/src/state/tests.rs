@@ -1,6 +1,6 @@
-//! State machine tests: one per transition (§3.6 with D-086; the coverage
-//! table at the end checks that none is missing), the L-15 and L-19
-//! deadlines, the F09 latch with the real supervisor, invalid events, and
+//! State machine tests: one per transition (§3.6 with D-086 state machine refinements; the coverage
+//! table at the end checks that none is missing), the L-15 (shot timeout) and L-19 (auto-off)
+//! deadlines, the F09 (self-test failure) latch with the real supervisor, invalid events, and
 //! the status LEDs.
 
 extern crate std;
@@ -233,7 +233,7 @@ fn self_test_reports_f09_without_a_valid_pressure_reading_at_the_end() {
     assert_eq!(rig.kind(), M::Fault);
 }
 
-// ---- F09 with the real supervisor ----
+// ---- F09 (self-test failure) with the real supervisor ----
 
 /// The state machine and the supervisor wired as the runner wires them.
 struct Machine {
@@ -298,7 +298,7 @@ fn f09_stays_latched_until_the_brew_rocker_clears_it_then_self_test_runs_again()
     let mut m = Machine::new();
     m.rig.inputs.boiler = Some(Celsius::new(-5.0));
     m.step_at(0);
-    // The cause goes away; F09 stays latched with the rocker untouched.
+    // The cause goes away; F09 (self-test failure) stays latched with the rocker untouched.
     m.rig.inputs.boiler = Some(Celsius::new(20.0));
     for step in m.run(10, 10_000) {
         assert!(!step.command.heater());
@@ -383,8 +383,8 @@ fn a_brew_rocker_edge_in_ready_starts_a_shot_with_everything_permitted() {
     assert_eq!(out.permit, EVERYTHING);
 }
 
-/// Ends a running shot by `end`, then checks pump stop → L-20 → solenoid
-/// release → Ready (D-038).
+/// Ends a running shot by `end`, then checks pump stop → L-20 (solenoid release delay) → solenoid
+/// release → Ready (D-038 shot end sequence).
 fn assert_shot_ends(end: impl Fn(&mut Inputs)) {
     let mut rig = brewing();
     end(&mut rig.inputs);
@@ -576,7 +576,7 @@ fn fault_goes_to_self_test_once_the_supervisor_has_cleared_it() {
 
 // ---- L-19 auto-off ----
 
-/// Idle for exactly L-19 goes to Standby; one period less does not.
+/// Idle for exactly L-19 (auto-off) goes to Standby; one period less does not.
 fn assert_auto_off(mut rig: Rig) {
     let from = rig.kind();
     let idle_since = rig.entered();
@@ -772,7 +772,7 @@ fn a_rocker_already_on_at_power_on_is_not_an_edge() {
     assert_eq!(rig.kind(), M::Ready);
 }
 
-// ---- Status LEDs (D-076) ----
+// ---- Status LEDs (D-076 three red status LEDs) ----
 
 fn leds(rig: &Rig, t: u64, fault: Option<FaultCode>) -> Leds {
     rig.sm.leds(at(t), &rig.inputs, fault)

@@ -249,7 +249,7 @@ mod tests {
     #[test]
     fn crc_matches_its_independently_computed_check_value() {
         // 0x9DB1 was computed for "123456789" by a separate bit-by-bit
-        // implementation (D-080), not by this crate.
+        // implementation (D-080 link CRC), not by this crate.
         assert_eq!(CRC16.checksum(b"123456789"), 0x9DB1);
         assert_eq!(LINK_CRC.check, 0x9DB1);
     }
@@ -294,7 +294,7 @@ mod tests {
         );
     }
 
-    /// The P1.1 corruption test. For every byte of the encoded frame,
+    /// The P1.1 (link protocol) corruption test. For every byte of the encoded frame,
     /// delimiter included, and every one of the 255 wrong values: the
     /// corrupted frame is never delivered as a message, and a clean frame
     /// sent right after it still arrives (unless the flip removed the
