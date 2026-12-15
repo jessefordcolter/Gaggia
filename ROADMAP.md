@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.31.2** |
+| Version | **1.31.3** |
 | Status | Active |
 | Date | 2026-12-14 |
 | Owner | Jesse Smith |
@@ -20,7 +20,10 @@
 
 - **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
-- **Next action:** owner: **review D-086 (provisional) and `docs/machine/decisions-queue.md`** (Q1–Q12, implementation choices, M2 placeholder boiler parameters, gap analysis G1–G9); V-23 image licensing; empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32; D-076); rest of the teardown survey (P3.5, P3.8); V-16 arrival checks when the D-071 order lands; V-18; choose the D-084 notification channel before P7. Claude: P1.5 temperature controller (replaces the sim thermostat stand-in); P1.10 second half (hydraulics, saturation); more P1.11 scenarios as their controllers land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`. Done 2026-12-14 (unattended session): D-086 provisional (roadmap 1.31.0); P1.4 state machine (`crates/control/src/state`, 90 control tests incl. a transition-coverage table, L-15, L-19 and F09 deadlines); W, J/K, W/K units (1.31.1); P1.10 boiler thermal model (`crates/model`, no parameter values until P3.2: hard rule 5); P1.11 runner with cold warm-up and single-shot scenarios on labelled stand-ins; one bug entry (model f32 stall). `gh` is not installed here: CI status was not checked; all CI steps were run locally and passed. Earlier: P1.3 safety supervisor, D-082/D-083, D-084/D-085 (2026-12-13); P0 (2026-12-12)
+- **Next action:**
+  - **Owner:** review `docs/machine/decisions-queue.md`, most important first: FE1 (stored heat vs L-11, stuck SSR: false F04 risk), FE2 (panic without a watchdog), FE3 (permits built outside the state machine), G1 (hot water into a closed knob), G2 (steam injection permit), M2 (placeholder boiler parameters), then D-086 (provisional) Q1–Q12 and the rest. Also: V-23 image licensing; empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
+  - **Claude:** finish P1.5 (derivative filter or PID rate, T2; brew band, T5; wire the time-proportional output into the sim); P1.10 second half (hydraulics, saturation); P1.11 scenarios as controllers land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
+  - **Done 2026-12-14:** D-086 provisional (1.31.0); P1.4 state machine; units W, J/K, W/K (1.31.1); P1.10 boiler thermal model; P1.11 runner with two scenarios; second session: fresh-eyes review (12 findings), `missing_docs` on every library crate, short names after IDs in code comments, `tools/check_limits.py` in CI, P1.5 structure. `gh` isn't installed on this Mac, so CI results weren't read; every CI step was run locally and passed.
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
 - **Blocked on:** Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075). Boiler model parameters wait for the P3.2 logs, or an owner OK on a provisional estimated set (decisions queue M2). D-086 awaits owner review
@@ -687,7 +690,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P1.2 | ✅ 2026-12-13 · Canonical unit newtypes (§4.1) in `crates/units` (D-077) |
 | P1.3 | ✅ 2026-12-13 · **Safety supervisor:** §5.2 limits, latching, invariants 1–6 as output gating. A test for every fault asserting the safe state and its deadline. |
 | P1.4 | ✅ 2026-12-14 · State machine (§3.6, D-086 provisional), with a test for every transition; shot timeout (L-15); status-LED patterns (D-076). Supplies the supervisor's permits and latches F09 |
-| P1.5 | **Temperature controller:** PID with anti-windup; feed-forward at shot start scaled by flow; time-proportional SSR output (1 s window, 120 half-cycles at 60 Hz); puck-offset model |
+| P1.5 | *(in progress: structure 2026-12-14; gains wait for P3.4)* **Temperature controller:** PID with anti-windup; feed-forward at shot start scaled by flow; time-proportional SSR output (1 s window, 120 half-cycles at 60 Hz); puck-offset model |
 | P1.6 | **Pressure / flow controller:** PI with feed-forward from a pump model; bumpless switching between pressure and flow phases; L-01 clamp |
 | P1.7 | **Profile engine:** phases with a target (pressure *or* flow), ramp, limit, and exit conditions (time · volume · weight · pressure). Default profile: flow-limited pre-infusion → 9 bar. |
 | P1.8 | **Steam controller:** boiler-pressure target (L-05), 155 °C cap, 100 % heat below target, water injection with budget (L-16), hydraulic-lock discrimination (L-17) using a saturation table |
@@ -1337,6 +1340,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.31.3 | 2026-12-14 | §3.7: `tools/check_limits.py` (§5.2 ↔ limits constants, CI) and the decisions queue. P1.5 temperature controller structure started. Current status. |
 | 1.31.2 | 2026-12-14 | P1.4 done (state machine, D-086 provisional). P1.10 boiler thermal model and P1.11 runner with two scenarios started. §3.7 markers, Current status. |
 | 1.31.1 | 2026-12-14 | §4.1 canonical units: W, J/K, W/K added for the boiler model (P1.10), per D-077's "added when code first uses it". |
 | 1.31.0 | 2026-12-14 | D-086 (provisional, owner review pending): §3.6 state machine refinements from the P1.4 plan (hot-water entry and exit, Cooldown exits, auto-off in steam states, brew-rocker edge, SelfTest checks). Review items in `docs/machine/decisions-queue.md`. |

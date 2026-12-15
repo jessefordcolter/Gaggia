@@ -258,3 +258,9 @@ D-076 chose a blink count because "ten faults fit a count"; there are now eleven
 - The brew band behind `BrewTemp` (InBand / Below / Above) for Ready and L-22 (brew lockout after steam) is not in the spec: its width is a decision (the sim stand-in uses ±1 °C).
 - The time-proportional output isn't wired into the sim yet; the sim still uses the on/off stand-in.
 - No gains until the model is fitted (P3.4), so no closed-loop overshoot test yet.
+
+## Test review (2026-12-14)
+
+Spot-checked supervisor, state machine, model and sim tests against their names. They prove what they claim, with two notes:
+- **TR1.** `every_fault_latches_and_cuts_outputs_in_the_same_step` feeds each fault through `reported`, so it proves the latch and gate for every code, not the supervisor's own detection of each (those have their own tests). A clearer name would be `every_reported_fault_latches_…`. Not renamed: test names are the spec and the owner may prefer the short form.
+- **TR2.** Several supervisor test names carry values (`…after_200_ms_above_10_8_bar`, `…below_300_rpm`, `…for_3_s`). The assertions use literals too, so a §5.2 change fails the test (good: the test is the spec), but the name then needs a manual edit. **Proposal:** keep as is; `check_limits.py` now catches constant drift, and the failing test points at the name.
