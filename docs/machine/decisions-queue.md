@@ -106,3 +106,7 @@ Session 2026-12-14 (unattended P1.4 run). Q1–Q12 are the P1.4 plan questions, 
 
 ### I7. Shot event on a fault mid-shot
 - **Chosen:** a fault during a running shot emits `ShotEnded` (so the log closes the shot). No event if the shot was already ending.
+
+### R1. Self-review of P1.4 and the P1.3 supervisor (2026-12-14)
+- **P1.4 changes (behavior unchanged, all tests green):** dropped a local alias for `Outcome::Refused`; the SelfTest elapsed time is computed where it is used; `Millis` imported instead of a qualified path; removed a doc comment that restated a getter's name and a "P1.8 adds flow here" note (tracked as Q11 instead of in code).
+- **Supervisor (P1.3): no change.** Reviewed for the addendum's bar. The `partial_cmp` matches in `gate` look clever but are what makes a NaN limit or speed stop the pump; a plainer `<=` would let NaN through one branch. Kept as is.

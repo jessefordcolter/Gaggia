@@ -24,7 +24,7 @@
 //! boot, or left on after a fault was cleared, is not an edge.
 
 use proto::{Event, FaultCode, MachineState, Outcome, RefusalReason};
-use units::{Celsius, Instant};
+use units::{Celsius, Instant, Millis};
 
 use crate::limits::{
     AUTO_OFF, OVER_TEMPERATURE, SHOT_TIMEOUT, SOLENOID_RELEASE_DELAY, STUCK_SSR_RISE,
@@ -194,7 +194,6 @@ impl State {
         };
         match self {
             State::SelfTest { .. } | State::Standby | State::Fault => NONE,
-            // Steam injection (L-16) adds flow here in P1.8.
             State::Heating | State::Ready | State::SteamHeat | State::Steaming => HEAT,
             State::Cooldown { flush: Flush::Off } => HEAT,
             State::Brewing {
@@ -301,7 +300,6 @@ impl StateMachine {
         }
     }
 
-    /// The current state.
     pub const fn state(&self) -> State {
         self.state
     }
@@ -356,9 +354,8 @@ impl StateMachine {
     /// Answers a link request; may change the state. Every request is
     /// idempotent (`proto`): a repeated Wake or Standby is accepted again.
     fn request(&mut self, now: Instant, request: Remote) -> Outcome {
-        let refused = Outcome::Refused;
         match (request, self.state) {
-            (_, State::Fault) => refused(RefusalReason::FaultLatched),
+            (_, State::Fault) => Outcome::Refused(RefusalReason::FaultLatched),
             (Remote::Wake, State::Standby) => {
                 self.go(now, State::SelfTest { start: None });
                 Outcome::Accepted
@@ -370,13 +367,12 @@ impl StateMachine {
                 self.go(now, State::Standby);
                 Outcome::Accepted
             }
-            (Remote::Standby, _) => refused(RefusalReason::NotInThisState),
+            (Remote::Standby, _) => Outcome::Refused(RefusalReason::NotInThisState),
         }
     }
 
     /// The transitions driven by rockers, conditions and time.
     fn transition(&mut self, now: Instant, inputs: &Inputs, edges: Edges, out: &mut Output) {
-        let in_state = now - self.entered;
         let idle = self.state.may_sleep() && now - self.active >= AUTO_OFF;
         let steam = inputs.steam_rocker;
 
@@ -385,8 +381,8 @@ impl StateMachine {
             State::Fault => None,
 
             State::SelfTest { start } => {
-                let check = self_test(start, inputs.boiler, inputs.pressure_valid, in_state);
-                match check {
+                let elapsed = now - self.entered;
+                match self_test(start, inputs.boiler, inputs.pressure_valid, elapsed) {
                     Check::Pending => {
                         if start.is_none() {
                             self.state = State::SelfTest {
@@ -548,7 +544,7 @@ fn self_test(
     start: Option<Celsius>,
     boiler: Option<Celsius>,
     pressure_valid: bool,
-    elapsed: units::Millis,
+    elapsed: Millis,
 ) -> Check {
     if let Some(t) = boiler {
         // `!(a <= t && t <= b)` also catches NaN.
