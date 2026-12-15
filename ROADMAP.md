@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.31.3** |
+| Version | **1.31.4** |
 | Status | Active |
 | Date | 2026-12-14 |
 | Owner | Jesse Smith |
@@ -21,7 +21,7 @@
 - **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14
 - **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
 - **Next action:**
-  - **Owner:** review `docs/machine/decisions-queue.md`, most important first: FE1 (stored heat vs L-11, stuck SSR: false F04 risk), FE2 (panic without a watchdog), FE3 (permits built outside the state machine), G1 (hot water into a closed knob), G2 (steam injection permit), M2 (placeholder boiler parameters), then D-086 (provisional) Q1–Q12 and the rest. Also: V-23 image licensing; empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
+  - **Owner:** read the system review proposal (`docs/proposals/2026-12-14-system-review.md`, top-10 at the end); review `docs/machine/decisions-queue.md`, most important first: FE1 (stored heat vs L-11, stuck SSR: false F04 risk), FE2 (panic without a watchdog), FE3 (permits built outside the state machine), G1 (hot water into a closed knob), G2 (steam injection permit), M2 (placeholder boiler parameters), then D-086 (provisional) Q1–Q12 and the rest. Also: V-23 image licensing; empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
   - **Claude:** finish P1.5 (derivative filter or PID rate, T2; brew band, T5; wire the time-proportional output into the sim); P1.10 second half (hydraulics, saturation); P1.11 scenarios as controllers land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
   - **Done 2026-12-14:** D-086 provisional (1.31.0); P1.4 state machine; units W, J/K, W/K (1.31.1); P1.10 boiler thermal model; P1.11 runner with two scenarios; second session: fresh-eyes review (12 findings), `missing_docs` on every library crate, short names after IDs in code comments, `tools/check_limits.py` in CI, P1.5 structure. `gh` isn't installed on this Mac, so CI results weren't read; every CI step was run locally and passed.
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
@@ -415,6 +415,7 @@ Gaggia/                         ← git repository root
 │   ├── decisions/              ← D-### records
 │   ├── machine/                ← control design, technical reference, decisions queue (owner review); planned: pinout (P2.1), plumbing (P4.12), electrical (P5.1), commissioning (P5.4)
 │   ├── scale/                  ← GaggiaScale technical reference + user guide
+│   ├── proposals/              ← dated proposals for owner review; not normative
 │   └── reference/              ← bench equipment, parts, orders, stock Gaggia wiring
 ├── hardware/
 │   ├── cad/                    ← 3D parts (ASA/PETG)
@@ -1290,6 +1291,7 @@ Each fact has exactly one owner. Everything else links to it.
 | Control design: models, tuning, constants rationale | `docs/machine/control-design.md` |
 | Machine build log, bugs, procedures | `docs/machine/technical-reference.md` |
 | Design choices awaiting owner review (provisional decisions, open questions) | `docs/machine/decisions-queue.md` |
+| System review and research brainstorm, 2026-12-14 (proposal, owner review) | `docs/proposals/2026-12-14-system-review.md` |
 | Electrical design (mains + LV), wiring rules | `docs/machine/electrical.md` + `hardware/schematics/` (from P5.1) |
 | Plumbing design, fittings, materials | `docs/machine/plumbing.md` (from P4.12); until then §3.2 and the thread register in `docs/reference/parts.md` |
 | Pin assignments (only when wired) | `docs/machine/pinout.md` (from P2.1) |
@@ -1340,6 +1342,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.31.4 | 2026-12-14 | §14: system review and research brainstorm (proposal, owner review). |
 | 1.31.3 | 2026-12-14 | §3.7: `tools/check_limits.py` (§5.2 ↔ limits constants, CI) and the decisions queue. P1.5 temperature controller structure started. Current status. |
 | 1.31.2 | 2026-12-14 | P1.4 done (state machine, D-086 provisional). P1.10 boiler thermal model and P1.11 runner with two scenarios started. §3.7 markers, Current status. |
 | 1.31.1 | 2026-12-14 | §4.1 canonical units: W, J/K, W/K added for the boiler model (P1.10), per D-077's "added when code first uses it". |
