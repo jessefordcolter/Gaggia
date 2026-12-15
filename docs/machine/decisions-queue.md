@@ -110,3 +110,23 @@ Session 2026-12-14 (unattended P1.4 run). Q1–Q12 are the P1.4 plan questions, 
 ### R1. Self-review of P1.4 and the P1.3 supervisor (2026-12-14)
 - **P1.4 changes (behavior unchanged, all tests green):** dropped a local alias for `Outcome::Refused`; the SelfTest elapsed time is computed where it is used; `Millis` imported instead of a qualified path; removed a doc comment that restated a getter's name and a "P1.8 adds flow here" note (tracked as Q11 instead of in code).
 - **Supervisor (P1.3): no change.** Reviewed for the addendum's bar. The `partial_cmp` matches in `gate` look clever but are what makes a NaN limit or speed stop the pump; a plainer `<=` would let NaN through one branch. Kept as is.
+
+## P1.10 boiler model
+
+### M1. Three bodies, two lagged sensors
+- **Chosen:** element, boiler (water + aluminium), group; boiler TC and bead TC as first-order lags. Explicit Euler.
+- **Options:** two bodies (no element: misses the post-cutoff overshoot P1.5 must handle); separate water and aluminium nodes (one more parameter that the P3 logs can't separate).
+- **If reversed:** `Params` and `step` change; tests follow.
+
+### M2. No parameter values until P3
+- **Chosen:** `Params` has no default; tests use labelled test values. Hard rule 5: boiler mass, element power and conductances are not in §3/§8 or a datasheet.
+- **Consequence:** P1.11 scenarios need a parameter set. Until P3.2 logs exist, the sim can only run on a provisional set, which would need an owner OK (it's a hardware fact by estimate). **Question for the owner:** accept a provisional estimated set (labelled as such) for the sim, or wait for P3.2?
+
+### M3. f64 state inside the model
+- **Chosen:** internal state `f64`, `Celsius` at the API. `f32` stalls near equilibrium (bug entry in the technical reference).
+- **Options:** `f32` with a larger step (hurts the coupling with a 10 ms control loop); Kahan-style compensated sums (more code).
+- **Cost:** soft-float `f64` on the Cortex-M4F, only in the `sim` build.
+
+### M4. New canonical units W, J/K, W/K
+- **Chosen:** added to `crates/units` and §4.1 (roadmap 1.31.1, PATCH) under D-077's "added when code first uses it" rule. `linear!` arithmetic only; the model does its sums on raw values internally.
+- **Options:** typed products (W × s → J, J ÷ J/K → °C): more trait impls for one user.

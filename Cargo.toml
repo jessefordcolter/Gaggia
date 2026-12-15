@@ -8,6 +8,7 @@ members = [
     "crates/drivers/fg304",
     "crates/drivers/max6675",
     "crates/drivers/xdb401",
+    "crates/model",
     "crates/proto",
     "crates/units",
 ]

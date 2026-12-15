@@ -1,0 +1,11 @@
+//! Plant models for simulation (P1.10, D-078): what the control code is
+//! tested against before it meets the machine.
+//!
+//! `no_std` and hardware-free, like `crates/control`; time is passed in.
+//! Only host tests, `tools/sim` and the `sim` firmware build use it (§3.5).
+//!
+//! - [`boiler`]: lumped boiler thermal model.
+#![no_std]
+#![forbid(unsafe_code)]
+
+pub mod boiler;

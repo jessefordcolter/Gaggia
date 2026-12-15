@@ -38,6 +38,9 @@ jobs:
           fi
           cargo build -p control --target thumbv7em-none-eabihf
           cargo build -p control --target riscv32imc-unknown-none-elf
+      # D-078: the plant model runs on the Blackpill in the sim build.
+      - name: model builds no_std
+        run: cargo build -p model --target thumbv7em-none-eabihf
 
   machine:
     name: machine (STM32F411)

@@ -68,6 +68,14 @@ If espflash finds no port, hold **BOOT** while plugging in the XIAO to force dow
 - **Fix:** the supervisor treats NaN and ±infinity exactly like `None`: F11 after 100 ms (L-25), F03 at once (L-10). The heater gate also rejects a non-finite temperature on its own. Tests: `a_non_finite_pressure_reading_latches_f11_after_100_ms`, `a_non_finite_boiler_reading_latches_f03_and_cuts_outputs_in_the_same_step`, both failing without the fix.
 - **Commit:** 9f08543
 
+### Boiler model stalled short of its steady state (P1.10)
+
+- **Symptom:** `the_boiler_settles_where_heater_power_equals_the_losses` failed: after 20 000 simulated seconds at 20 W the boiler sat at 37.97 °C against an analytic 38.18 °C, and stayed there.
+- **Investigation:** the time constants were a few hundred seconds, so the run was long enough. The per-step change near equilibrium was about 1e-6 °C at a 10 ms step.
+- **Root cause:** the state was `f32`. At 38 °C half an `f32` ulp is ≈ 1.9e-6, so `t + dt × rate` rounded back to `t` once the rate fell below ≈ 2e-4 °C/s: the integration stopped moving.
+- **Fix:** the model's state is `f64` internally, with `Celsius` (`f32`) only at the accessors. The test tolerance was tightened from 0.1 °C to 0.01 °C. Same commit as the model (found before it was committed).
+- **Commit:** see `feat(model)` for P1.10
+
 ## Known limitations and open items
 
 - No tasks yet: both `main`s log and park. Tasks arrive in P2.3 (machine) and P7 (coproc).

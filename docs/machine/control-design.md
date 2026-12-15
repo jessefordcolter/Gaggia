@@ -102,3 +102,28 @@ These came out of the same curves and change earlier estimates:
 2. Run it. Read the speed the agreed envelope needs from the table, add 10 %, round up to the next 100 rpm.
 3. Check the relief-valve flow at that speed with the coldest expected inlet water against V-21's result.
 4. Change L-24 in §5.2 through §0.2, then the constant in `crates/control`.
+
+---
+
+## Boiler thermal model (P1.10)
+
+**Status:** structure implemented 2026-12-14 (`crates/model/src/boiler.rs`); **no parameter values yet**. The model, its equations and why it has this shape are in the module docs.
+
+### Parameters and how to derive them
+
+None of these is in §3, §8 or a datasheet, so none is guessed: each is fitted from the P3.2 logs (D-070) and entered here with the log it came from.
+
+| Parameter | Unit | Fitted from |
+|---|---|---|
+| `element`, `element_to_boiler` | J/K, W/K | Overshoot after the SSR opens during the cold warm-up: how far and how fast the boiler TC keeps rising |
+| `boiler` | J/K | Initial slope of the cold warm-up: heater power ÷ (°C/s), once the element has caught up |
+| `boiler_to_ambient` | W/K | Idle cycling at the setpoint: average heater power ÷ (boiler − room) |
+| `group`, `boiler_to_group`, `group_to_ambient` | J/K, W/K | Bead TC on the group (P3.7): its lag behind the boiler during warm-up and its steady offset at idle |
+| `boiler_tc_lag`, `bead_tc_lag` | ms | Step response of each TC (hot-water mug test, P2.4) |
+| Heater power (a `Drive` input) | W | Measured at the heater with the Fluke (V, A) at mains voltage, P3.3; the 1350 W nameplate is for the whole machine |
+
+Re-derive with the same logs if the boiler, element, insulation or TC mounting changes.
+
+### Physical constants
+
+- Water's volumetric heat capacity, 4.18 J/(mL·K) (specific heat × density, CRC Handbook). Varies under 1 % from 20 to 95 °C.
