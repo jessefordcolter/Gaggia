@@ -11,5 +11,6 @@ members = [
     "crates/model",
     "crates/proto",
     "crates/units",
+    "tools/sim",
 ]
 resolver = "2"

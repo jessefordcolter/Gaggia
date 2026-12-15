@@ -1,0 +1,12 @@
+[package]
+name = "sim"
+version = "0.1.0"
+edition = "2021"
+
+# Closed-loop simulation scenarios (P1.11): crates/control against
+# crates/model. Scenarios are tests, so `cargo test` in CI runs them.
+[dependencies]
+control = { version = "0.1.0", path = "../../crates/control" }
+model = { version = "0.1.0", path = "../../crates/model" }
+proto = { version = "0.1.0", path = "../../crates/proto" }
+units = { version = "0.1.0", path = "../../crates/units" }

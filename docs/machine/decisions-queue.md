@@ -130,3 +130,18 @@ Session 2026-12-14 (unattended P1.4 run). Q1–Q12 are the P1.4 plan questions, 
 ### M4. New canonical units W, J/K, W/K
 - **Chosen:** added to `crates/units` and §4.1 (roadmap 1.31.1, PATCH) under D-077's "added when code first uses it" rule. `linear!` arithmetic only; the model does its sums on raw values internally.
 - **Options:** typed products (W × s → J, J ÷ J/K → °C): more trait impls for one user.
+
+## P1.11 sim runner
+
+### S1. Scenarios are `cargo test` tests in `tools/sim`
+- **Chosen:** `tools/sim` is a library crate in the root workspace; each scenario is a `#[test]`, so CI's `cargo test` runs them (§4.3) with no extra CI step or binary.
+- **Options:** a binary with a scenario list and exit codes; a TOML scenario format. Both add machinery with one user.
+
+### S2. Stand-ins until P1.5–P1.7 and the hydraulics model exist
+- **Chosen (`tools/sim/src/standin.rs`):** on/off thermostat at 93 °C on the boiler TC; brew band ±1 °C on the boiler TC (not the puck, D-035); 1000 W heater (not measured; below the 1350 W nameplate, which includes the pump); 2000 rpm and 9 bar during a shot; 2 mL/s shot flow; pump never stalls.
+- **Consequence:** scenarios check state flow and the safety chain only. The P1 go/no-go targets (overshoot ≤ 1 °C, puck ±0.5 °C, pressure tracking) are **not** checked yet; each joins when its controller replaces its stand-in.
+- **Placeholder boiler parameters** (`PLACEHOLDER_BOILER`): same test values as the model tests, labelled not-the-machine. See M2: the owner decides whether a provisional estimated set is acceptable before P3.2.
+
+### S3. What the two scenarios assert today
+- **Cold warm-up:** heater off until SelfTest passes (invariant 3), heating happens, Ready within 60–300 s on the placeholder set (99.9 s observed), no fault, no pumping, solenoid released.
+- **Single shot:** rocker on → Brewing, pump and solenoid on, the boiler cools; rocker off → pump 0 in the same step, solenoid released exactly L-20 later, Ready, no fault.
