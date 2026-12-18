@@ -89,6 +89,8 @@ fn the_derivative_acts_on_the_measurement_so_a_setpoint_change_gives_no_kick() {
     let mut pid = Pid::new();
     pid.step(at(0), &p, &reading(90.0));
     assert_eq!(pid.step(at(1_000), &p, &reading(89.9375)), 0.625);
+    // The same fall over 2 s is half the rate.
+    assert_eq!(pid.step(at(3_000), &p, &reading(89.875)), 0.3125);
 }
 
 #[test]

@@ -241,6 +241,44 @@ fn an_ssr_that_sticks_at_any_moment_is_caught_after_the_same_rise() {
 }
 
 #[test]
+fn the_rise_counts_over_the_whole_l11_window_and_no_longer() {
+    // 93 °C in the first step only, 94 °C after it, then 103.25 °C: more
+    // than L-11's rise above the first reading, not above the others.
+    for (jump_at, stuck) in [(20_000, true), (21_000, false)] {
+        let mut sup = Supervisor::new();
+        let jumps = |now: Instant| {
+            let mut i = heater_off_rising(0.0)(now);
+            i.readings.boiler = Some(Celsius::new(match now.as_millis() {
+                0 => 93.0,
+                t if t < jump_at => 94.0,
+                _ => 103.25,
+            }));
+            i
+        };
+        run(&mut sup, 0, jump_at, jumps);
+        let latched = sup.latched().contains(FaultCode::StuckSsr);
+        assert_eq!(latched, stuck, "jump at {jump_at} ms");
+    }
+}
+
+#[test]
+fn a_rise_made_by_the_heater_does_not_count_once_it_switches_off() {
+    let mut sup = Supervisor::new();
+    // Off for 1 s, on for 15 s (93 → 108 °C), then off and steady.
+    let heats = |now: Instant| {
+        let t = now.as_millis();
+        let mut i = heater_off_rising(0.0)(now);
+        i.demand.heater = (1_000..16_000).contains(&t);
+        i.readings.boiler = Some(Celsius::new(
+            93.0 + (t.clamp(1_000, 16_000) - 1_000) as f32 / 1_000.0,
+        ));
+        i
+    };
+    run(&mut sup, 0, 40_000, heats);
+    assert!(sup.latched().is_empty());
+}
+
+#[test]
 fn a_rise_slower_than_l11_does_not_latch() {
     let mut sup = Supervisor::new();
     // 8 °C in every 20 s window.
