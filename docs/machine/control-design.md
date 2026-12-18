@@ -132,7 +132,7 @@ Re-derive with the same logs if the boiler, element, insulation or TC mounting c
 
 ## Temperature controller (P1.5)
 
-**Status:** structure implemented 2026-12-14 (`crates/control/src/temperature/`); **no gains or offsets yet**. Model, anti-windup and output scheme are in the module docs.
+**Status:** structure implemented 2026-12-14, once per window since 2026-12-18 (`crates/control/src/temperature/`); **no gains or offsets yet**. Model, anti-windup and output scheme are in the module docs.
 
 ### Parameters and how to derive them
 
@@ -141,6 +141,11 @@ Re-derive with the same logs if the boiler, element, insulation or TC mounting c
 | `kp`, `ki`, `kd` | duty/°C, duty/(°C·s), duty/(°C/s) | Tuned on `crates/model` once P3.4 has fitted it, against the P1 go/no-go (overshoot ≤ 1.0 °C, puck ±0.5 °C through a 30 s shot); refined on the machine in P5 |
 | `heater_power` | W | Measured at the heater in P3.3 (Fluke, V × A at mains voltage); the same value drives the model |
 | `puck_offset` | °C | Boiler TC minus basket-probe temperature at steady state, P3.4 (stock puck offset), then P5 |
+
+### Starting values, tuned later
+
+- **Brew band** (§3.6): in within ±1 °C; out above +2 °C at once (L-22), below −2 °C after 5 s. Re-derive in P5 from puck temperature through real shots.
+- **Steam ready** (§3.6): on 0.1 bar below target, off 0.3 bar below. Re-derive in P6 from the pressure dip while steaming milk.
 
 ### Fixed by the spec, not tuned
 

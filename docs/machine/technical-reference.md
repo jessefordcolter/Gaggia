@@ -76,7 +76,25 @@ If espflash finds no port, hold **BOOT** while plugging in the XIAO to force dow
 - **Fix:** the model's state is `f64` internally, with `Celsius` (`f32`) only at the accessors. The test tolerance was tightened from 0.1 °C to 0.01 °C. Same commit as the model (found before it was committed).
 - **Commit:** see `feat(model)` for P1.10
 
+### A steam-hot boiler could start a shot (P1.4 state machine)
+
+- **Symptom:** found in the owner review (2026-12-18), not on hardware. Steam, then hot water, then steam rocker off, then a brew flick: a shot started with the boiler far above brew temperature. L-22 forbids that.
+- **Investigation:** followed the path through §3.6. Hot water went straight to `Ready` when the steam rocker went off, and `Ready` started a shot without looking at the temperature.
+- **Root cause:** `Ready` meant "was at brew temperature once". Nothing took the machine out of it when the temperature changed.
+- **Fix:** `AtBrewTemp` replaces `Ready` and holds only while the temperature is in the band (`BrewBand`); `Adjusting` replaces Heating and Cooldown. Only `AtBrewTemp` starts a shot; anywhere else a brew flick flushes (D-086, D-089). Test: `a_steam_hot_boiler_never_starts_a_shot_after_hot_water`.
+- **Commit:** 01ee4ae
+
+### Stuck-SSR check: false alarm on leftover heat, and a late catch (L-11)
+
+- **Symptom:** two faults in one check, both found on the host. The first limit (2 °C in 20 s) would have tripped after an ordinary switch-off. The first always-on version then caught some stuck SSRs up to 10 s late.
+- **Investigation:** the simulated healthy boiler rises ≈ 6 °C after the heater goes off, because the element is hotter than the water; a stuck SSR gives ≈ 23 °C in 20 s. Rereading the new check showed that its window restarted every 20 s, so a rise across a restart was measured in two halves.
+- **Root cause:** the limit was set without the element's stored heat, and the window was fixed instead of rolling.
+- **Fix:** the limit is 10 °C (D-086, provisional until the P3.2 logs). The check keeps the lowest reading of each second for the whole window. Tests: `leftover_element_heat_after_switch_off_is_not_a_stuck_ssr`, `an_ssr_that_sticks_at_any_moment_is_caught_after_the_same_rise`.
+- **Commits:** fab5eca, aa56c2d
+
 ## Known limitations and open items
+
+- L-11 can't see a stuck SSR while the controller keeps switching the heater on: it needs 20 s of commanded off to judge. When the boiler passes its target the controller stops asking, and the check starts.
 
 - No tasks yet: both `main`s log and park. Tasks arrive in P2.3 (machine) and P7 (coproc).
 - The crates in `crates/drivers/*` have no tests yet; P2.2 adds the `embedded-hal-mock` tests §4 requires.
