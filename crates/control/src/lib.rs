@@ -10,6 +10,7 @@
 //! - [`state`]: the machine state machine (P1.4, §3.6, D-086 state machine refinements): supplies the
 //!   supervisor's permits, stops water (L-15 water timeout), auto-off (L-19), the status
 //!   LEDs (D-076 three red status LEDs) and the self-test (F09 self-test failure).
+//! - [`steam`]: when steam is ready (D-090).
 //! - [`temperature`]: the temperature controller (P1.5): PID, shot
 //!   feed-forward, puck offset, time-proportional SSR output.
 #![no_std]
@@ -19,4 +20,5 @@
 pub mod limits;
 pub mod safety;
 pub mod state;
+pub mod steam;
 pub mod temperature;

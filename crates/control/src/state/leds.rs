@@ -1,7 +1,7 @@
 //! Status LED patterns (D-076 three red status LEDs, §3.6). Three red LEDs behind the power, brew
-//! and steam rocker windows, each on or off. Timing values are D-086 (state machine refinements)
-//! choices (provisional, `docs/machine/decisions-queue.md` Q12), not §5.2
-//! limits: they only have to be readable.
+//! and steam rocker windows, each on or off. The patterns are the table in §3.6
+//! (D-090 LED meanings). Timing values are not §5.2 limits: they only have to
+//! be readable.
 
 use proto::FaultCode;
 use units::{Instant, Millis};
@@ -9,8 +9,9 @@ use units::{Instant, Millis};
 use super::{Inputs, State, StateMachine};
 use crate::temperature::BrewTemp;
 
-/// Standby: the power LED is on this long, then off this long (D-076 three red status LEDs).
-const STANDBY_HALF_PERIOD: Millis = Millis::from_millis(1_000);
+/// Slow blink (standby, too hot to brew, open the steam knob): on this long,
+/// then off this long.
+const SLOW_HALF_PERIOD: Millis = Millis::from_millis(1_000);
 /// Fault count: each blink is on this long, then off this long.
 const COUNT_HALF_PERIOD: Millis = Millis::from_millis(300);
 /// Fault count: dark this long after the last blink, then repeat.
@@ -73,9 +74,10 @@ impl StateMachine {
             None => {}
         }
         let in_band = inputs.brew_temp == BrewTemp::InBand;
+        let slow_blink = square(now - self.entered, SLOW_HALF_PERIOD);
         match self.state {
             State::Standby => Leds {
-                power: square(now - self.entered, STANDBY_HALF_PERIOD),
+                power: slow_blink,
                 brew: false,
                 steam: false,
             },
@@ -92,17 +94,22 @@ impl StateMachine {
                 brew: in_band,
                 steam: false,
             },
-            State::Steaming => Leds {
+            State::Adjusting => Leds {
+                power: true,
+                brew: inputs.brew_temp == BrewTemp::Above && slow_blink,
+                steam: false,
+            },
+            State::SteamHeat => Leds {
                 power: true,
                 brew: false,
-                steam: true,
+                steam: inputs.trapped_water && slow_blink,
             },
-            State::HotWater { .. } => Leds {
+            State::Steaming | State::HotWater { .. } => Leds {
                 power: true,
                 brew: false,
                 steam: inputs.steam_ready,
             },
-            State::SelfTest | State::Adjusting | State::SteamHeat => Leds {
+            State::SelfTest => Leds {
                 power: true,
                 brew: false,
                 steam: false,

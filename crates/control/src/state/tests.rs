@@ -35,6 +35,7 @@ fn quiet() -> Inputs {
         faulted: false,
         brew_temp: BrewTemp::Below,
         steam_ready: false,
+        trapped_water: false,
         shot_done: false,
         no_puck: false,
         request: None,
@@ -533,6 +534,19 @@ fn steam_heat_becomes_steaming_when_steam_pressure_is_reached() {
 }
 
 #[test]
+fn trapped_water_is_never_steam_ready() {
+    let mut rig = steam_heat();
+    rig.inputs.steam_ready = true;
+    rig.inputs.trapped_water = true;
+    let out = rig.step();
+    assert_eq!(rig.kind(), M::SteamHeat);
+    assert_eq!(out.permit, HEAT_ONLY, "heating continues (L-17)");
+    rig.inputs.trapped_water = false;
+    rig.step();
+    assert_eq!(rig.kind(), M::Steaming);
+}
+
+#[test]
 fn steam_heat_goes_to_hot_water_on_the_brew_rocker() {
     let mut rig = steam_heat();
     rig.inputs.brew_rocker = true;
@@ -900,22 +914,67 @@ const fn lit(power: bool, brew: bool, steam: bool) -> Leds {
     Leds { power, brew, steam }
 }
 
+/// The LEDs at four moments: entry, end of the first half period, one half
+/// period later, one full period later.
+fn leds_over_a_slow_blink(rig: &Rig) -> [Leds; 4] {
+    let e = rig.entered();
+    [e, e + 999, e + 1_000, e + 2_000].map(|t| leds(rig, t, None))
+}
+
 #[test]
-fn leds_follow_the_stock_lamps() {
-    let t = 0;
-    assert_eq!(leds(&heating(), t, None), lit(true, false, false));
-    assert_eq!(leds(&at_brew_temp(), t, None), lit(true, true, false));
-    assert_eq!(leds(&steam_heat(), t, None), lit(true, false, false));
-    assert_eq!(leds(&steaming(), t, None), lit(true, false, true));
-    assert_eq!(leds(&cooling(), t, None), lit(true, false, false));
-    let mut rig = brewing();
-    assert_eq!(leds(&rig, t, None), lit(true, true, false));
-    rig.inputs.brew_temp = BrewTemp::Below;
-    assert_eq!(leds(&rig, t, None), lit(true, false, false));
-    let mut rig = hot_water();
-    assert_eq!(leds(&rig, t, None), lit(true, false, false));
-    rig.inputs.steam_ready = true;
-    assert_eq!(leds(&rig, t, None), lit(true, false, true));
+fn adjusting_shows_power_only_when_too_cold() {
+    let shown = leds_over_a_slow_blink(&heating());
+    assert_eq!(shown, [lit(true, false, false); 4]);
+}
+
+#[test]
+fn adjusting_slow_blinks_the_brew_led_when_too_hot() {
+    let on = lit(true, true, false);
+    let off = lit(true, false, false);
+    assert_eq!(leds_over_a_slow_blink(&cooling()), [on, on, off, on]);
+}
+
+#[test]
+fn at_brew_temp_lights_the_brew_led() {
+    let shown = leds_over_a_slow_blink(&at_brew_temp());
+    assert_eq!(shown, [lit(true, true, false); 4]);
+}
+
+#[test]
+fn a_shot_or_flush_lights_the_brew_led_while_in_band() {
+    for mut rig in [brewing(), flushing()] {
+        rig.inputs.brew_temp = BrewTemp::InBand;
+        assert_eq!(leds(&rig, 0, None), lit(true, true, false));
+        for out_of_band in [BrewTemp::Below, BrewTemp::Above] {
+            rig.inputs.brew_temp = out_of_band;
+            assert_eq!(leds(&rig, 0, None), lit(true, false, false));
+        }
+    }
+}
+
+#[test]
+fn steam_heat_keeps_the_steam_led_off() {
+    let shown = leds_over_a_slow_blink(&steam_heat());
+    assert_eq!(shown, [lit(true, false, false); 4]);
+}
+
+#[test]
+fn steam_heat_slow_blinks_the_steam_led_when_the_knob_must_be_opened() {
+    let mut rig = steam_heat();
+    rig.inputs.trapped_water = true;
+    let on = lit(true, false, true);
+    let off = lit(true, false, false);
+    assert_eq!(leds_over_a_slow_blink(&rig), [on, on, off, on]);
+}
+
+#[test]
+fn steaming_and_hot_water_light_the_steam_led_while_steam_is_ready() {
+    for mut rig in [steaming(), hot_water()] {
+        for ready in [true, false] {
+            rig.inputs.steam_ready = ready;
+            assert_eq!(leds(&rig, 0, None), lit(true, false, ready));
+        }
+    }
 }
 
 #[test]

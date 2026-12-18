@@ -124,6 +124,7 @@ impl Sim {
             faulted: !self.supervisor.latched().is_empty(),
             brew_temp: self.band.step(self.now, standin::SETPOINT, Some(boiler_tc)),
             steam_ready: false,
+            trapped_water: false,
             shot_done: false,
             no_puck: false,
             request: None,

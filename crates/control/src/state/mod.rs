@@ -66,6 +66,9 @@ pub struct Inputs {
     pub brew_temp: BrewTemp,
     /// Steam pressure reached (P1.8 steam controller).
     pub steam_ready: bool,
+    /// The boiler is hot enough for steam but full of water or air (L-17
+    /// trapped water): the steam knob must be opened briefly.
+    pub trapped_water: bool,
     /// The profile's target is reached (P1.7 profile engine).
     pub shot_done: bool,
     /// Water has run without building pressure, so there is no puck (P1.7
@@ -455,7 +458,9 @@ impl StateMachine {
             State::SteamHeat | State::Steaming if !steam => Some(State::Adjusting),
             State::SteamHeat | State::Steaming if edges.brew_on => Some(hot_water),
             State::SteamHeat | State::Steaming if idle => Some(State::Standby),
-            State::SteamHeat if inputs.steam_ready => Some(State::Steaming),
+            State::SteamHeat if inputs.steam_ready && !inputs.trapped_water => {
+                Some(State::Steaming)
+            }
             State::SteamHeat | State::Steaming => None,
         };
 
