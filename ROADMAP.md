@@ -6,9 +6,9 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.31.4** |
+| Version | **1.32.0** |
 | Status | Active |
-| Date | 2026-12-14 |
+| Date | 2026-12-17 |
 | Owner | Jesse Smith |
 | Machine | Gaggia Classic Pro (2019), SIN035R, 120 V / 60 Hz / 1350 W |
 | Repository | `github.com/jessefordcolter/Gaggia` (public) |
@@ -19,14 +19,14 @@
 ## Current status
 
 - **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14
-- **Machine:** disassembled since 2026-12-10 (D-069). Leak fixed 2026-12-11 at the steam wand–boiler O-ring (stopgap, P3.8); wiring photographed. Next: semi-working reassembly (D-070), cold leak test before heat
+- **Machine:** reassembled and running (owner, 2026-12-17; D-070). It stays together until one teardown for the full install (P5). Steam wand–boiler O-ring is still the stopgap (P3.8). No longer leaks (owner, 2026-12-17). Next: temporary temperature and pressure logging (P3.1, P3.2)
 - **Next action:**
-  - **Owner:** read the system review proposal (`docs/proposals/2026-12-14-system-review.md`, top-10 at the end); review `docs/machine/decisions-queue.md`, most important first: FE1 (stored heat vs L-11, stuck SSR: false F04 risk), FE2 (panic without a watchdog), FE3 (permits built outside the state machine), G1 (hot water into a closed knob), G2 (steam injection permit), M2 (placeholder boiler parameters), then D-086 (provisional) Q1–Q12 and the rest. Also: V-23 image licensing; empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
+  - **Owner:** review `docs/machine/decisions-queue.md` from top to bottom (it merges the system review proposal). Also: V-23 image licensing; empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
   - **Claude:** finish P1.5 (derivative filter or PID rate, T2; brew band, T5; wire the time-proportional output into the sim); P1.10 second half (hydraulics, saturation); P1.11 scenarios as controllers land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
   - **Done 2026-12-14:** D-086 provisional (1.31.0); P1.4 state machine; units W, J/K, W/K (1.31.1); P1.10 boiler thermal model; P1.11 runner with two scenarios; second session: fresh-eyes review (12 findings), `missing_docs` on every library crate, short names after IDs in code comments, `tools/check_limits.py` in CI, P1.5 structure. `gh` isn't installed on this Mac, so CI results weren't read; every CI step was run locally and passed.
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
-- **Blocked on:** Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the reassembled machine (D-070) waits for the P2 drivers and the bench console (D-075). Boiler model parameters wait for the P3.2 logs, or an owner OK on a provisional estimated set (decisions queue M2). D-086 awaits owner review
+- **Blocked on:** Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the running machine (D-070) waits for the P2 drivers and the bench console (D-075). Boiler model parameters wait for the P3.2 logs, or an owner OK on a provisional estimated set (decisions queue M2). D-086 awaits owner review
 
 *Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
 
@@ -515,7 +515,7 @@ Initial values: a value marked *(tune)* is finalized in the named phase and the 
 | L-01 | Brew pressure ceiling | **10.0 bar** | Control clamp |
 | L-02 | Over-pressure fault | > **10.8 bar** for 200 ms | Pump 0, heater off, latch |
 | L-03 | Relief valve | **11.0 bar** ±0.3 | Mechanical |
-| L-04 | FG304 absolute discharge maximum | 12 bar | Manufacturer, design constraint |
+| L-04 | FG304 absolute discharge maximum | 12 bar | Manufacturer, design constraint. Never exceeded, tests included; the unmodified stock machine is exempt (D-087) |
 | L-05 | Steam pressure target | **2.0 bar** default, settable 1.0–2.5 bar *(tune P6)* | Control |
 | L-06 | Boiler temperature cap (steam) | **155 °C** | Control clamp; also in the safety supervisor's gate (D-083) |
 | L-07 | Over-temperature fault | > **165 °C** on the boiler TC (D-063) | Heater off, latch, alarm |
@@ -763,13 +763,13 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 ### P3 — Shadow mode and fit check
 
 **Goal:** Real data from the stock machine, read-only and reversible, to fit the models. Physical layout settled.
-*D-069: the machine was disassembled early (2026-12-10). P3.5, P3.6 and P3.8 run during the teardown now. D-070: after the leak fix it is reassembled **semi-working** to log the boiler model and the puck temperature offset (P3.1, P3.2, P3.4). P3.3, P3.7 and V-10 remain open.*
+*D-069: the machine was disassembled early (2026-12-10). P3.5, P3.6 and P3.8 run during the teardown now. D-070: after the leak fix it is reassembled **semi-working** to log the boiler model and the puck temperature offset (P3.1, P3.2, P3.4). P3.3, P3.7 and V-10 remain open. **2026-12-17 (owner): the machine is back together and running,** so all P3 logging, P3.3, P3.7 and V-10 can run on it.*
 **Window:** Dec 30–Jan 4 (optionally before the trip, if parts arrive by ~Dec 18) · **Depends on:** P2
 
 | ID | Task |
 |---|---|
 | P3.1 | Install sensors without changing stock behavior: M4 TC clamped to the boiler wall (Kapton-isolated); bead TC on the group (P3.7); XDB401 tee'd into the stock pump line. Logger: Blackpill → RTT → bench console (D-075). |
-| P3.2 | Log: cold warm-up · idle cycling · ≥ 10 shots with the **basket probe** · ≥ 3 steam sessions incl. a **knob-closed steam heat-up** (hydraulic pressure rise) · back-to-back shots. The cold warm-up log includes boiler pressure: the stock baseline for V-24 |
+| P3.2 | Log: cold warm-up · idle cycling · ≥ 10 shots with the **basket probe** · ≥ 3 steam sessions incl. a **knob-closed steam heat-up** (hydraulic pressure rise) · back-to-back shots. The cold warm-up log includes boiler pressure: the stock baseline for V-24. Stock pressure may exceed 12 bar, and is recorded (D-087): the XDB401's range ends at 12 bar (overload limit 18 bar, `parts.md`), so fit the 0–14 bar reference gauge beside it and note the peak |
 | P3.3 | Map internal temperatures during a long steam session at the planned PSU, pump, fuse, controller and LED locations, and the reservoir water (closes V-22); the PSU slot and logic-board readings feed the IRM-90 and TSR derating check (V-16) |
 | P3.4 | Fit `crates/model` parameters; tune the L-09 heating-rate thresholds; measure the stock puck offset |
 | P3.5 | Physical fit: measure the chassis for CAD; place FG304, filter, PSU, controller, SSR, cutout |
@@ -782,7 +782,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | Data logged | ≥ 1 cold warm-up, ≥ 10 shots, ≥ 3 steam sessions |
 | Model fit | Simulated warm-up matches logged within 1.5 °C RMS |
 | Internal temperatures | All planned components within ratings at their locations (FG304 ≤ 40 °C ambient at max torque, or placement changed) |
-| Reversibility | Machine stock-functional after every session *(n/a while disassembled, D-069)* |
+| Reversibility | Machine stock-functional after every session *(applies again: reassembled, 2026-12-17)* |
 | Layout | Placement drawing agreed |
 
 ---
@@ -1067,7 +1067,7 @@ Open checks first, then closed ones, each in V-number order.
 | V-16 | D-071 supply parts: IRM-90-24ST, TSR 1-2450E, branch fuse | **On arrival:** IRM label reads 80–305 VAC and UL62368-1; fuse body or datasheet marked time-lag (T). **P2:** 5 V ripple at the ADS1015 with all 5 V loads running (P0.9 method); worst-case 5 V current (Fluke in series, Wi-Fi transmitting, LEDs on; the ≈ 650 mA estimate assumed RGB full white and drops with D-076); the IRM-90 starts cleanly into the hold-up capacitor. **P3.3:** PSU slot and logic-board temperatures vs IRM-90 derating (p.3) and TSR derating above 61 °C | P2 / P3 | Open (ordered 2026-12-12). Scheduled: arrival checks on delivery; P2 items by 2026-12-29; P3.3 by 2027-01-04 |
 | V-17 | FG304 real supply current (start-up, steady 9 bar, choked) vs the IRM-90-24ST rating; the typical-shot 0.3–0.6 A pump figure is an estimate. The V-19 derivation puts 9 bar at ≈ 80–95 mNm and ≈ 2000–2500 rpm, so expect ≈ 1–1.5 A (`control-design.md` §5) | Fluke in series on the 24 V feed, P4 rig (P4.10) | P4 | Open, scheduled in the P4 window (by 2027-01-09). If the peak trips the IRM-90's hiccup or exceeds its derated rating, the owner decides on a pump-speed cap and ramped changes (new `L-##`) |
 | V-18 | FG304 below its 300 RPM rated minimum (§8.1): a typical shot was estimated at ≈ 330–430 RPM, pre-infusion and low-flow lower. Corrected 2026-12-13 by the V-19 derivation: with slip, 9 bar runs at ≈ 2000–2500 rpm, so below 300 rpm matters mainly at start and stop. Affects smooth running, speed resolution and the L-14 threshold (≥ 300 RPM commanded) | Run at 300 RPM and below on the P4 rig; tacho stability and flow (P4.10) | P4 | Open: owner question raised 2026-12-12; scheduled in the P4 window (by 2027-01-09) |
-| V-21 | Relief valve at full flow: the pressure at which it passes the worst-case pump flow at the L-24 cap (≈ 7.4 mL/s at 2800 rpm, 5 °C water) must be ≤ 12 bar (L-04). Only the opening pressure (L-03) is known | P4 rig with the reference gauge, cold water, needle valve closed, speed stepped up to the cap; above the L-23 self-test cap, so a supervised rig test | P4 | Open (2026-12-13), D-082 |
+| V-21 | Relief valve at full flow: the pressure at which it passes the worst-case pump flow at the L-24 cap (≈ 7.4 mL/s at 2800 rpm, 5 °C water) must be ≤ 12 bar (L-04). Only the opening pressure (L-03) is known | P4 rig with the reference gauge, cold water, needle valve closed, speed stepped up to the cap; above the L-23 self-test cap, so a supervised rig test. Stop at 11.7 bar on the gauge (12 bar less its ±0.3 bar error, D-087); if that comes before full speed, the check fails and L-24 is lowered | P4 | Open (2026-12-13), D-082 |
 | V-22 | Reservoir (pump inlet) water temperature over a session (shots + steam). Warm water raises slip: at 35 °C a 9 bar, 2 mL/s shot needs ≈ 2775 rpm; near 55 °C it exceeds the D-068 maximum | Reservoir water reading in the P3.3 temperature map (long steam session) | P3.3 | Open (2026-12-13), D-082. Owner, 2026-12-13: the reservoir is the stock tank, it can't be moved, and it is expected to stay at room temperature. The P3.3 reading closes this check |
 | V-23 | Third-party images in the public repo: `hardware/schematics/stock-operation/0-wiring.png` and `overview.jpg` contain Gaggia's product photo. Carried over from the P0.1 report | Owner: confirm they may be published, or replace them with own drawings or photos | P1 | Open (2026-12-13) |
 | V-24 | Boiler pressure during a cold brew heat-up with the check valve fitted. Water expands ≈ 3.6 % from 20 °C to 93 °C; a full boiler sealed by the check valve and the closed solenoid may push the pressure toward the relief valve (L-03, 11.0 bar) and past L-02 (10.8 bar), latching F06 in an ordinary heat-up. L-17 covers this only in steam heat-up. A trip is safe (heater off, pump 0) but would make the machine unusable | Log boiler pressure and TC through a cold heat-up: stock baseline in P3.2, then the first heat-up with the new plumbing (P5.13, supervised) | P5.13 | Open (2026-12-13), raised with D-085. If the pressure rises toward L-02, a fix (for example a short solenoid bleed when the pressure rises with the pump off) is decided then |
@@ -1146,6 +1146,7 @@ Open checks first, then closed ones, each in V-number order.
 | GaggiaScale 200 g cell + overload stop | Backlog | Pending P8.5 decision |
 | Usage-learned pre-heat schedule | Backlog | |
 | Link UART reception by DMA + idle-line interrupt | Backlog | Only if P2.7 shows CPU load or latency needs it (D-079 link) |
+| Stock mode (easter egg) | Backlog | A profile that follows the stock machine's recorded temperature and pressure curves (owner, 2026-12-17), from the P3.2 logs. Every §5 limit still applies |
 | RGB status LEDs | Backlog | WS2812B + 74AHCT125 in hand; supersede D-076 if adopted |
 
 ---
@@ -1203,6 +1204,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-016 | FG304 gear pump with a check valve between pump and boiler | Stock Ulka |
 | D-017 | Pressure sensor and relief valve on the boiler side of the check valve | — |
 | D-018 | Relief valve 11.0 bar; firmware brew ceiling 10.0 bar | Relief valve ~12 bar; "software limit 12 bar" |
+| D-087 | **Pressure never exceeds 12 bar, tests included** (owner decision, 2026-12-17). This is L-04 applied to every build, service mode and bench test. The relief-valve self-test keeps its lower cap (L-23); V-21 stops at 11.7 bar on the gauge. **Exception:** the unmodified stock machine, whose own pump and valve set its pressure, may exceed 12 bar while its baseline is logged (P3.2) | L-04 as a design constraint only |
 | D-019 | XDB401 0–1.2 MPa via ADS1015 with ratiometric 5 V correction | "0–12 MPa" in old test-rig code |
 | D-020 | 10 µm large-area inlet filtration (in-tank preferred) | "Skip the pre-filter" |
 | D-021 | *(Superseded by D-065)* Wetted path: metal fittings + PTFE; silicone suction-side only; stainless/plastic at FG304 ports; nothing new into the aluminium boiler | Barb + clamp test-rig plumbing |
@@ -1342,6 +1344,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.32.0 | 2026-12-17 | Machine reassembled and running (Current status, P3, D-070). No longer leaks. D-087: pressure never above 12 bar, tests included (L-04, V-21), except the unmodified stock machine during baseline logging (P3.2). Backlog: stock mode follows the recorded stock curves. |
 | 1.31.4 | 2026-12-14 | §14: system review and research brainstorm (proposal, owner review). |
 | 1.31.3 | 2026-12-14 | §3.7: `tools/check_limits.py` (§5.2 ↔ limits constants, CI) and the decisions queue. P1.5 temperature controller structure started. Current status. |
 | 1.31.2 | 2026-12-14 | P1.4 done (state machine, D-086 provisional). P1.10 boiler thermal model and P1.11 runner with two scenarios started. §3.7 markers, Current status. |
