@@ -9,6 +9,8 @@
 //!   gate that enforces invariants 1–6 (§5.1).
 //! - [`machine`]: one control step of the state machine and the supervisor
 //!   together; what the firmware and the simulator call.
+//! - [`profile`]: the profile engine (P1.7): which pressure and flow ceilings
+//!   apply now, when a shot is done, and whether there is a puck.
 //! - [`state`]: the machine state machine (P1.4, §3.6, D-086 state machine refinements): supplies the
 //!   supervisor's permits, stops water (L-15 water timeout), auto-off (L-19), the status
 //!   LEDs (D-076 three red status LEDs) and the self-test (F09 self-test failure).
@@ -25,6 +27,7 @@
 
 pub mod limits;
 pub mod machine;
+pub mod profile;
 pub mod safety;
 pub mod state;
 pub mod steam;
