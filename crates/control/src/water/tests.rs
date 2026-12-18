@@ -154,6 +154,20 @@ fn a_rising_pressure_ceiling_does_not_disturb_the_integral() {
 }
 
 #[test]
+fn a_ramp_while_flow_holds_the_pump_does_not_count_the_fill_as_puck_flow() {
+    let p = params((10.0, 0.0), (0.0, 0.0));
+    let mut c = Controller::new();
+    // 2 mL/s at 4 bar holds the pump all through the ramp.
+    for (ms, ceiling) in [(0, 5.0), (10, 7.0), (20, 9.0)] {
+        let speed = c.step(at(ms), &p, &inputs((ceiling, 2.0), 4.0, 10.0));
+        assert_eq!(speed, Rpm::new(10.0));
+    }
+    // At 9 bar only the slip speed is left, not slip plus 2 mL/s.
+    let speed = c.step(at(30), &p, &inputs((9.0, 2.0), 9.0, 20.0));
+    assert_eq!(speed, Rpm::new(18.0));
+}
+
+#[test]
 fn switching_from_flow_to_the_pressure_already_there_does_not_move_the_speed() {
     let p = params((10.0, 4.0), (0.0, 0.0));
     let mut c = Controller::new();

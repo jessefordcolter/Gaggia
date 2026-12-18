@@ -36,12 +36,13 @@
 //! slowing the pump before the target, because its proportional part shrinks
 //! as the pressure comes up.
 //!
-//! When a new phase changes the ceilings while flow holds the pump, the
+//! When the pressure ceiling comes down while flow holds the pump, the
 //! pressure integral starts from the speed now, less the slip at the pressure
 //! now: what the puck is taking. So a phase that asks for the pressure
 //! already there doesn't move the speed. It is **not** kept following all the
-//! time: in a fast rise most of the flow only builds pressure, and an integral
-//! that took it for puck flow overshot 9 bar by 2 bar in simulation.
+//! time, nor while the ceiling rises (a ramp moves it every step): in a fast
+//! rise most of the flow only builds pressure, and an integral that took it
+//! for puck flow overshot 9 bar by 2 bar in simulation.
 //!
 //! Each loop integrates only while it holds the pump and the speed isn't at a
 //! limit it would push past.
@@ -160,7 +161,8 @@ pub struct Controller {
 #[derive(Debug, Clone, Copy)]
 struct Last {
     at: Instant,
-    ceilings: Ceilings,
+    /// The pressure ceiling it worked to.
+    target: Bar,
     /// The speed, if the flow loop held the pump.
     flow_held: Option<Rpm>,
 }
@@ -197,12 +199,12 @@ impl Controller {
 
         let no_flow = MlPerSec::new(0.0);
         if let Some(Last {
-            ceilings,
+            target: last_target,
             flow_held: Some(speed),
             ..
         }) = self.last
         {
-            if ceilings != inputs.ceilings {
+            if target < last_target {
                 // Not below zero: a pump still starting up isn't a puck that
                 // gives water back.
                 self.pressure_integral =
@@ -237,7 +239,7 @@ impl Controller {
         };
         self.last = Some(Last {
             at: now,
-            ceilings: inputs.ceilings,
+            target,
             flow_held: by_flow_is_lower.then_some(speed),
         });
         speed
