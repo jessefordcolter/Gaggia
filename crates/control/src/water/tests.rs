@@ -168,6 +168,18 @@ fn a_ramp_while_flow_holds_the_pump_does_not_count_the_fill_as_puck_flow() {
 }
 
 #[test]
+fn a_constant_pressure_ceiling_does_not_count_the_rise_as_puck_flow() {
+    let p = params((2.0, 0.0), (0.0, 0.0));
+    let mut c = Controller::new();
+    // Flow holds at 8.25 bar: 2 + 16.5, under 18 + 2 × 0.75.
+    let rising = c.step(at(0), &p, &inputs((9.0, 2.0), 8.25, 18.5));
+    assert_eq!(rising, Rpm::new(18.5));
+    // Pressure takes over before 9 bar: 18 + 2 × 0.25, nothing added.
+    let near = c.step(at(10), &p, &inputs((9.0, 2.0), 8.75, 19.5));
+    assert_eq!(near, Rpm::new(18.5));
+}
+
+#[test]
 fn switching_from_flow_to_the_pressure_already_there_does_not_move_the_speed() {
     let p = params((10.0, 4.0), (0.0, 0.0));
     let mut c = Controller::new();
