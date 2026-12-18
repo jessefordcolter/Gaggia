@@ -50,12 +50,12 @@ use crate::saturation::saturation_pressure;
 
 /// Pump fit to the MG300 datasheet curves, p.2 (V-19;
 /// `tools/pump_slip.py`): mL per revolution…
-const PUMP_ML_PER_REV: f64 = 0.359;
+pub const PUMP_ML_PER_REV: f32 = 0.359;
 /// …less this at any speed, mL/s (129 mL/min)…
-const PUMP_OFFSET_ML_PER_S: f64 = 129.0 / 60.0;
+pub const PUMP_OFFSET_ML_PER_S: f32 = 129.0 / 60.0;
 /// …and less this slip, mL/s per bar (59.5 mL/min per bar) in 20 °C water.
 /// Residuals up to ±35 mL/min. P4.6 (flow table) replaces all three.
-const PUMP_SLIP_ML_PER_S_BAR: f64 = 59.5 / 60.0;
+pub const PUMP_SLIP_ML_PER_S_BAR: f32 = 59.5 / 60.0;
 const S_PER_MIN: f64 = 60.0;
 
 /// Dynamic viscosity of water, cP, by °C (IAPWS, as tabulated in the CRC
@@ -197,7 +197,7 @@ impl Hydraulics {
         let expansion = f64::from(p.boiler_volume.get()) * EXPANSION_PER_K * (boiler - self.boiler)
             / f64::from(dt.as_secs_f32());
         self.boiler = boiler;
-        let slip = PUMP_SLIP_ML_PER_S_BAR * CURVE_VISCOSITY / viscosity(drive.inlet);
+        let slip = f64::from(PUMP_SLIP_ML_PER_S_BAR) * CURVE_VISCOSITY / viscosity(drive.inlet);
         let vapour = f64::from(saturation_pressure(drive.boiler).get());
         for _ in 0..substeps {
             self.substep(p, drive, expansion, slip, vapour);
@@ -210,9 +210,10 @@ impl Hydraulics {
 
         let outlet = self.pressure + f64::from(p.check_valve_opens.get());
         // Never negative: the check valve.
-        self.inflow =
-            (PUMP_ML_PER_REV * self.speed / S_PER_MIN - PUMP_OFFSET_ML_PER_S - slip * outlet)
-                .max(0.0);
+        self.inflow = (f64::from(PUMP_ML_PER_REV) * self.speed / S_PER_MIN
+            - f64::from(PUMP_OFFSET_ML_PER_S)
+            - slip * outlet)
+            .max(0.0);
         let relief = f64::from(p.relief_flow_per_bar)
             * (self.pressure - f64::from(p.relief_opens.get())).max(0.0);
         self.group_flow = if drive.solenoid {
@@ -318,6 +319,16 @@ mod tests {
     }
 
     #[test]
+    fn the_pump_covers_63_percent_of_a_speed_change_in_one_time_constant() {
+        let mut h = Hydraulics::at(ROOM);
+        for _ in 0..10 {
+            h.step(&params(), DT, &drive(1_000.0, false));
+        }
+        // 1 − 1/e after 100 ms; Euler at 1 ms lands within 0.2 %.
+        assert!((h.speed().get() - 632.0).abs() < 3.0, "{h:?}");
+    }
+
+    #[test]
     fn a_blocked_pump_settles_at_its_dead_head_pressure() {
         let mut h = Hydraulics::at(ROOM);
         run(&mut h, 20, &drive(1_500.0, false));
@@ -399,8 +410,11 @@ mod tests {
         // Past the pump's spin-up, so the pressure follows the resistance:
         // 10 of 20 mL in is half the fresh resistance, plus the group's 0.05.
         for (poured, resistance) in [(10.0, 3.05), (20.0, 6.05)] {
-            while h.poured() < Millilitres::new(poured) {
-                h.step(&params(), DT, &d);
+            // At least 2 mL/s flows, so 20 s is plenty.
+            for _ in 0..2_000 {
+                if h.poured() < Millilitres::new(poured) {
+                    h.step(&params(), DT, &d);
+                }
             }
             let got = h.pressure().get();
             assert!(
