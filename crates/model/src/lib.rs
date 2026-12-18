@@ -5,8 +5,12 @@
 //! Only host tests, `tools/sim` and the `sim` firmware build use it (§3.5).
 //!
 //! - [`boiler`]: lumped boiler thermal model.
+//! - [`hydraulics`]: pump, valves, puck and boiler pressure.
+//! - [`saturation`]: the pressure at which water boils.
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
 pub mod boiler;
+pub mod hydraulics;
+pub mod saturation;

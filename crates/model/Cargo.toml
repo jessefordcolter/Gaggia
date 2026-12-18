@@ -7,6 +7,8 @@ publish = false
 # Plant models (P1.10, D-078 plant model is no_std): no_std so the `sim` build can run them on the
 # Blackpill; never in a production build (§3.5).
 [dependencies]
+# exp and pow in no_std (D-078 plant model is no_std).
+libm = "0.2.16"
 units = { version = "0.1.0", path = "../units" }
 
 [lints]
