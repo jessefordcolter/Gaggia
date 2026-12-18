@@ -19,7 +19,7 @@ import re
 import sys
 
 # Rust type of a limit constant → the unit §5.2 writes it in.
-UNIT_OF_TYPE = {"Bar": "bar", "Celsius": "°C", "CelsiusDelta": "°C", "Millis": "ms", "Rpm": "rpm"}
+UNIT_OF_TYPE = {"Bar": "bar", "BarDelta": "bar", "Celsius": "°C", "CelsiusDelta": "°C", "Millis": "ms", "Rpm": "rpm"}
 # §5.2 time units, in ms.
 MS_PER = {"ms": 1, "s": 1_000, "min": 60_000}
 
@@ -28,11 +28,13 @@ def row_values(cell):
     """Every (number, unit) in a §5.2 cell, times converted to ms."""
     found = set()
     # Case-insensitive: §5.2 writes both "rpm" and "RPM".
-    for num, unit in re.findall(r"(\d+(?:\.\d+)?)\s*(bar|°C|ms|s|min|rpm)\b", cell, re.I):
-        value, unit = float(num), unit if unit == "°C" else unit.lower()
-        if unit in MS_PER:
-            value, unit = value * MS_PER[unit], "ms"
-        found.add((value, unit))
+    # A range ("1.0–2.5 bar") gives both its ends.
+    number = r"\d+(?:\.\d+)?"
+    for low, high, unit in re.findall(rf"(?:({number})–)?({number})\s*(bar|°C|ms|s|min|rpm)\b", cell, re.I):
+        unit = unit if unit == "°C" else unit.lower()
+        for num in filter(None, (low, high)):
+            value = float(num)
+            found.add((value * MS_PER[unit], "ms") if unit in MS_PER else (value, unit))
     return found
 
 

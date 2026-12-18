@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 CHECKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_limits.py")
-ROADMAP = "| L-02 | Over-pressure | > **10.8 bar** for 200 ms |\n"
+ROADMAP = "| L-02 | Over-pressure | > **10.8 bar** for 200 ms |\n| L-05 | Steam | **2.0 bar** default, settable 1.0–2.5 bar |\n"
 GOOD = "/// L-02: over-pressure.\npub const A: Bar = Bar::new(10.8);\n"
 
 
@@ -39,6 +39,11 @@ class CheckLimits(unittest.TestCase):
 
     def test_a_drifted_value_fails(self):
         self.assert_fails("/// L-02: x.\npub const B: Bar = Bar::new(10.9);\n", "not in the §5.2 row")
+
+    def test_both_ends_of_a_range_count_and_nothing_between_them(self):
+        for value, ok in [("1.0", True), ("2.5", True), ("1.5", False)]:
+            code, output = check(GOOD + f"/// L-05: x.\npub const B: BarDelta = BarDelta::new({value});\n")
+            self.assertEqual(code == 0, ok, output)
 
     def test_an_unknown_limit_fails(self):
         self.assert_fails("/// L-99: x.\npub const B: Bar = Bar::new(10.8);\n", "L-99 is not in §5.2")

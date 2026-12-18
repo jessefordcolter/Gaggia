@@ -4,7 +4,7 @@
 //! A limit joins this file with the code that enforces it, so nothing here
 //! is unused.
 
-use units::{Bar, Celsius, CelsiusDelta, Millis, Rpm};
+use units::{Bar, BarDelta, Celsius, CelsiusDelta, Millis, Rpm};
 
 /// L-01: brew pressure ceiling. The pump may run only while the active
 /// pressure target or limit is at or below this (invariant 2).
@@ -18,6 +18,13 @@ pub const OVER_PRESSURE_PUMP_RUNNING: Bar = Bar::new(10.8);
 pub const OVER_PRESSURE_PUMP_STOPPED: Bar = Bar::new(11.6);
 /// L-02 (over-pressure fault): …continuously for this long.
 pub const OVER_PRESSURE_HOLD: Millis = Millis::from_millis(200);
+
+/// L-05: steam pressure target, before the owner sets one…
+pub const STEAM_TARGET_DEFAULT: Bar = Bar::new(2.0);
+/// L-05 (steam pressure target): …the lowest that can be set…
+pub const STEAM_TARGET_MIN: Bar = Bar::new(1.0);
+/// L-05 (steam pressure target): …and the highest.
+pub const STEAM_TARGET_MAX: Bar = Bar::new(2.5);
 
 /// L-06: boiler temperature cap (steam). The supervisor's gate keeps the
 /// heater off at or above it (D-083 safety supervisor rules). A clamp, not a fault.
@@ -42,6 +49,10 @@ pub const STALL_NO_EDGE: Millis = Millis::from_millis(1_000);
 /// L-15: shot, flush and hot-water timeout. The state machine stops the water
 /// this long after the brew rocker started it.
 pub const WATER_TIMEOUT: Millis = Millis::from_millis(120_000);
+
+/// L-17: trapped water or air: a pressure more than this above what steam
+/// makes at the boiler's temperature (D-088).
+pub const TRAPPED_WATER_MARGIN: BarDelta = BarDelta::new(1.0);
 
 /// L-19: auto-off. This long idle in an active state goes to Standby.
 pub const AUTO_OFF: Millis = Millis::from_millis(45 * 60 * 1_000);

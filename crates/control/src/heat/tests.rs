@@ -1,0 +1,129 @@
+//! Heat selection tests.
+
+use units::{CelsiusDelta, JoulesPerKelvin, Watts, WattsPerKelvin};
+
+use super::*;
+use crate::limits::STEAM_TARGET_DEFAULT;
+use crate::temperature::{Gains, PuckOffset};
+
+const PARAMS: Params = Params {
+    brew: temperature::Params {
+        gains: Gains {
+            kp: 0.5,
+            ki: 0.25,
+            kd: 0.0,
+        },
+        heater_power: Watts::new(2_163.0),
+        puck_offset: PuckOffset(CelsiusDelta::new(2.0)),
+    },
+    used: UsedParams {
+        heater_power: Watts::new(2_163.0),
+        heat_capacity: JoulesPerKelvin::new(0.0),
+        loss: WattsPerKelvin::new(0.0),
+        room: Celsius::new(20.0),
+    },
+};
+
+fn at(ms: u64) -> Instant {
+    Instant::from_millis(ms)
+}
+
+/// Boiler target 95 °C: 93 at the puck plus the offset.
+fn inputs(state: MachineState, boiler: f32, pressure: f32) -> Inputs {
+    Inputs {
+        state,
+        setpoint: Celsius::new(93.0),
+        steam_target: STEAM_TARGET_DEFAULT,
+        boiler_tc: Some(Celsius::new(boiler)),
+        pressure: Some(Bar::new(pressure)),
+        flow: MlPerSec::new(0.0),
+        inlet: Celsius::new(20.0),
+        heated: false,
+    }
+}
+
+#[test]
+fn only_the_steam_states_heat_for_steam() {
+    use MachineState::*;
+    // Above the brew target, below steam.
+    for (state, heater) in [
+        (Adjusting, false),
+        (AtBrewTemp, false),
+        (Brewing, false),
+        (Flushing, false),
+        (HotWater, false),
+        (SteamHeat, true),
+        (Steaming, true),
+    ] {
+        let out = Heat::new().step(at(0), &PARAMS, &inputs(state, 110.0, 0.4));
+        assert_eq!(out.heater, heater, "{state:?}");
+    }
+    // Below the brew target the brew controller heats.
+    let out = Heat::new().step(at(0), &PARAMS, &inputs(Adjusting, 80.0, 0.0));
+    assert!(out.heater);
+}
+
+#[test]
+fn a_steam_session_leaves_the_brew_controller_as_it_was() {
+    let mut heat = Heat::new();
+    for s in 0..600 {
+        heat.step(
+            at(s * 1_000),
+            &PARAMS,
+            &inputs(MachineState::Steaming, 134.0, 2.0),
+        );
+    }
+    // Back at the target: an integral wound down by the session would keep
+    // the heater off well below it.
+    let out = heat.step(
+        at(600_000),
+        &PARAMS,
+        &inputs(MachineState::Adjusting, 94.0, 0.0),
+    );
+    assert!(out.heater);
+}
+
+#[test]
+fn the_brew_band_is_judged_at_the_puck() {
+    let band = |boiler| {
+        Heat::new()
+            .step(
+                at(0),
+                &PARAMS,
+                &inputs(MachineState::Adjusting, boiler, 0.0),
+            )
+            .brew_temp
+    };
+    assert_eq!(band(95.0), BrewTemp::InBand);
+    assert_eq!(band(93.0), BrewTemp::Below);
+}
+
+#[test]
+fn steam_readiness_and_trapped_water_are_reported() {
+    let out = |pressure| {
+        Heat::new().step(
+            at(0),
+            &PARAMS,
+            &inputs(MachineState::SteamHeat, 134.0, pressure),
+        )
+    };
+    assert!(out(2.0).steam_ready && !out(2.0).trapped_water);
+    assert!(!out(11.0).steam_ready && out(11.0).trapped_water);
+}
+
+#[test]
+fn the_heater_s_own_command_counts_toward_the_steam_used() {
+    let mut heat = Heat::new();
+    let mut i = inputs(MachineState::Steaming, 134.0, 1.5);
+    i.heated = true;
+    heat.step(at(0), &PARAMS, &i);
+    let out = heat.step(at(10_000), &PARAMS, &i);
+    assert_eq!(out.steam_used, Grams::new(10.0));
+    assert!(!out.refill_hint);
+    assert!(heat.step(at(40_000), &PARAMS, &i).refill_hint);
+    // A pour refills it.
+    let mut pour = inputs(MachineState::Flushing, 134.0, 0.0);
+    pour.flow = MlPerSec::new(2.0);
+    let out = heat.step(at(50_000), &PARAMS, &pour);
+    assert_eq!(out.steam_used, Grams::new(20.0));
+}
