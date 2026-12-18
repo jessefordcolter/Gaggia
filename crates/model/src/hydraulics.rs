@@ -28,8 +28,15 @@
 //!   water fills the space above the puck and soaks into it, then falls as
 //!   the coffee dissolves (both by volume passed, not by time).
 //! - **Vapour:** the pressure never falls below saturation, because the water
-//!   would boil. Dissolved air, which would keep it a little higher, is left
-//!   out.
+//!   boils. From there, water that leaves makes room for steam (the *steam
+//!   space*), and the pressure stays at saturation until water fills that room
+//!   again. Dissolved air, which would keep the pressure a little higher, is
+//!   left out.
+//! - **Steam knob:** passes water while the boiler is full and steam once there
+//!   is steam space; the same goes for the group. This **assumes** both outlets
+//!   are at the top of the boiler (not checked on the machine). Steam flow is
+//!   proportional to gauge pressure, and the heat it takes goes to the boiler
+//!   model. Water flashing into steam on its way out is left out.
 //!
 //! Why this shape: it is the smallest model that has a pressure to control
 //! (compliance), a pump whose flow depends on that pressure (slip) and a load
@@ -41,10 +48,8 @@
 //! Explicit Euler in 1 ms substeps. The fastest time constant is compliance ×
 //! resistance with the group open and no puck, a few ms: 10 ms steps would
 //! oscillate.
-//!
-//! The steam knob joins with P1.8 (steam controller).
 
-use units::{Bar, BarDelta, Celsius, Millilitres, Millis, MlPerSec, Rpm};
+use units::{Bar, BarDelta, Celsius, Grams, Millilitres, Millis, MlPerSec, Rpm, Watts};
 
 use crate::saturation::saturation_pressure;
 
@@ -75,6 +80,10 @@ const CURVE_VISCOSITY: f64 = 1.002;
 /// hot.
 const EXPANSION_PER_K: f64 = 0.036 / 73.0;
 
+/// Heat that turns 1 g of water into steam, J/g, at 134 °C (steam tables);
+/// within 2 % from 120 to 139 °C, the steam targets of L-05.
+const LATENT_HEAT_J_PER_G: f64 = 2_163.0;
+
 /// Integration step, 1 ms (see the module docs).
 const SUBSTEP_S: f64 = 0.001;
 
@@ -97,6 +106,10 @@ pub struct Params {
     /// Resistance of the solenoid, group and shower screen with no puck,
     /// bar per mL/s.
     pub group_resistance: f32,
+    /// Resistance of the open steam knob and wand to water, bar per mL/s.
+    pub knob_resistance: f32,
+    /// Steam through an open outlet per bar, g/s per bar.
+    pub steam_per_bar: f32,
 }
 
 /// A coffee puck in the portafilter.
@@ -119,6 +132,8 @@ pub struct Drive {
     pub pump: Rpm,
     /// Solenoid energized: the boiler is open to the group.
     pub solenoid: bool,
+    /// Steam knob open.
+    pub knob: bool,
     /// Boiler water temperature.
     pub boiler: Celsius,
     /// Reservoir water temperature.
@@ -134,6 +149,12 @@ pub struct Hydraulics {
     /// Latest flows, mL/s.
     inflow: f64,
     group_flow: f64,
+    /// Steam leaving now, g/s.
+    steam_flow: f64,
+    /// Room the water has left for steam, mL; 0 when full.
+    steam_space: f64,
+    /// Steam that has left, g.
+    steam_used: f64,
     /// Boiler temperature of the previous step, for the expansion.
     boiler: f64,
     puck: Option<Puck>,
@@ -149,6 +170,9 @@ impl Hydraulics {
             pressure: 0.0,
             inflow: 0.0,
             group_flow: 0.0,
+            steam_flow: 0.0,
+            steam_space: 0.0,
+            steam_used: 0.0,
             boiler: f64::from(boiler.get()),
             puck: None,
             poured: 0.0,
@@ -179,6 +203,21 @@ impl Hydraulics {
     /// Water leaving through the group.
     pub fn group_flow(&self) -> MlPerSec {
         MlPerSec::new(narrow(self.group_flow))
+    }
+
+    /// Heat the leaving steam takes from the boiler.
+    pub fn steam_heat(&self) -> Watts {
+        Watts::new(narrow(self.steam_flow * LATENT_HEAT_J_PER_G))
+    }
+
+    /// Room the water has left for steam; 0 when the boiler is full.
+    pub fn steam_space(&self) -> Millilitres {
+        Millilitres::new(narrow(self.steam_space))
+    }
+
+    /// All the steam that has left: the truth behind the machine's estimate.
+    pub fn steam_used(&self) -> Grams {
+        Grams::new(narrow(self.steam_used))
     }
 
     /// Water through the group since the puck was last set.
@@ -216,17 +255,40 @@ impl Hydraulics {
             .max(0.0);
         let relief = f64::from(p.relief_flow_per_bar)
             * (self.pressure - f64::from(p.relief_opens.get())).max(0.0);
-        self.group_flow = if drive.solenoid {
-            // Never negative: air would enter instead of water.
-            self.pressure.max(0.0) / self.resistance(p)
+        // Never negative: air would enter instead of water.
+        let push = self.pressure.max(0.0);
+        let open = |outlet: bool| if outlet { push } else { 0.0 };
+        let full = self.steam_space <= 0.0;
+        let mut knob_flow = 0.0;
+        (self.group_flow, self.steam_flow) = if full {
+            knob_flow = open(drive.knob) / f64::from(p.knob_resistance);
+            (open(drive.solenoid) / self.resistance(p), 0.0)
         } else {
-            0.0
+            let outlets = open(drive.solenoid) + open(drive.knob);
+            (0.0, outlets * f64::from(p.steam_per_bar))
         };
 
-        let net = self.inflow + expansion - relief - self.group_flow;
-        self.pressure += net / f64::from(p.compliance_ml_per_bar) * SUBSTEP_S;
-        self.pressure = self.pressure.max(vapour);
+        // 1 g of steam was 1 mL of water.
+        let out = relief + self.group_flow + knob_flow + self.steam_flow;
+        let net = (self.inflow + expansion - out) * SUBSTEP_S;
+        let compliance = f64::from(p.compliance_ml_per_bar);
+        if full {
+            self.pressure += net / compliance;
+            if self.pressure < vapour {
+                self.steam_space = (vapour - self.pressure) * compliance;
+                self.pressure = vapour;
+            }
+        } else {
+            self.steam_space -= net;
+            // Full again: what is left over raises the pressure.
+            self.pressure = vapour + (-self.steam_space).max(0.0) / compliance;
+            // All the water gone is as empty as it gets.
+            self.steam_space = self
+                .steam_space
+                .clamp(0.0, f64::from(p.boiler_volume.get()));
+        }
         self.poured += self.group_flow * SUBSTEP_S;
+        self.steam_used += self.steam_flow * SUBSTEP_S;
     }
 
     /// Group plus puck, bar per mL/s.
@@ -284,6 +346,8 @@ mod tests {
             compliance_ml_per_bar: 0.1,
             boiler_volume: Millilitres::new(100.0),
             group_resistance: 0.05,
+            knob_resistance: 0.5,
+            steam_per_bar: 0.25,
         }
     }
 
@@ -300,6 +364,7 @@ mod tests {
         Drive {
             pump: Rpm::new(rpm),
             solenoid,
+            knob: false,
             boiler: ROOM,
             inlet: ROOM,
         }
@@ -453,5 +518,66 @@ mod tests {
             let got = viscosity(Celsius::new(t));
             assert!((got - expected).abs() < 1e-9, "{t}: {got}");
         }
+    }
+
+    const STEAM: Celsius = Celsius::new(134.0);
+
+    /// Hot, pump off, only the knob open or closed.
+    fn steaming(knob: bool) -> Drive {
+        Drive {
+            boiler: STEAM,
+            knob,
+            ..drive(0.0, false)
+        }
+    }
+
+    #[test]
+    fn opening_the_knob_of_a_full_hot_boiler_lets_water_out_down_to_steam_pressure() {
+        let mut h = Hydraulics::at(STEAM);
+        h.pressure = 11.0;
+        run(&mut h, 1, &steaming(false));
+        assert!(h.pressure() > Bar::new(10.9), "{h:?}");
+        assert_eq!(h.steam_space(), Millilitres::new(0.0));
+        run(&mut h, 2, &steaming(true));
+        assert_eq!(h.pressure(), saturation_pressure(STEAM));
+        assert!(h.steam_space() > Millilitres::new(0.0), "{h:?}");
+    }
+
+    #[test]
+    fn an_open_knob_passes_steam_in_proportion_to_pressure_and_takes_its_heat() {
+        let mut h = Hydraulics::at(STEAM);
+        run(&mut h, 2, &steaming(true));
+        let (used, space) = (h.steam_used(), h.steam_space());
+        run(&mut h, 10, &steaming(true));
+        let bar = saturation_pressure(STEAM).get();
+        // 0.25 g/s per bar for 10 s, and the same volume of water gone.
+        let grams = (h.steam_used() - used).get();
+        assert!((grams - 2.5 * bar).abs() < 0.01, "{h:?}");
+        assert!(((h.steam_space() - space).get() - grams).abs() < 0.01);
+        assert!((h.steam_heat().get() - 0.25 * bar * 2_163.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn a_closed_knob_keeps_the_steam_and_takes_no_heat() {
+        let mut h = Hydraulics::at(STEAM);
+        run(&mut h, 2, &steaming(true));
+        let space = h.steam_space();
+        run(&mut h, 10, &steaming(false));
+        assert_eq!(h.steam_space(), space);
+        assert_eq!(h.steam_heat(), Watts::new(0.0));
+    }
+
+    #[test]
+    fn pumped_water_fills_the_steam_space_before_the_pressure_rises() {
+        let mut h = Hydraulics::at(ROOM);
+        h.steam_space = 10.0;
+        let d = drive(1_500.0, false);
+        h.step(&params(), DT, &d);
+        while h.steam_space() > Millilitres::new(0.0) {
+            assert_eq!(h.pressure(), saturation_pressure(ROOM), "{h:?}");
+            h.step(&params(), DT, &d);
+        }
+        run(&mut h, 10, &d);
+        assert!(h.pressure() > Bar::new(6.0), "{h:?}");
     }
 }

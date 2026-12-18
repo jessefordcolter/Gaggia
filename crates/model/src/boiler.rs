@@ -17,6 +17,7 @@
 //! - **Boiler:** water and aluminium together. Water pumped through
 //!   replaces boiler water with inlet water, removing
 //!   `flow × c_water × (T_boiler − T_inlet)`.
+//!   Steam that leaves takes its latent heat ([`crate::hydraulics`]).
 //! - **Group:** the brew head, heated by the boiler and losing to air.
 //! - **Two sensor nodes with lag:** the boiler TC follows the boiler, the
 //!   bead TC follows the group, each as a first-order lag (thermal contact
@@ -87,6 +88,8 @@ pub struct Drive {
     pub inlet: Celsius,
     /// Room temperature.
     pub ambient: Celsius,
+    /// Heat taken by steam leaving the boiler.
+    pub steam: Watts,
 }
 
 /// The model's state, °C. Read it through the accessors.
@@ -146,10 +149,12 @@ impl Boiler {
         let group_loss = wide(p.group_to_ambient.get()) * (g - ambient);
         let flow_loss =
             wide(drive.flow.get()) * WATER_HEAT_PER_ML_K * (b - wide(drive.inlet.get()));
+        let steam_loss = wide(drive.steam.get());
 
         self.element += (wide(drive.heater.get()) - into_boiler) / wide(p.element.get()) * dt_s;
-        self.boiler +=
-            (into_boiler - into_group - boiler_loss - flow_loss) / wide(p.boiler.get()) * dt_s;
+        self.boiler += (into_boiler - into_group - boiler_loss - flow_loss - steam_loss)
+            / wide(p.boiler.get())
+            * dt_s;
         self.group += (into_group - group_loss) / wide(p.group.get()) * dt_s;
         self.boiler_tc = lag(self.boiler_tc, self.boiler, p.boiler_tc_lag, dt);
         self.bead_tc = lag(self.bead_tc, self.group, p.bead_tc_lag, dt);
@@ -205,6 +210,7 @@ mod tests {
             flow: MlPerSec::new(flow),
             inlet: ROOM,
             ambient: ROOM,
+            steam: Watts::new(0.0),
         }
     }
 
@@ -300,5 +306,20 @@ mod tests {
     #[test]
     fn a_zero_lag_reads_the_body_exactly() {
         assert_eq!(lag(20.0, 93.0, Millis::from_millis(0), DT), 93.0);
+    }
+
+    #[test]
+    fn leaving_steam_cools_the_boiler_by_its_latent_heat() {
+        let p = params();
+        let (mut closed, mut open) = (Boiler::at(ROOM), Boiler::at(ROOM));
+        let heating = drive(1_000.0, 0.0);
+        let steaming = Drive {
+            steam: Watts::new(500.0),
+            ..heating
+        };
+        closed.step(&p, Millis::from_millis(1_000), &heating);
+        open.step(&p, Millis::from_millis(1_000), &steaming);
+        let cooler = (closed.boiler() - open.boiler()).get();
+        assert!((cooler - 500.0 / p.boiler.get()).abs() < 1e-4, "{cooler}");
     }
 }

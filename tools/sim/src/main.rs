@@ -1,7 +1,7 @@
 //! Prints the P1 go/no-go figures: `cargo run -p sim`.
 
 use control::profile::{DEFAULT, FLAT_9_BAR};
-use sim::report::{self, Pressure, TARGET};
+use sim::report::{self, Pressure, Steam, TARGET};
 
 fn main() {
     println!("PROVISIONAL: plant parameters are placeholders until P3.4 and P4.");
@@ -22,6 +22,39 @@ fn main() {
     }
     println!("0 → 9 bar step");
     print_pressure(report::pressure(&report::pressure_step(), TARGET));
+    print_steam(&report::steam());
+}
+
+fn print_steam(s: &Steam) {
+    println!("Steam, 2.0 bar");
+    println!(
+        "  Ready after            {:.0} s",
+        s.ready_after.as_secs_f32()
+    );
+    println!(
+        "  Knob open 45 s         {:+.2} / {:+.2} bar (target ≥ -0.3)",
+        s.open.low.get(),
+        s.open.high.get()
+    );
+    println!(
+        "  Knob closed 15 min     {:+.2} / {:+.2} bar, max {:.1} °C (target ≤ 155)",
+        s.closed.low.get(),
+        s.closed.high.get(),
+        s.hottest.get()
+    );
+    println!(
+        "  Steam used             {:.1} g, estimated {:.1} g",
+        s.left.get(),
+        s.estimate.get()
+    );
+    println!(
+        "  Counted, knob closed   {:.1} g in 15 min, really 0",
+        s.closed_estimate.get()
+    );
+    println!(
+        "  Back to brew, flushing {:.0} s",
+        s.back_to_brew.as_secs_f32()
+    );
 }
 
 fn print_pressure(p: Option<Pressure>) {

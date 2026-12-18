@@ -3,8 +3,9 @@
 //! a plausible machine, not with this one.
 
 use proto::{MachineState, ProfileId};
-use units::{Bar, BarDelta, CelsiusDelta, Millilitres, Millis, MlPerSec};
+use units::{Bar, BarDelta, Celsius, CelsiusDelta, Grams, Millilitres, Millis, MlPerSec};
 
+use control::limits::STEAM_TARGET_DEFAULT;
 use control::profile::{Exit, Phase, Profile, MAX_PHASES};
 use control::water::Ceilings;
 use model::hydraulics::Puck;
@@ -159,4 +160,113 @@ fn extremes(values: impl Iterator<Item = f32>) -> (f32, f32) {
     values.fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), v| {
         (low.min(v), high.max(v))
     })
+}
+
+/// How long the steam knob stays open to milk (P6 go/no-go).
+const STEAMING: Millis = Millis::from_millis(45_000);
+
+/// How long steam stands ready with the knob closed (P6 go/no-go).
+const KNOB_CLOSED: Millis = Millis::from_millis(15 * 60_000);
+
+/// Long enough for any one thing a steam session waits for.
+const PATIENCE: Millis = Millis::from_millis(10 * 60_000);
+
+/// A warm machine in steam mode with steam ready: the steam rocker goes on,
+/// and the knob is opened for 2 s when the LED asks for it (L-17 trapped
+/// water). Also returns the records since the rocker.
+///
+/// # Panics
+/// If the LED never asks for the knob or steam is never ready.
+pub fn steam_ready() -> (Sim, Vec<Record>) {
+    let mut sim = Sim::cold(PLACEHOLDER_BOILER, PLACEHOLDER_HYDRAULICS);
+    sim.run(SOAK);
+    sim.rockers.steam = true;
+    let mut records = sim
+        .run_until(PATIENCE, |r| r.leds.steam)
+        .expect("a full boiler makes the LED ask for the knob");
+    sim.knob = true;
+    records.extend(sim.run(Millis::from_millis(2_000)));
+    sim.knob = false;
+    records.extend(
+        sim.run_until(PATIENCE, |r| r.state == MachineState::Steaming)
+            .expect("steam gets ready"),
+    );
+    (sim, records)
+}
+
+/// Steam figures.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Steam {
+    /// From the steam rocker to steam ready, the knob included.
+    pub ready_after: Millis,
+    /// Pressure against the target over 15 min with the knob closed.
+    pub closed: Swing<BarDelta>,
+    /// Highest boiler temperature in those 15 min.
+    pub hottest: Celsius,
+    /// What the machine counts as steam used over those 15 min, although none
+    /// was: the group warming up.
+    pub closed_estimate: Grams,
+    /// Pressure against the target over 45 s with the knob open.
+    pub open: Swing<BarDelta>,
+    /// Steam that left during one session with 45 s of steaming…
+    pub left: Grams,
+    /// …and the machine's estimate of it.
+    pub estimate: Grams,
+    /// From the steam rocker going off to brew temperature, with a flush.
+    pub back_to_brew: Millis,
+}
+
+/// One steam session, and one with the knob left closed.
+///
+/// # Panics
+/// If the machine never gets back to brew temperature.
+pub fn steam() -> Steam {
+    let against_target = |records: &[Record]| {
+        let (low, high) = extremes(
+            records
+                .iter()
+                .map(|r| (r.pressure - STEAM_TARGET_DEFAULT).get()),
+        );
+        Swing {
+            low: BarDelta::new(low),
+            high: BarDelta::new(high),
+        }
+    };
+
+    let (mut idle, _) = steam_ready();
+    let closed = idle.run(KNOB_CLOSED);
+    let hottest = extremes(closed.iter().map(|r| r.boiler_tc.get())).1;
+
+    let (mut sim, heat_up) = steam_ready();
+    let ready = heat_up
+        .iter()
+        .find(|r| r.state == MachineState::Steaming)
+        .expect("steam_ready waits for it");
+    // The time to fetch the milk.
+    sim.run(Millis::from_millis(20_000));
+    sim.knob = true;
+    let open = sim.run(STEAMING);
+    sim.knob = false;
+    let end = open[open.len() - 1];
+
+    sim.rockers.steam = false;
+    let off = sim.step();
+    sim.rockers.brew = true;
+    sim.run_until(PATIENCE, |r| r.boiler_tc <= SETPOINT)
+        .expect("a flush cools the boiler");
+    sim.rockers.brew = false;
+    let back = sim
+        .run_until(PATIENCE, |r| r.state == MachineState::AtBrewTemp)
+        .expect("back at brew temperature");
+
+    Steam {
+        ready_after: ready.t - heat_up[0].t,
+        closed: against_target(&closed),
+        hottest: Celsius::new(hottest),
+        closed_estimate: closed[closed.len() - 1].steam_used - closed[0].steam_used,
+        open: against_target(&open),
+        left: end.steam_left,
+        estimate: end.steam_used,
+        back_to_brew: back[back.len() - 1].t - off.t,
+    }
 }

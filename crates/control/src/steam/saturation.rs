@@ -1,7 +1,8 @@
 //! The pressure steam has at a temperature, from a table.
 //!
 //! The exact equation needs `exp` and `pow`; the table needs neither and is
-//! within 0.011 bar of it, far below the sensor's error. Values: the
+//! within 0.011 bar of it up to L-07 (over-temperature fault), far below the
+//! sensor's error. Values: the
 //! Wagner–Pruss equation in `crates/model` less one standard atmosphere.
 //! `tools/sim` tests the two against each other.
 

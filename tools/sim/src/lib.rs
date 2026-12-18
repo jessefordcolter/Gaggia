@@ -9,9 +9,9 @@
 //!   controllers ─────────────────── demand ─┼→ supervisor → command → model
 //! ```
 //!
-//! The controllers are the real temperature controller (P1.5), profile engine
-//! (P1.7) and pressure / flow controller (P1.6), with provisional gains
-//! ([`tuning`]).
+//! The controllers are the real temperature controller (P1.5), steam
+//! controller (P1.8), profile engine (P1.7) and pressure / flow controller
+//! (P1.6), with provisional gains ([`tuning`]).
 //!
 //! # Stand-ins
 //!
@@ -28,17 +28,20 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+use control::heat::{self, Heat};
+use control::limits::STEAM_TARGET_DEFAULT;
 use control::machine::{Inputs, Machine};
 use control::pour::{self, Pour};
 use control::profile::{self, Profile};
 use control::safety::{Command, Demand, FaultSet, Readings};
-use control::temperature::{self, BrewBand, PuckOffset};
+use control::state::Leds;
+use control::temperature::{self, PuckOffset};
 use control::water;
 use model::boiler::{self, Boiler};
 use model::hydraulics::{self, Hydraulics, Puck};
 use proto::{Event, MachineState, ShotRecord};
 use units::{
-    Bar, Celsius, CelsiusDelta, Instant, JoulesPerKelvin, Millis, Rpm, Watts, WattsPerKelvin,
+    Bar, Celsius, CelsiusDelta, Grams, Instant, JoulesPerKelvin, Millis, Rpm, Watts, WattsPerKelvin,
 };
 
 pub mod report;
@@ -104,6 +107,12 @@ pub struct Record {
     pub puck: Celsius,
     /// The boiler-side pressure reading the step used.
     pub pressure: Bar,
+    /// The status LEDs.
+    pub leds: Leds,
+    /// Steam used since the boiler was last full, as the machine estimates it…
+    pub steam_used: Grams,
+    /// …and all the steam that really left.
+    pub steam_left: Grams,
     /// What the state machine reported.
     pub event: Option<Event>,
     /// The record of the shot that ended in this step.
@@ -123,9 +132,8 @@ pub struct Rockers {
 pub struct Sim {
     now: Instant,
     machine: Machine,
-    band: BrewBand,
-    heater: temperature::Controller,
-    heater_params: temperature::Params,
+    heat: Heat,
+    heat_params: heat::Params,
     pour: Pour,
     water_params: water::Params,
     boiler: Boiler,
@@ -138,6 +146,8 @@ pub struct Sim {
     pub rockers: Rockers,
     /// The selected profile. Set by the scenario.
     pub profile: Profile,
+    /// The steam knob is open. Set by the scenario.
+    pub knob: bool,
     /// Brew setpoint at the puck. Set by the scenario.
     pub setpoint: Celsius,
 }
@@ -149,12 +159,14 @@ impl Sim {
         Self {
             now,
             machine: Machine::new(now),
-            band: BrewBand::new(),
-            heater: temperature::Controller::new(),
-            heater_params: temperature::Params {
-                gains: tuning::boiler_gains(&boiler, HEATER_POWER),
-                heater_power: HEATER_POWER,
-                puck_offset: PLACEHOLDER_PUCK_OFFSET,
+            heat: Heat::new(),
+            heat_params: heat::Params {
+                brew: temperature::Params {
+                    gains: tuning::boiler_gains(&boiler, HEATER_POWER),
+                    heater_power: HEATER_POWER,
+                    puck_offset: PLACEHOLDER_PUCK_OFFSET,
+                },
+                used: tuning::steam_used_params(&boiler, HEATER_POWER),
             },
             pour: Pour::new(),
             water_params: tuning::water_params(&hydraulics),
@@ -165,6 +177,7 @@ impl Sim {
             command: Command::SAFE,
             rockers: Rockers::default(),
             profile: profile::DEFAULT,
+            knob: false,
             setpoint: SETPOINT,
         }
     }
@@ -180,16 +193,19 @@ impl Sim {
         let boiler_tc = quantized(self.boiler.boiler_tc());
         let pressure = self.hydraulics.pressure();
         let speed = self.hydraulics.speed();
-        let offset = self.heater_params.puck_offset;
-        let heater = self.heater.step(
+        let heat = self.heat.step(
             self.now,
-            &self.heater_params,
-            &temperature::Inputs {
+            &self.heat_params,
+            &heat::Inputs {
+                state: self.machine.state(),
                 setpoint: self.setpoint,
+                steam_target: STEAM_TARGET_DEFAULT,
                 boiler_tc: Some(boiler_tc),
+                pressure: Some(pressure),
                 // The plant's own flow, until P1.9 (estimators) estimates it.
                 flow: self.hydraulics.inflow(),
                 inlet: ROOM,
+                heated: self.command.heater(),
             },
         );
         let pour = self.pour.step(
@@ -218,19 +234,15 @@ impl Sim {
                 brew_rocker: self.rockers.brew,
                 steam_rocker: self.rockers.steam,
                 demand: Demand {
-                    heater,
+                    heater: heat.heater,
                     pump: pour.pump,
                     pressure_limit: pour.pressure_limit,
                     solenoid: true,
                 },
                 reported: FaultSet::EMPTY,
-                brew_temp: self.band.step(
-                    self.now,
-                    offset.boiler_target(self.setpoint),
-                    Some(boiler_tc),
-                ),
-                steam_ready: false,
-                trapped_water: false,
+                brew_temp: heat.brew_temp,
+                steam_ready: heat.steam_ready,
+                trapped_water: heat.trapped_water,
                 shot_done: pour.shot_done,
                 no_puck: pour.no_puck,
                 request: None,
@@ -250,6 +262,7 @@ impl Sim {
                 flow: self.hydraulics.inflow(),
                 inlet: ROOM,
                 ambient: ROOM,
+                steam: self.hydraulics.steam_heat(),
             },
         );
 
@@ -259,6 +272,7 @@ impl Sim {
             &hydraulics::Drive {
                 pump: self.command.pump(),
                 solenoid: self.command.solenoid(),
+                knob: self.knob,
                 boiler: self.boiler.boiler(),
                 inlet: ROOM,
             },
@@ -270,8 +284,11 @@ impl Sim {
             command: self.command,
             latched: self.machine.latched(),
             boiler_tc,
-            puck: offset.puck(self.boiler.boiler()),
+            puck: PLACEHOLDER_PUCK_OFFSET.puck(self.boiler.boiler()),
             pressure,
+            leds: step.leds,
+            steam_used: heat.steam_used,
+            steam_left: self.hydraulics.steam_used(),
             event: step.event,
             shot: if step.event == Some(Event::ShotEnded) {
                 self.pour.record()
@@ -316,3 +333,5 @@ fn quantized(t: Celsius) -> Celsius {
 
 #[cfg(test)]
 mod scenarios;
+#[cfg(test)]
+mod steam_scenarios;

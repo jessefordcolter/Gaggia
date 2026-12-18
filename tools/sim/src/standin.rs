@@ -21,6 +21,10 @@ pub const PLACEHOLDER_HYDRAULICS: Params = Params {
     boiler_volume: Millilitres::new(100.0),
     // Guess: small against any puck.
     group_resistance: 0.05,
+    // Guess: empties the pressure of a full boiler in a second or so.
+    knob_resistance: 0.5,
+    // Guess: 18 g (D-091, one 200 mL pitcher) in 45 s (P6 go/no-go) at 2 bar.
+    steam_per_bar: 0.2,
 };
 
 /// A puck **for exercising the chain only**: at 9 bar about 1.5 mL/s at
