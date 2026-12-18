@@ -92,6 +92,14 @@ If espflash finds no port, hold **BOOT** while plugging in the XIAO to force dow
 - **Fix:** the limit is 10 °C (D-086, provisional until the P3.2 logs). The check keeps the lowest reading of each second for the whole window. Tests: `leftover_element_heat_after_switch_off_is_not_a_stuck_ssr`, `an_ssr_that_sticks_at_any_moment_is_caught_after_the_same_rise`.
 - **Commits:** fab5eca, aa56c2d
 
+### cargo-deny failed before checking anything (CI)
+
+- **Symptom:** the first CI run with `cargo-deny` (b877fe4, 2026-12-18) failed in at least three of the four workspaces, including the root one, which has few dependencies.
+- **Investigation:** the tool wasn't installed on this Mac when the job was written. Installed in CI's version (0.22.2), it reported `unexpected argument '--config' found`.
+- **Root cause:** the job passed `--config` after `check`, where this version rejects it.
+- **Fix:** no argument. The tool finds `deny.toml` at the repository root by itself. Run `cargo deny --manifest-path <workspace>/Cargo.toml check` locally before pushing a dependency change.
+- **Commit:** 8310a7f
+
 ## Known limitations and open items
 
 - L-11 can't see a stuck SSR while the controller keeps switching the heater on: it needs 20 s of commanded off to judge. When the boiler passes its target the controller stops asking, and the check starts.
