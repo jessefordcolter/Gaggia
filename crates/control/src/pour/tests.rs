@@ -3,6 +3,8 @@
 
 use proto::ProfileId;
 
+use units::Millilitres;
+
 use super::*;
 use crate::limits::BREW_PRESSURE_CEILING;
 use crate::profile::{Exit, DEFAULT, FLAT_9_BAR};
@@ -32,6 +34,7 @@ fn inputs(state: MachineState) -> Inputs<'static> {
         setpoint: SETPOINT,
         pressure: Some(Bar::new(0.25)),
         speed: Some(Rpm::new(5.5)),
+        flow: MlPerSec::new(5.0),
         weight: None,
     }
 }
@@ -82,7 +85,7 @@ fn a_profile_above_l01_asks_for_l01() {
 }
 
 #[test]
-fn the_pumped_volume_adds_up_from_speed_and_pressure() {
+fn the_pumped_volume_adds_up_over_the_shot() {
     let mut pour = Pour::new();
     let i = inputs(MachineState::Brewing);
     for ms in [1_000, 1_500, 3_000] {
@@ -92,31 +95,6 @@ fn the_pumped_volume_adds_up_from_speed_and_pressure() {
     // 2 s at 5 mL/s.
     assert_eq!(record.pumped, Millilitres::new(10.0));
     assert_eq!(record.duration.as_millis(), 2_000);
-}
-
-#[test]
-fn an_unusable_reading_adds_no_volume_and_does_not_count_its_time_later() {
-    let good = inputs(MachineState::Brewing);
-    let nan = Some(f32::NAN);
-    for (pressure, speed) in [
-        (None, Some(5.5)),
-        (nan, Some(5.5)),
-        (Some(0.25), None),
-        (Some(0.25), nan),
-        (Some(0.25), Some(f32::INFINITY)),
-    ] {
-        let bad = Inputs {
-            pressure: pressure.map(Bar::new),
-            speed: speed.map(Rpm::new),
-            ..good
-        };
-        let mut pour = Pour::new();
-        pour.step(at(0), &PARAMS, &good);
-        pour.step(at(1_000), &PARAMS, &bad);
-        pour.step(at(2_000), &PARAMS, &good);
-        let record = pour.record().expect("a shot is running");
-        assert_eq!(record.pumped, Millilitres::new(5.0), "{bad:?}");
-    }
 }
 
 #[test]
@@ -160,7 +138,7 @@ fn the_record_holds_what_was_measured_and_waits_for_the_owner() {
     let mut i = inputs(MachineState::Brewing);
     pour.step(at(1_000), &PARAMS, &i);
     i.pressure = Some(Bar::new(9.0));
-    i.speed = Some(Rpm::new(20.0));
+    i.flow = MlPerSec::new(2.0);
     i.weight = Some(Grams::new(1.5));
     // Changed during the shot: they count from the next one.
     i.profile = &DEFAULT;

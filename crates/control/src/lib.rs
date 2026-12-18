@@ -4,6 +4,7 @@
 //! an input (`now`), never read here, so every function is deterministic and
 //! runs the same in tests, in `tools/sim` and on the Blackpill.
 //!
+//! - [`flow`]: flow and pumped volume from the pump (P1.9).
 //! - [`heat`]: picks the heat for every state: brew temperature or steam.
 //! - [`limits`]: the §5.2 limits this crate enforces, each citing its `L-##`.
 //! - [`safety`]: the safety supervisor (P1.3): fault latching and the output
@@ -29,6 +30,7 @@
 // Indexing can panic; tests may.
 #![cfg_attr(not(test), warn(clippy::indexing_slicing))]
 
+pub mod flow;
 pub mod heat;
 pub mod limits;
 pub mod machine;

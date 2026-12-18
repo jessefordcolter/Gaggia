@@ -6,7 +6,7 @@
 //! ```text
 //! state ─▶ ceilings ─────────▶ pressure / flow controller ─▶ pump demand
 //!            ▲ profile engine (a shot) or FLUSH (flush, hot water)
-//!            └ pumped volume ◀─ pump model ◀─ tacho speed, pressure
+//!            └ pumped volume ◀─ flow estimate ([`crate::flow`])
 //! ```
 //!
 //! The state machine still decides what may run and the supervisor gates it;
@@ -19,8 +19,9 @@
 //! [`proto::Event::ShotEnded`].
 
 use proto::{MachineState, ShotRecord};
-use units::{Bar, Celsius, Grams, Instant, Millilitres, MlPerSec, Rpm};
+use units::{Bar, Celsius, Grams, Instant, MlPerSec, Rpm};
 
+use crate::flow::Volume;
 use crate::profile::{self, Profile, Shot};
 use crate::water::{self, Ceilings};
 
@@ -50,6 +51,8 @@ pub struct Inputs<'a> {
     pub pressure: Option<Bar>,
     /// Pump speed from the tacho; `None` when unknown.
     pub speed: Option<Rpm>,
+    /// Water going into the boiler now ([`crate::flow::estimate`]).
+    pub flow: MlPerSec,
     /// Weight in the cup; `None` without a scale.
     pub weight: Option<Grams>,
 }
@@ -91,7 +94,7 @@ struct Run {
     controller: water::Controller,
     began: Instant,
     last: Instant,
-    pumped: Millilitres,
+    volume: Volume,
     weight: Option<Grams>,
     /// `None` for a flush or hot water.
     shot: Option<(Shot, Celsius)>,
@@ -103,7 +106,7 @@ impl Run {
             controller: water::Controller::new(),
             began: now,
             last: now,
-            pumped: Millilitres::new(0.0),
+            volume: Volume::new(now),
             weight: None,
             shot: (i.state == MachineState::Brewing)
                 .then(|| (Shot::new(now, *i.profile), i.setpoint)),
@@ -131,13 +134,7 @@ impl Pour {
             run.shot = None;
         }
 
-        // An unusable reading adds nothing; L-25 and L-14 act on a lasting one.
-        if let (Some(speed), Some(pressure)) = (
-            i.speed.filter(|n| n.get().is_finite()),
-            i.pressure.filter(|p| p.get().is_finite()),
-        ) {
-            run.pumped = run.pumped + p.pump.flow(speed, pressure) * (now - run.last);
-        }
+        let pumped = run.volume.add(now, i.flow);
         run.last = now;
         run.weight = i.weight;
 
@@ -147,7 +144,7 @@ impl Pour {
                     now,
                     &profile::Inputs {
                         pressure: i.pressure,
-                        pumped: run.pumped,
+                        pumped,
                         weight: i.weight,
                     },
                 );
@@ -180,7 +177,7 @@ impl Pour {
             profile: shot.profile().id,
             setpoint: *setpoint,
             duration: run.last - run.began,
-            pumped: run.pumped,
+            pumped: run.volume.pumped(),
             peak_pressure: shot.peak_pressure(),
             weight: run.weight,
             weighed_dose: None,

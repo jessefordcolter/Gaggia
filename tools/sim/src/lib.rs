@@ -15,8 +15,7 @@
 //!
 //! # Stand-ins
 //!
-//! The estimators (P1.9) don't exist yet, so the temperature controller gets
-//! the plant's own flow. Every plant value is a placeholder ([`standin`]).
+//! Every plant value is a placeholder ([`standin`]).
 //! There is no scale.
 //!
 //! # Results
@@ -28,6 +27,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+use control::flow;
 use control::heat::{self, Heat};
 use control::limits::STEAM_TARGET_DEFAULT;
 use control::machine::{Inputs, Machine};
@@ -193,6 +193,7 @@ impl Sim {
         let boiler_tc = quantized(self.boiler.boiler_tc());
         let pressure = self.hydraulics.pressure();
         let speed = self.hydraulics.speed();
+        let flow = flow::estimate(&self.water_params.pump, Some(speed), Some(pressure));
         let heat = self.heat.step(
             self.now,
             &self.heat_params,
@@ -202,8 +203,7 @@ impl Sim {
                 steam_target: STEAM_TARGET_DEFAULT,
                 boiler_tc: Some(boiler_tc),
                 pressure: Some(pressure),
-                // The plant's own flow, until P1.9 (estimators) estimates it.
-                flow: self.hydraulics.inflow(),
+                flow,
                 inlet: ROOM,
                 heated: self.command.heater(),
             },
@@ -217,6 +217,7 @@ impl Sim {
                 setpoint: self.setpoint,
                 pressure: Some(pressure),
                 speed: Some(speed),
+                flow,
                 weight: None,
             },
         );
