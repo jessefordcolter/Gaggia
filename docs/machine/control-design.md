@@ -130,9 +130,28 @@ Re-derive with the same logs if the boiler, element, insulation or TC mounting c
 
 ---
 
+## Hydraulic model and steam saturation (P1.10)
+
+**Status:** structure implemented 2026-12-18 (`crates/model/src/hydraulics.rs`, `saturation.rs`). The pump curve is the V-19 datasheet fit; **every other value in the simulator is a placeholder** (`tools/sim/src/standin.rs`). Equations are in the module docs.
+
+| Parameter | Unit | Measured from |
+|---|---|---|
+| Pump curve (three numbers) | mL/rev, mL/s, mL/s per bar | P4.6 flow table |
+| `pump_lag` | ms | Tacho after a speed step, P4.10 |
+| `check_valve_opens` | bar | V-25 |
+| `relief_flow_per_bar` | mL/s per bar | V-21 |
+| `compliance_ml_per_bar` | mL/bar | Outlet closed, pump slowly: volume pumped per bar of rise (P4 rig, then the installed machine) |
+| `boiler_volume` | mL | V-26 |
+| `group_resistance` | bar per mL/s | Flush without a puck, V-27 |
+| Puck: `fill`, `fresh_resistance`, `spent_resistance`, `erosion` | mL, bar per mL/s | Pressure and flow logs of real shots, P5 |
+
+Saturation is the Wagner–Pruss equation, checked against steam-table points. Nothing to fit.
+
+---
+
 ## Temperature controller (P1.5)
 
-**Status:** structure implemented 2026-12-14, once per window since 2026-12-18 (`crates/control/src/temperature/`); **no gains or offsets yet**. Model, anti-windup and output scheme are in the module docs.
+**Status:** structure implemented 2026-12-14, once per window and running in the simulator since 2026-12-18 (`crates/control/src/temperature/`); **no gains or offsets for the machine yet**. Model, anti-windup and output scheme are in the module docs.
 
 ### Parameters and how to derive them
 
@@ -141,6 +160,19 @@ Re-derive with the same logs if the boiler, element, insulation or TC mounting c
 | `kp`, `ki`, `kd` | duty/°C, duty/(°C·s), duty/(°C/s) | Tuned on `crates/model` once P3.4 has fitted it, against the P1 go/no-go (overshoot ≤ 1.0 °C, puck ±0.5 °C through a 30 s shot); refined on the machine in P5 |
 | `heater_power` | W | Measured at the heater in P3.3 (Fluke, V × A at mains voltage); the same value drives the model |
 | `puck_offset` | °C | Boiler TC minus basket-probe temperature at steady state, P3.4 (stock puck offset), then P5 |
+
+### Simulation results (provisional, 2026-12-18)
+
+Placeholder boiler, puck offset 0, gains from the SIMC rule (`tools/sim/src/tuning.rs`), not tuned. Reproduce with `cargo run -p sim`.
+
+| Go/no-go | Target | Simulated |
+|---|---|---|
+| Warm-up overshoot | ≤ 1.0 °C | **+1.7 °C, misses** |
+| Puck during a 30 s shot, fill at 3 mL/s | ±0.5 °C | **−2.6 / +0.9 °C, misses** |
+
+- "Puck" here is the boiler water minus the offset. The model has no puck, so the group's effect is missing.
+- The dip follows the fill flow (−0.6 °C at 1 mL/s): the element has to warm up before extra heat reaches the water.
+- CI prints these figures. They become pass/fail tests when P3.4 has fitted the model.
 
 ### Starting values, tuned later
 
@@ -151,3 +183,27 @@ Re-derive with the same logs if the boiler, element, insulation or TC mounting c
 
 - **Window 1 s, 120 half-cycles** (P1.5): 60 Hz mains, from the machine's 120 V / 60 Hz rating. Re-derive for 50 Hz mains (100 half-cycles).
 - **Water's volumetric heat capacity**, 4.18 J/(mL·K), for the feed-forward: same physical constant as the boiler model.
+
+---
+
+## Pressure / flow controller (P1.6)
+
+**Status:** structure implemented 2026-12-18 (`crates/control/src/water/`); **no parameters for the machine yet**. The two-ceilings rule, feed-forward and anti-windup are in the module docs.
+
+### Parameters and how to derive them
+
+| Parameter | Unit | Derived from |
+|---|---|---|
+| `pump` | mL/rev, mL/s, mL/s per bar | P4.6 flow table, measured after the check valve so its opening pressure is included |
+| `pressure` gains | rpm/bar, rpm/(bar·s) | SIMC on the P4-fitted hydraulic model with a blocked outlet (the highest plant gain, so any puck is more stable), then checked on the rig |
+| `flow` gains | rpm per mL/s, and per second | Integral only, ten times slower than the pump: it trims a pump that turns slower than its command |
+
+### Simulation results (provisional, 2026-12-18)
+
+| Go/no-go | Target | Simulated |
+|---|---|---|
+| Steady pressure | ±0.2 bar | −0.01 / +0.03 bar |
+| Overshoot, shot | ≤ 0.5 bar | +0.05 bar |
+| Overshoot, 0 → 9 bar step into a soaked puck, 8 mL/s allowed | ≤ 0.5 bar | +0.42 bar |
+
+The simulated sensor has no noise or delay, and the controller's pump model is the simulator's own.
