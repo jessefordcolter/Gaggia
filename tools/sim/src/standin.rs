@@ -10,9 +10,9 @@ use units::{Bar, Celsius, MlPerSec, Rpm, Watts};
 /// at the puck (D-035 brew temperature at the puck).
 pub const SETPOINT: Celsius = Celsius::new(93.0);
 
-/// Heater output when on. Not measured (P3.3 internal temperature map measures it): a round value
-/// below the 1350 W machine nameplate, which includes the pump.
-pub const HEATER_POWER: Watts = Watts::new(1_000.0);
+/// Heater output when on: 120 V² ÷ 10.87 Ω, from the measured cold element
+/// resistance (V-01). P3.3 (internal temperature map) measures the real power.
+pub const HEATER_POWER: Watts = Watts::new(1_325.0);
 
 /// Pump speed asked for during a shot. Replaced by P1.6 (pressure / flow controller).
 const SHOT_SPEED: Rpm = Rpm::new(2_000.0);

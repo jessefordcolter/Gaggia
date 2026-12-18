@@ -33,10 +33,10 @@ fn cold_warm_up_reaches_brew_temperature_with_no_fault_and_no_heat_before_self_t
     assert!(records[..first_heating].iter().all(|r| !r.command.heater()));
     assert!(records[first_heating..].iter().any(|r| r.command.heater()));
 
-    // ≈ 70 s to heat ≈ 950 J/K by 72 °C at 1000 W.
+    // ≈ 52 s to heat ≈ 950 J/K by 72 °C at 1325 W, plus losses and TC lag.
     let ready_at = records[records.len() - 1].t.as_millis();
     assert!(
-        (60_000..300_000).contains(&ready_at),
+        (50_000..300_000).contains(&ready_at),
         "at brew temperature at {ready_at} ms"
     );
 
