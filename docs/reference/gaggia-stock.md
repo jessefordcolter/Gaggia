@@ -3,7 +3,8 @@
 Reference for the stealth build (D-009): with the mod in place, the rockers, lamps and water paths must behave as described here, unless a decision says otherwise.
 
 Sources:
-- Owner's diagrams (June 2025), drawn from Gaggia's 2019 wiring schematic: `hardware/schematics/GaggiaSchematics.key`, `StateMachines.key`, and the images exported from them in `hardware/schematics/stock-operation/`.
+- Stock-operation diagrams: screen grabs from someone else's YouTube video (owner, 2026-12-18; link not recorded), collected in `hardware/schematics/GaggiaSchematics.key` and `hardware/schematics/stock-operation/`. A secondary source: check against Gaggia's schematic or this machine before relying on them.
+- Owner's sketch for the mod (2025): `hardware/schematics/StateMachines.key`.
 - Gaggia's schematic: `hardware/datasheets/gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf` (git-ignored).
 
 The thermostat values below (184 / 145 / 107 °C) are the diagrams' nominal values. They are **not verified on this machine**: P3.8 records a 185 °C thermostat found in the steam circuit, and D-066 sets the mod's cutout. The as-found wiring (P3.6) is the authority for this machine once it is written.
