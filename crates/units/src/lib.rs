@@ -18,7 +18,7 @@
 //!   arbitrary zero (°C, gauge bar, time since boot). Two readings subtract
 //!   to a difference; a reading plus or minus a difference is a reading; two
 //!   readings never add and a reading is never scaled. L-07 (165 °C) is a
-//!   reading and L-11's 2 °C rise is a difference, so comparing one with the
+//!   reading and L-11's 10 °C rise is a difference, so comparing one with the
 //!   other does not compile. Volume, flow and mass have a true zero and add
 //!   and scale freely.
 //! - **No constructor takes raw sensor counts.** Raw → physical happens in

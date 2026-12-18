@@ -24,11 +24,10 @@
 //! boot, or left on after a fault was cleared, is not an edge.
 
 use proto::{Event, FaultCode, MachineState, Outcome, RefusalReason};
-use units::{Celsius, Instant, Millis};
+use units::{Celsius, Instant};
 
 use crate::limits::{
-    AUTO_OFF, OVER_TEMPERATURE, SHOT_TIMEOUT, SOLENOID_RELEASE_DELAY, STUCK_SSR_RISE,
-    STUCK_SSR_WINDOW,
+    AUTO_OFF, OVER_TEMPERATURE, PLAUSIBLE_BOILER_MIN, SHOT_TIMEOUT, SOLENOID_RELEASE_DELAY,
 };
 use crate::safety::{FaultSet, Permit};
 
@@ -37,12 +36,6 @@ mod leds;
 mod tests;
 
 pub use leds::Leds;
-
-/// SelfTest sanity span for the boiler TC (D-086 state machine refinements, provisional). Below 0 °C
-/// a type-K reading in a kitchen is a wiring or cold-junction fault; the
-/// top is L-07 (over-temperature fault), above which F01 (over-temperature) latches anyway. Not a §5.2 limit: a
-/// plausibility bound, re-derived if the TC or the amplifier changes.
-const PLAUSIBLE_BOILER_MIN: Celsius = Celsius::new(0.0);
 
 /// Where the brew temperature stands against its band. The temperature
 /// controller (P1.5 temperature controller) owns the setpoint and the band (L-22 brew lockout after steam included), so
@@ -132,10 +125,7 @@ pub enum Flush {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum State {
     /// Checks before heating, heater off (D-086, state machine refinements).
-    SelfTest {
-        /// The boiler reading at the first step, for the stuck-SSR check.
-        start: Option<Celsius>,
-    },
+    SelfTest,
     /// Electronics awake, heater off (D-041, Standby / Active modes).
     Standby,
     /// Heating to the brew band.
@@ -168,7 +158,7 @@ impl State {
     /// The state's name on the link and in the logs.
     pub const fn kind(self) -> MachineState {
         match self {
-            State::SelfTest { .. } => MachineState::SelfTest,
+            State::SelfTest => MachineState::SelfTest,
             State::Standby => MachineState::Standby,
             State::Heating => MachineState::Heating,
             State::Ready => MachineState::Ready,
@@ -205,7 +195,7 @@ impl State {
             solenoid: true,
         };
         match self {
-            State::SelfTest { .. } | State::Standby | State::Fault => NONE,
+            State::SelfTest | State::Standby | State::Fault => NONE,
             State::Heating | State::Ready | State::SteamHeat | State::Steaming => HEAT,
             State::Cooldown { flush: Flush::Off } => HEAT,
             State::Brewing {
@@ -305,7 +295,7 @@ impl StateMachine {
     /// Power on or reset: SelfTest (§3.6).
     pub const fn new(now: Instant) -> Self {
         Self {
-            state: State::SelfTest { start: None },
+            state: State::SelfTest,
             entered: now,
             active: now,
             rockers: None,
@@ -370,7 +360,7 @@ impl StateMachine {
         match (request, self.state) {
             (_, State::Fault) => Outcome::Refused(RefusalReason::FaultLatched),
             (Remote::Wake, State::Standby) => {
-                self.go(now, State::SelfTest { start: None });
+                self.go(now, State::SelfTest);
                 Outcome::Accepted
             }
             // Already awake: nothing to do, and a retry must not fail.
@@ -390,29 +380,19 @@ impl StateMachine {
         let steam = inputs.steam_rocker;
 
         let next = match self.state {
-            State::Fault if !inputs.faulted => Some(State::SelfTest { start: None }),
+            State::Fault if !inputs.faulted => Some(State::SelfTest),
             State::Fault => None,
 
-            State::SelfTest { start } => {
-                let elapsed = now - self.entered;
-                match self_test(start, inputs.boiler, inputs.pressure_valid, elapsed) {
-                    Check::Pending => {
-                        if start.is_none() {
-                            self.state = State::SelfTest {
-                                start: inputs.boiler,
-                            };
-                        }
-                        None
-                    }
-                    Check::Pass => Some(State::Heating),
-                    Check::Fail(fault) => {
-                        out.reported.insert(fault);
-                        Some(State::Fault)
-                    }
+            State::SelfTest => match self_test(inputs.boiler, inputs.pressure_valid) {
+                Check::Pending => None,
+                Check::Pass => Some(State::Heating),
+                Check::Fail(fault) => {
+                    out.reported.insert(fault);
+                    Some(State::Fault)
                 }
-            }
+            },
 
-            State::Standby if edges.any() => Some(State::SelfTest { start: None }),
+            State::Standby if edges.any() => Some(State::SelfTest),
             State::Standby => None,
 
             State::Heating if steam => Some(State::SteamHeat),
@@ -549,32 +529,19 @@ enum Check {
     Fail(FaultCode),
 }
 
-/// SelfTest checks (§3.6, D-086 state machine refinements, provisional): heater off for L-11's
-/// window. A rise above L-11 is a stuck SSR (F04); a boiler reading outside
-/// the plausible span, or no valid pressure reading at the end, is F09 (self-test failure). An
-/// invalid TC is left to the supervisor (F03 TC open / short).
-fn self_test(
-    start: Option<Celsius>,
-    boiler: Option<Celsius>,
-    pressure_valid: bool,
-    elapsed: Millis,
-) -> Check {
-    if let Some(t) = boiler {
+/// SelfTest checks (§3.6, D-086 state machine refinements): one valid, sane
+/// reading of each sensor before any heat. A boiler reading outside the
+/// plausible span is F09 (self-test failure). An invalid reading only keeps
+/// the test waiting: the supervisor latches F03 (TC open / short) or F11
+/// (pressure sensor fault) for it. A stuck SSR is also the supervisor's, in
+/// every state (L-11).
+fn self_test(boiler: Option<Celsius>, pressure_valid: bool) -> Check {
+    match boiler {
         // `!(a <= t && t <= b)` also catches NaN.
-        if !(PLAUSIBLE_BOILER_MIN <= t && t <= OVER_TEMPERATURE) {
-            return Check::Fail(FaultCode::SelfTest);
+        Some(t) if !(PLAUSIBLE_BOILER_MIN <= t && t <= OVER_TEMPERATURE) => {
+            Check::Fail(FaultCode::SelfTest)
         }
-        if let Some(s) = start {
-            if t - s > STUCK_SSR_RISE {
-                return Check::Fail(FaultCode::StuckSsr);
-            }
-        }
-    }
-    if elapsed < STUCK_SSR_WINDOW {
-        Check::Pending
-    } else if pressure_valid && start.is_some() {
-        Check::Pass
-    } else {
-        Check::Fail(FaultCode::SelfTest)
+        Some(_) if pressure_valid => Check::Pass,
+        _ => Check::Pending,
     }
 }

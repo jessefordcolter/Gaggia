@@ -23,9 +23,11 @@ pub const BOILER_TEMPERATURE_CAP: Celsius = Celsius::new(155.0);
 pub const OVER_TEMPERATURE: Celsius = Celsius::new(165.0);
 
 /// L-11: stuck SSR (F04): with the SSR commanded off, a boiler rise above
-/// this…
-pub const STUCK_SSR_RISE: CelsiusDelta = CelsiusDelta::new(2.0);
-/// L-11 (stuck SSR): …within this window. SelfTest lasts exactly this long (D-086 state machine refinements).
+/// this… Provisional: the simulated boiler coasts up by ≈ 6 °C on leftover
+/// element heat and by ≈ 23 °C in 20 s with the SSR stuck on. Re-derive from
+/// the largest healthy coast in the P3.2 logs.
+pub const STUCK_SSR_RISE: CelsiusDelta = CelsiusDelta::new(10.0);
+/// L-11 (stuck SSR): …within this window.
 pub const STUCK_SSR_WINDOW: Millis = Millis::from_millis(20_000);
 
 /// L-14: pump stall (F08): commanded at or above this speed…
@@ -55,3 +57,9 @@ pub const PRESSURE_INVALID_HOLD: Millis = Millis::from_millis(100);
 /// stay on this long, with no fault condition present, to clear a fault.
 /// Not an `L-##`: it is part of the invariant's text.
 pub const CLEAR_HOLD: Millis = Millis::from_millis(3_000);
+
+/// Lowest believable boiler reading. Below 0 °C a type-K reading in a kitchen
+/// is a wiring or cold-junction fault: SelfTest fails on it (F09), and L-11
+/// (stuck SSR) never measures a rise from it. Not an `L-##`: a plausibility
+/// bound, re-derived if the TC or the amplifier changes.
+pub const PLAUSIBLE_BOILER_MIN: Celsius = Celsius::new(0.0);

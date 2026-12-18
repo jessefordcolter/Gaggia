@@ -82,10 +82,18 @@ impl Rig {
 
 // ---- Builders: reach each state the way a user would ----
 
+/// SelfTest waiting for a first valid pressure reading.
+fn self_test() -> Rig {
+    let mut rig = Rig::new();
+    rig.inputs.pressure_valid = false;
+    rig.step();
+    assert_eq!(rig.kind(), M::SelfTest);
+    rig
+}
+
 fn heating() -> Rig {
     let mut rig = Rig::new();
     rig.step();
-    rig.step_at(ms(STUCK_SSR_WINDOW));
     assert_eq!(rig.kind(), M::Heating);
     rig
 }
@@ -176,21 +184,36 @@ const PUMP_STOPPED_SOLENOID_HELD: Permit = Permit {
 
 #[test]
 fn power_on_starts_in_self_test_with_nothing_permitted() {
-    let mut rig = Rig::new();
+    let rig = Rig::new();
     assert_eq!(rig.kind(), M::SelfTest);
-    assert_eq!(rig.step().permit, Permit::default());
+    assert_eq!(rig.sm.state().permit(), Permit::default());
 }
 
 #[test]
-fn self_test_passes_into_heating_at_the_end_of_the_l11_window() {
+fn self_test_passes_into_heating_on_the_first_sane_readings() {
     let mut rig = Rig::new();
-    rig.step();
-    rig.step_at(ms(STUCK_SSR_WINDOW) - PERIOD_MS);
-    assert_eq!(rig.kind(), M::SelfTest);
-    let out = rig.step_at(ms(STUCK_SSR_WINDOW));
+    let out = rig.step();
     assert_eq!(rig.kind(), M::Heating);
     assert_eq!(out.permit, HEAT_ONLY);
     assert!(out.reported.is_empty());
+}
+
+#[test]
+fn self_test_waits_without_heat_until_both_sensors_read_valid() {
+    let mut rig = Rig::new();
+    for (boiler, pressure_valid) in [
+        (None, true),
+        (Some(Celsius::new(20.0)), false),
+        (None, false),
+    ] {
+        rig.inputs.boiler = boiler;
+        rig.inputs.pressure_valid = pressure_valid;
+        let out = rig.step();
+        assert_eq!(rig.kind(), M::SelfTest);
+        assert_eq!(out.permit, Permit::default());
+        // The supervisor latches the sensor faults (F03, F11) itself.
+        assert!(out.reported.is_empty());
+    }
 }
 
 #[test]
@@ -203,34 +226,6 @@ fn self_test_reports_f09_and_enters_fault_on_an_implausible_boiler_reading() {
         assert_eq!(rig.kind(), M::Fault, "{t}");
         assert_eq!(out.permit, Permit::default(), "{t}");
     }
-}
-
-#[test]
-fn self_test_reports_f04_when_the_boiler_rises_with_the_heater_off() {
-    let mut rig = Rig::new();
-    rig.step();
-    // Exactly L-11's rise is not above it.
-    rig.inputs.boiler = Some(Celsius::new(22.0));
-    rig.step_at(5_000);
-    assert_eq!(rig.kind(), M::SelfTest);
-    rig.inputs.boiler = Some(Celsius::new(22.5));
-    let out = rig.step_at(5_010);
-    assert_eq!(out.reported, FaultSet::of(FaultCode::StuckSsr));
-    assert_eq!(rig.kind(), M::Fault);
-}
-
-#[test]
-fn self_test_reports_f09_without_a_valid_pressure_reading_at_the_end() {
-    let mut rig = Rig::new();
-    rig.inputs.pressure_valid = false;
-    rig.step();
-    assert_eq!(
-        rig.step_at(ms(STUCK_SSR_WINDOW) - PERIOD_MS).reported,
-        FaultSet::EMPTY
-    );
-    let out = rig.step_at(ms(STUCK_SSR_WINDOW));
-    assert_eq!(out.reported, FaultSet::of(FaultCode::SelfTest));
-    assert_eq!(rig.kind(), M::Fault);
 }
 
 // ---- F09 (self-test failure) with the real supervisor ----
@@ -325,7 +320,7 @@ fn a_brew_rocker_left_on_after_a_fault_clear_never_starts_a_shot() {
     m.rig.inputs.boiler = Some(Celsius::new(20.0));
     m.rig.inputs.brew_rocker = true;
     m.run(10, 3_020);
-    m.run(3_030, 3_030 + ms(STUCK_SSR_WINDOW) + PERIOD_MS);
+    m.run(3_030, 3_030 + PERIOD_MS);
     assert_eq!(m.rig.kind(), M::Heating);
     m.rig.inputs.brew_temp = BrewTemp::InBand;
     m.run(30_000, 31_000);
@@ -696,7 +691,7 @@ fn brewing_faults_and_reports_the_shot_ended() {
 fn events_a_state_does_not_accept_leave_it_unchanged() {
     type Event = (&'static str, fn() -> Rig, fn(&mut Inputs));
     let cases: [Event; 14] = [
-        ("brew edge in SelfTest", Rig::new, |i| i.brew_rocker = true),
+        ("brew edge in SelfTest", self_test, |i| i.brew_rocker = true),
         ("brew edge in Heating", heating, |i| i.brew_rocker = true),
         ("in band in Standby", standby, |i| {
             i.brew_temp = BrewTemp::InBand
@@ -714,7 +709,7 @@ fn events_a_state_does_not_accept_leave_it_unchanged() {
             i.brew_temp = BrewTemp::Above
         }),
         ("brew edge in Fault", fault, |i| i.brew_rocker = true),
-        ("Standby in SelfTest", Rig::new, |i| {
+        ("Standby in SelfTest", self_test, |i| {
             i.request = Some(Remote::Standby)
         }),
         ("Standby in Brewing", brewing, |i| {
@@ -765,7 +760,6 @@ fn a_rocker_already_on_at_power_on_is_not_an_edge() {
     let mut rig = Rig::new();
     rig.inputs.brew_rocker = true;
     rig.step();
-    rig.step_at(ms(STUCK_SSR_WINDOW));
     rig.inputs.brew_temp = BrewTemp::InBand;
     rig.step();
     rig.step();
@@ -852,17 +846,12 @@ const COVERED: &[(M, M, fn())] = &[
     (
         M::SelfTest,
         M::Heating,
-        self_test_passes_into_heating_at_the_end_of_the_l11_window,
+        self_test_passes_into_heating_on_the_first_sane_readings,
     ),
     (
         M::SelfTest,
         M::Fault,
         f09_latches_and_cuts_the_heater_in_the_step_the_self_test_fails,
-    ),
-    (
-        M::SelfTest,
-        M::Fault,
-        self_test_reports_f04_when_the_boiler_rises_with_the_heater_off,
     ),
     (
         M::Standby,
@@ -1023,7 +1012,6 @@ fn a_brew_rocker_left_on_neither_blocks_auto_off_nor_wakes_standby() {
     let mut rig = Rig::new();
     rig.inputs.brew_rocker = true;
     rig.step();
-    rig.step_at(ms(STUCK_SSR_WINDOW));
     rig.inputs.brew_temp = BrewTemp::InBand;
     rig.step();
     assert_eq!(rig.kind(), M::Ready);

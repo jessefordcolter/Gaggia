@@ -33,7 +33,7 @@ fn cold_warm_up_reaches_ready_with_no_fault_and_no_heat_before_self_test_passes(
     assert!(records[..first_heating].iter().all(|r| !r.command.heater()));
     assert!(records[first_heating..].iter().any(|r| r.command.heater()));
 
-    // 20 s self-test plus ≈ 70 s to heat ≈ 950 J/K by 72 °C at 1000 W.
+    // ≈ 70 s to heat ≈ 950 J/K by 72 °C at 1000 W.
     let ready_at = records[records.len() - 1].t.as_millis();
     assert!(
         (60_000..300_000).contains(&ready_at),

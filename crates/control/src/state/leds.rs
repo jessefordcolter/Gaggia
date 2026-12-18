@@ -101,13 +101,11 @@ impl StateMachine {
                 brew: false,
                 steam: inputs.steam_ready,
             },
-            State::SelfTest { .. } | State::Heating | State::SteamHeat | State::Cooldown { .. } => {
-                Leds {
-                    power: true,
-                    brew: false,
-                    steam: false,
-                }
-            }
+            State::SelfTest | State::Heating | State::SteamHeat | State::Cooldown { .. } => Leds {
+                power: true,
+                brew: false,
+                steam: false,
+            },
         }
     }
 }

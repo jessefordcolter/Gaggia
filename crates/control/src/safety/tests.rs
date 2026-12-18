@@ -161,6 +161,127 @@ fn open_tc_latches_f03_and_cuts_outputs_in_the_same_step() {
     assert_safe(step);
 }
 
+/// Inputs with no heat asked for and the boiler rising from 93 °C at
+/// `per_s` °C/s since t = 0.
+fn heater_off_rising(per_s: f32) -> impl Fn(Instant) -> Inputs {
+    move |now| {
+        let mut i = brewing(now);
+        i.demand.heater = false;
+        i.readings.boiler = Some(Celsius::new(
+            93.0 + per_s * now.as_millis() as f32 / 1_000.0,
+        ));
+        i
+    }
+}
+
+#[test]
+fn a_boiler_heating_with_the_heater_off_latches_f04_once_it_has_risen_l11() {
+    let mut sup = Supervisor::new();
+    // 1 °C/s, the simulated rate of a fully stuck SSR: 10 °C at 10 s.
+    for (ms, step) in run(&mut sup, 0, 10_250, heater_off_rising(1.0)) {
+        if ms <= 10_000 {
+            assert!(step.newly_latched.is_empty(), "latched early at {ms} ms");
+        } else if !sup.latched().is_empty() && !step.newly_latched.is_empty() {
+            assert_eq!(step.newly_latched, FaultSet::of(FaultCode::StuckSsr));
+            assert_safe(step);
+        }
+    }
+    assert!(sup.latched().contains(FaultCode::StuckSsr));
+}
+
+#[test]
+fn a_stuck_ssr_is_detected_with_nothing_permitted() {
+    // Standby, SelfTest and Fault permit nothing; the check still runs.
+    let mut sup = Supervisor::new();
+    let idle = |now| {
+        let mut i = heater_off_rising(1.0)(now);
+        i.permit = Permit::default();
+        i
+    };
+    run(&mut sup, 0, 20_000, idle);
+    assert!(sup.latched().contains(FaultCode::StuckSsr));
+}
+
+#[test]
+fn leftover_element_heat_after_switch_off_is_not_a_stuck_ssr() {
+    // Heating until 1 s, then a coast of 6 °C over 11 s (the simulated
+    // healthy boiler) that levels off.
+    let mut sup = Supervisor::new();
+    let coast = |now: Instant| {
+        let off_for = now.as_millis().saturating_sub(1_000) as f32 / 1_000.0;
+        let mut i = brewing(now);
+        i.demand.heater = off_for == 0.0;
+        i.readings.boiler = Some(Celsius::new(93.0 + (off_for * 6.0 / 11.0).min(6.0)));
+        i
+    };
+    run(&mut sup, 0, 60_000, coast);
+    assert!(sup.latched().is_empty());
+}
+
+#[test]
+fn a_rise_slower_than_l11_does_not_latch() {
+    let mut sup = Supervisor::new();
+    // 8 °C in every 20 s window.
+    run(&mut sup, 0, 100_000, heater_off_rising(0.4));
+    assert!(sup.latched().is_empty());
+}
+
+#[test]
+fn a_rise_with_the_heater_on_is_not_a_stuck_ssr() {
+    let mut sup = Supervisor::new();
+    let heating = |now| {
+        let mut i = heater_off_rising(1.0)(now);
+        i.demand.heater = true;
+        i
+    };
+    run(&mut sup, 0, 40_000, heating);
+    assert!(sup.latched().is_empty());
+}
+
+#[test]
+fn a_rise_after_the_boiler_cooled_counts_from_the_lowest_reading() {
+    let mut sup = Supervisor::new();
+    // Cools 5 °C in 5 s, then heats 1 °C/s: 11 °C above the lowest reading
+    // at 16 s, only 6 °C above the first.
+    let dip = |now: Instant| {
+        let s = now.as_millis() as f32 / 1_000.0;
+        let mut i = heater_off_rising(0.0)(now);
+        i.readings.boiler = Some(Celsius::new(93.0 + if s < 5.0 { -s } else { s - 10.0 }));
+        i
+    };
+    run(&mut sup, 0, 14_000, dip);
+    assert!(sup.latched().is_empty());
+    run(&mut sup, 14_010, 16_000, dip);
+    assert!(sup.latched().contains(FaultCode::StuckSsr));
+}
+
+#[test]
+fn a_sensor_recovering_from_an_implausible_reading_is_not_a_stuck_ssr() {
+    let mut sup = Supervisor::new();
+    let repaired = |now: Instant| {
+        let mut i = heater_off_rising(0.0)(now);
+        if now.as_millis() < 1_000 {
+            i.readings.boiler = Some(Celsius::new(-5.0));
+        }
+        i
+    };
+    run(&mut sup, 0, 5_000, repaired);
+    assert!(sup.latched().is_empty());
+}
+
+#[test]
+fn f04_cannot_be_cleared_while_the_boiler_is_still_heating() {
+    let mut sup = Supervisor::new();
+    let rising = |now: Instant| {
+        let mut i = heater_off_rising(1.0)(now);
+        // Off → on at 12 s, then held.
+        i.brew_rocker = now.as_millis() >= 12_000;
+        i
+    };
+    run(&mut sup, 0, 60_000, rising);
+    assert!(sup.latched().contains(FaultCode::StuckSsr));
+}
+
 #[test]
 fn over_pressure_latches_f06_after_200_ms_above_10_8_bar() {
     let mut sup = Supervisor::new();
