@@ -2,6 +2,7 @@
 name = "machine"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 # The runner is the only crate that imports embassy-stm32.
 # All drivers depend only on embedded-hal traits.

@@ -2,6 +2,7 @@
 name = "coproc"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 # XIAO ESP32-C3 co-processor (D-010 custom Rust firmware on the ESP32-C3): Wi-Fi, BLE, web, logs, OTA. It only
 # sends requests; the Blackpill is the only actuator authority (D-007 Blackpill is the sole control and safety authority).

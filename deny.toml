@@ -1,0 +1,24 @@
+# cargo-deny (CI): dependencies with known security problems, licences we
+# haven't agreed to, or an unknown source fail the build. Used for all four
+# workspaces.
+
+[advisories]
+# The RustSec database, defaults. To accept an advisory, list it with a reason:
+# ignore = [{ id = "RUSTSEC-0000-0000", reason = "…" }]
+yanked = "deny"
+
+[licenses]
+# Permissive licences in use. Anything else needs a look first.
+allow = ["Apache-2.0", "BSD-3-Clause", "ISC", "MIT", "Unicode-3.0"]
+# One list for four workspaces, so not every licence is in each.
+unused-allowed-license = "allow"
+# Our own crates are never published.
+private = { ignore = true }
+
+[bans]
+# Embedded crates often bring two versions of a trait crate; not a fault.
+multiple-versions = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
