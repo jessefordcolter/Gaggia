@@ -1088,8 +1088,9 @@ const COVERED: &[(M, M, fn())] = &[
     (M::Flushing, M::Fault, flushing_faults),
 ];
 
+/// P1 go/no-go: state transitions covered by tests, 100 %.
 #[test]
-fn every_transition_has_a_test_and_every_listed_test_passes() {
+fn go_no_go_every_transition_has_a_test_that_passes() {
     for pair in TRANSITIONS {
         assert!(
             COVERED.iter().any(|(f, t, _)| (*f, *t) == *pair),
