@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.33.0** |
+| Version | **1.33.1** |
 | Status | Active |
 | Date | 2026-12-18 |
 | Owner | Jesse Smith |
@@ -18,11 +18,12 @@
 
 ## Current status
 
-- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14
+- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14, P1.13 done 2026-12-18
 - **Machine:** reassembled and running (owner, 2026-12-17; D-070). It stays together until one teardown for the full install (P5). Steam wand–boiler O-ring is still the stopgap (P3.8). No longer leaks (owner, 2026-12-17). Next: temporary temperature and pressure logging (P3.1, P3.2)
 - **Next action:**
-  - **Owner:** the decisions-queue review is finished (2026-12-18). Also: V-23 image licensing; empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
-  - **Claude:** P1.13 first (the approved review changes, starting with the hot-boiler shot bug); then finish P1.5 (wire the time-proportional output into the sim); P1.10 second half (hydraulics, saturation); P1.11 scenarios as controllers land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
+  - **Owner:** V-23, the product photo in the repo (open in `docs/machine/decisions-queue.md`); empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
+  - **Claude:** finish P1.5 (replace the sim's stand-in thermostat with the temperature controller); P1.10 second half (hydraulics, saturation); P1.11 scenarios as controllers land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
+  - **Done 2026-12-18:** P1.13, the approved review changes: hot-boiler shot bug fixed, L-11 in every state, flushing, L-02 by pump state, LED table, one `Machine::step`, controller once per window, lints, stricter limits check. `cargo-deny` is in CI but has not run yet (it isn't installed on this Mac).
   - **Done 2026-12-14:** D-086 provisional (1.31.0); P1.4 state machine; units W, J/K, W/K (1.31.1); P1.10 boiler thermal model; P1.11 runner with two scenarios; second session: fresh-eyes review (12 findings), `missing_docs` on every library crate, short names after IDs in code comments, `tools/check_limits.py` in CI, P1.5 structure. `gh` isn't installed on this Mac, so CI results weren't read; every CI step was run locally and passed.
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
@@ -336,7 +337,7 @@ stateDiagram-v2
   SelfTest --> Adjusting: pass
   Standby --> SelfTest: wake (phone · schedule · flick of either rocker)
   Adjusting --> AtBrewTemp: puck temp in band
-  AtBrewTemp --> Adjusting: out of band for 5 s
+  AtBrewTemp --> Adjusting: out of band
   AtBrewTemp --> Brewing: brew rocker off → on
   Brewing --> AtBrewTemp: rocker off · target reached · timeout (L-15)
   Adjusting --> Flushing: brew rocker off → on
@@ -373,7 +374,7 @@ stateDiagram-v2
 |---|---|---|---|---|
 | Standby | off | 0 | released | Electronics awake, Wi-Fi up, ≈ 1–3 W |
 | SelfTest | off | 0 | released | Sensor sanity only, a single valid reading of each (F09); boiler fill check before a remote wake (P1.12) |
-| Adjusting / AtBrewTemp | PID (brew) | 0 | released | In band: ±1 °C at the puck. Leaves AtBrewTemp beyond ±2 °C for 5 s *(tune P5)* |
+| Adjusting / AtBrewTemp | PID (brew) | 0 | released | In band: ±1 °C at the puck. Leaves AtBrewTemp above +2 °C at once (L-22), below −2 °C after 5 s *(tune P5)* |
 | Brewing | PID + feed-forward | profile | **energized** | Profile engine active |
 | HotWater | PID | low flow | released | Knob open. Knob closed: the pump slows to hold a low pressure *(set after V-10)*. Target temperature: a default and a custom setting (P6). Ends at L-15 |
 | SteamHeat / Steaming | 100 % below target; pressure control | 0 | released | 155 °C cap. Trapped water: L-17, D-088 |
@@ -405,6 +406,7 @@ Gaggia/                         ← git repository root
 ├── CLAUDE.md                   ← working rules for Claude sessions
 ├── Cargo.toml                  ← root workspace: shared crates + tools (host); Cargo.lock beside it
 ├── rust-toolchain.toml         ← pinned toolchain for every workspace (P0.6)
+├── deny.toml                   ← cargo-deny: allowed licences and sources, all workspaces (CI)
 ├── .github/workflows/ci.yml
 ├── .gitignore                  ← target/, media/, secrets.local.toml, _to_delete/, hardware/datasheets/
 ├── secrets.example.toml        ← template; real file is git-ignored (D-006)
@@ -424,14 +426,13 @@ Gaggia/                         ← git repository root
 │   ├── console/                ← bench console: Mac browser over RTT, logs to CSV (D-075) · planned, P2.6
 │   ├── plot/                   ← plotting scripts · planned, when first needed
 │   ├── check_decisions.py      ← §13 ↔ docs/decisions/ check (CI)
-│   ├── check_limits.py         ← §5.2 ↔ crates/control/src/limits.rs check (CI)
+│   ├── check_limits.py         ← §5.2 ↔ crates/control/src/limits.rs check (CI); tests in test_check_limits.py
 │   ├── crc_hd.py               ← CRC Hamming distance by data-word length (D-080)
 │   └── pump_slip.py            ← FG304 slip model from the datasheet curves (V-19)
 ├── docs/
 │   ├── decisions/              ← D-### records
-│   ├── machine/                ← control design, technical reference, decisions queue (owner review); planned: pinout (P2.1), plumbing (P4.12), electrical (P5.1), commissioning (P5.4)
+│   ├── machine/                ← control design, technical reference, decisions queue (the one file for decisions waiting on the owner); planned: pinout (P2.1), plumbing (P4.12), electrical (P5.1), commissioning (P5.4)
 │   ├── scale/                  ← GaggiaScale technical reference + user guide
-│   ├── proposals/              ← dated proposals for owner review; not normative
 │   └── reference/              ← bench equipment, parts, orders, stock Gaggia wiring
 ├── hardware/
 │   ├── cad/                    ← 3D parts (ASA/PETG)
@@ -495,7 +496,7 @@ Each subsystem has one technical reference (`docs/machine/technical-reference.md
 - **`unwrap`/`expect` only where impossibility is proven** and the proof is written in a comment; never on I/O in firmware.
 - **Errors are typed and surfaced.** No silently ignored `Result` (for example, a failed flash write must be reported).
 - **Integer overflow is never silent (D-081).** `firmware/machine` release builds keep `overflow-checks = true`: an unexpected overflow panics, and a panic resets the Blackpill to the safe state (§5.1 invariant 4). Where overflow is possible by design, use explicit `checked_` or `saturating_` arithmetic.
-- **CI gates `main`:** `cargo fmt --check`, `cargo clippy -D warnings`, host tests, sim scenarios, and a firmware build for each target.
+- **CI gates `main`:** `cargo fmt --check`, `cargo clippy -D warnings`, host tests, sim scenarios, a firmware build for each target, and `cargo-deny` (known security problems, licences, sources).
 - **Commits** use prefixes: `feat(control):`, `fix(scale):`, `docs(roadmap):`, `test(drivers):`, `chore:`.
 - **Secrets are never committed** (public repository): Wi-Fi credentials, admin PIN or password, anything identifying the home. They go in the git-ignored `secrets.local.toml` (D-006).
 
@@ -715,7 +716,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P1.10 | `crates/model` (`no_std`, D-078): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
 | P1.11 | `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
 | P1.12 | **Boiler fill management (D-085):** fill check (solenoid closed, slow pump, volume until the pressure rises) before every shot and as the D-041 wake check; top-ups during Active idle; leak-rate log (mL/h). Shares the pumped-volume count with dry run (L-13); a leaky-boiler scenario joins the P1.11 library |
-| P1.13 | **Review changes (2026-12-18), before other code:** D-086 final (fixes a shot starting on a steam-hot boiler), D-088 to D-090; one `Machine::step` that runs the state machine and the supervisor, so no other code can build a permit; L-11 and L-02 values; simulator heater power ≈ 1325 W (V-01); `go_no_go_` test names; chosen clippy lints; `cargo-deny` in CI; `tools/check_limits.py` fails on a line it can't read |
+| P1.13 | ✅ 2026-12-18 · **Review changes, before other code:** D-086 final (fixes a shot starting on a steam-hot boiler), D-088 to D-090; one `Machine::step` that runs the state machine and the supervisor, so no other code can build a permit; L-11 and L-02 values; simulator heater power ≈ 1325 W (V-01); `go_no_go_` test names; chosen clippy lints; `cargo-deny` in CI; `tools/check_limits.py` fails on a line it can't read |
 
 **Deliverables:** `crates/proto`, `crates/control`, `crates/model`, `tools/sim`, passing in CI · `docs/machine/control-design.md` (models, tuning rationale per §4.2).
 
@@ -1092,7 +1093,7 @@ Open checks first, then closed ones, each in V-number order.
 | V-18 | FG304 below its 300 RPM rated minimum (§8.1): a typical shot was estimated at ≈ 330–430 RPM, pre-infusion and low-flow lower. Corrected 2026-12-13 by the V-19 derivation: with slip, 9 bar runs at ≈ 2000–2500 rpm, so below 300 rpm matters mainly at start and stop. Affects smooth running, speed resolution and the L-14 threshold (≥ 300 RPM commanded) | Run at 300 RPM and below on the P4 rig; tacho stability and flow (P4.10) | P4 | Open: owner question raised 2026-12-12; scheduled in the P4 window (by 2027-01-09) |
 | V-21 | Relief valve at full flow: the pressure at which it passes the worst-case pump flow at the L-24 cap (≈ 7.4 mL/s at 2800 rpm, 5 °C water) must be ≤ 12 bar (L-04). Only the opening pressure (L-03) is known | P4 rig with the reference gauge, cold water, needle valve closed, speed stepped up to the cap; above the L-23 self-test cap, so a supervised rig test. Stop at 11.7 bar on the gauge (12 bar less its ±0.3 bar error, D-087); if that comes before full speed, the check fails and L-24 is lowered | P4 | Open (2026-12-13), D-082 |
 | V-22 | Reservoir (pump inlet) water temperature over a session (shots + steam). Warm water raises slip: at 35 °C a 9 bar, 2 mL/s shot needs ≈ 2775 rpm; near 55 °C it exceeds the D-068 maximum | Reservoir water reading in the P3.3 temperature map (long steam session) | P3.3 | Open (2026-12-13), D-082. Owner, 2026-12-13: the reservoir is the stock tank, it can't be moved, and it is expected to stay at room temperature. The P3.3 reading closes this check |
-| V-23 | Third-party images in the public repo: `hardware/schematics/stock-operation/0-wiring.png` and `overview.jpg` contain Gaggia's product photo. Carried over from the P0.1 report | Owner: confirm they may be published, or replace them with own drawings or photos | P1 | Open (2026-12-13) |
+| V-23 | Third-party images in the public repo: `hardware/schematics/stock-operation/0-wiring.png`, `overview.jpg` and `hardware/schematics/GaggiaSchematics.key` contain Gaggia's product photo. Carried over from the P0.1 report | Owner: confirm they may be published, or replace them with own drawings or photos | P1 | Open (2026-12-13) |
 | V-24 | Boiler pressure during a cold brew heat-up with the check valve fitted. Water expands ≈ 3.6 % from 20 °C to 93 °C; a full boiler sealed by the check valve and the closed solenoid may push the pressure toward the relief valve (L-03, 11.0 bar) and past L-02 (10.8 bar), latching F06 in an ordinary heat-up. L-17 covers this only in steam heat-up. A trip is safe (heater off, pump 0) but would make the machine unusable | Log boiler pressure and TC through a cold heat-up: stock baseline in P3.2, then the first heat-up with the new plumbing (P5.13, supervised) | P5.13 | Open (2026-12-13), raised with D-085. Fix decided 2026-12-18 (D-088): the relief valve releases it. Still to confirm: V-26, and the shot start (P5.18) |
 | V-25 | Check valve opening pressure. 1–5 psi (0.07–0.35 bar) is the order specification (§8.2 #1), not a measurement | Low-pressure gauge at the inlet, pressure raised slowly, on the P4 rig (P4.5) | P4 | Open (2026-12-18) |
 | V-26 | Boiler pressure rating and volume. With D-088 the boiler sits near 11 bar after most warm-ups. No rating is on file; ≈ 100 mL is a published figure, not measured | Data plate or Gaggia; the stock peak pressure in P3.2; volume by weight when the machine is open | P5 | Open (2026-12-18). If the rating is too low, D-088 falls back to opening the steam knob |
@@ -1179,6 +1180,41 @@ Open checks first, then closed ones, each in V-number order.
 | Refractometer support | Backlog | Optional TDS field in the shot log; extraction yield to compare profiles |
 | Clean puck release | Backlog | Only if easy and the shot doesn't change |
 | RGB status LEDs | Backlog | WS2812B + 74AHCT125 in hand; supersede D-076 if adopted |
+| "Perfect shots only" setting | Backlog | Off by default. When on, a brew flick outside the brew band moves no water, so a loaded puck stays dry (owner, 2026-12-18). Without it the machine advises and the user decides |
+| Grind log | Backlog | In relative terms, "too coarse" or "too fine", judged from how the shot ran and tracked as the beans age |
+| Bean record | Backlog | Roast, origin, date; suggested temperature and profile |
+| Bag and hopper countdown | Backlog | Several open bags; near empty counts as empty; after long guest use it returns to the general default. An estimate with a steady allowance for grinder waste (from the grinder's maximum retention); never blocks a shot |
+| Shot advice | Backlog | Such as "grind finer" or "use less coffee" |
+| Live puck resistance and channeling alarm | Backlog | Pressure ÷ flow; a sudden drop during a shot is a channel |
+| Shot comparison | Backlog | Same bean and age; repeatability scores; blind A/B tests, espresso only |
+| Calibration per profile | Backlog | With a grind and dose guide |
+| Drink presets | Backlog | The everyday default sits between espresso and cappuccino, with an 18 g double |
+| Weight-based flow | Backlog | From the scale; checks the pump slip model |
+| Best boiler fill for steaming | Backlog | Compare fill levels by steam time and recovery |
+| Water test | Backlog | Once, against the current SCA target |
+
+**Rule for every add-on:** it only adds. Remove it and the machine still works, fully calibrated. **Dropped:** a milk thermometer (the owner judges milk by hand).
+
+### 12.1 Research notes for the backlog
+
+From the 2026-12-14 review. "Studied" = a cited paper. "Practice" = common advice without strong evidence. Look for newer studies when a feature is built.
+
+| Profile | What it does | Try it with | Basis |
+|---|---|---|---|
+| Flat 9 bar | Classic and simple | Medium to dark | Practice |
+| Long, low pre-infusion → 9 bar (default) | Wets the puck evenly first | Most beans | Practice |
+| Declining pressure | Eases off as the puck weakens | Medium, washed | Practice |
+| Blooming | Wets, pauses about 30 s, then flows | Light; hard to dial in | Practice |
+| Turbo | About 6 bar, coarser, fast | Light | Practice; a 2020 study supports coarser grinds [1] |
+| Allongé | Very long, high flow | Light, floral | Practice, weak |
+
+- **Grind:** too fine makes the flow uneven, and the yield drops and varies more. Studied [1].
+- **Freezing:** colder beans grind finer and more evenly. Studied [2].
+- **Temperature:** strongly affects taste in one espresso study [3]. The usual range is 88–96 °C [4]; lighter roasts are usually brewed hotter (practice).
+- **Bean age:** very fresh beans release gas and often want longer pre-infusion (practice).
+- **Water:** an older SCA target is about 150 mg/L dissolved solids, 68 mg/L calcium hardness, 40 mg/L alkalinity [5]. Versions disagree.
+
+Sources: [1] [Cameron 2020](https://www.osti.gov/pages/servlets/purl/1973594) · [2] [Uman 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4834475) · [3] [PMC7022572](https://pmc.ncbi.nlm.nih.gov/articles/PMC7022572) · [4] [ZHAW](https://zhaw.ch/storage/lsfm/institute-zentren/icbt/analytische-chemie/analytische_technologien/coffee-excellence-center/zhaw-icbt-cec.woc.5driversofextraction.pdf) · [5] [SCA reprint](https://cdn.shopify.com/s/files/1/0561/9102/5336/files/water-standards.pdf) · Profiles: [Decent guide](https://decentespresso.com/profile_guide)
 
 ---
 
@@ -1330,8 +1366,7 @@ Each fact has exactly one owner. Everything else links to it.
 | Decision rationale (long form) | `docs/decisions/D-###.md` |
 | Control design: models, tuning, constants rationale | `docs/machine/control-design.md` |
 | Machine build log, bugs, procedures | `docs/machine/technical-reference.md` |
-| Design choices awaiting owner review (provisional decisions, open questions) | `docs/machine/decisions-queue.md` |
-| System review and research brainstorm, 2026-12-14 (proposal, owner review) | `docs/proposals/2026-12-14-system-review.md` |
+| Decisions waiting on the owner. Rewritten each round; settled items move here | `docs/machine/decisions-queue.md` |
 | Electrical design (mains + LV), wiring rules | `docs/machine/electrical.md` + `hardware/schematics/` (from P5.1) |
 | Plumbing design, fittings, materials | `docs/machine/plumbing.md` (from P4.12); until then §3.2 and the thread register in `docs/reference/parts.md` |
 | Pin assignments (only when wired) | `docs/machine/pinout.md` (from P2.1) |
@@ -1382,6 +1417,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.33.1 | 2026-12-18 | P1.13 done. §3.6: too hot leaves AtBrewTemp at once, because L-22 allows no delay; too cold still waits 5 s. §3.7, §4.5: `cargo-deny` and the limits checker's tests. §12: the review's future ideas and research notes, and a "perfect shots only" setting. §14: `docs/proposals/` retired, one decisions file. V-23: the photo is also in the Keynote file. Current status. |
 | 1.33.0 | 2026-12-18 | Owner review finished (decisions queue). D-086 accepted and changed; D-088 to D-094. L-02, L-11, L-13, L-15, L-16, L-17. P1.13, P5.17–P5.20, P7.11; P5.12 order; V-25 to V-27. Guests and schedules moved to v1.1. |
 | 1.32.1 | 2026-12-18 | Tidy-up: P2 tasks, and the decisions inside each §13 group, are in ID order. Only rows moved. |
 | 1.32.0 | 2026-12-17 | Machine reassembled and running (Current status, P3, D-070). No longer leaks. D-087: pressure never above 12 bar, tests included (L-04, V-21), except the unmodified stock machine during baseline logging (P3.2). Backlog: stock mode follows the recorded stock curves. |
