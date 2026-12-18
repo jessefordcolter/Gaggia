@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.36.0** |
+| Version | **1.37.0** |
 | Status | Active |
 | Date | 2026-12-18 |
 | Owner | Jesse Smith |
@@ -18,12 +18,13 @@
 
 ## Current status
 
-- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14, P1.7 and P1.13 done 2026-12-18. P1.5, P1.6 and P1.10 are written and run in the simulator; their values wait for P3.4 and P4
-- **Open decisions:** 2, in [`decisions-queue.md`](docs/machine/decisions-queue.md) (D-095)
+- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14, P1.7 and P1.13 done 2026-12-18. P1.5, P1.6, P1.8 and P1.10 are written and run in the simulator; their values wait for P3.4, P4 and P6
+- **Open decisions:** 0, in [`decisions-queue.md`](docs/machine/decisions-queue.md) (D-095)
 - **Machine:** reassembled and running (owner, 2026-12-17; D-070). It stays together until one teardown for the full install (P5). Steam wand–boiler O-ring is still the stopgap (P3.8). No longer leaks (owner, 2026-12-17). Next: temporary temperature and pressure logging (P3.1, P3.2)
 - **Next action:**
   - **Owner:** empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
-  - **Claude:** P1.9 (estimators), then P1.8 (steam controller); P1.11 scenarios as they land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
+  - **Claude:** P1.9 (estimators / detectors), then P1.12 (fill management; a shot after steaming needs it); P1.11 scenarios as they land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
+  - **Done 2026-12-18 (third session, steam):** P1.8 steam controller, heat selection, steam-used estimate, steam in the plant model, four steam scenarios. Provisional: in 45 s of steaming the pressure falls at most 0.17 bar below the target, with a guessed steam flow.
   - **Done 2026-12-18 (third session):** P1.7 profile engine, shot record, and the engine in the simulator with four new scenarios. Pressure overshoot in ramps fixed (technical reference). Provisional: the default profile's shot dips −1.4 °C (flat 9 bar −2.6 °C); both still miss ±0.5 °C.
   - **Done 2026-12-18 (second session):** P1.5 in the simulator, with anti-windup tests; P1.10 hydraulics and steam saturation; P1.6 pressure / flow controller. Provisional, placeholder values: both temperature targets missed, all pressure targets met (`control-design.md`).
   - **Done 2026-12-18:** P1.13, the approved review changes: hot-boiler shot bug fixed, L-11 in every state, flushing, L-02 by pump state, LED table, one `Machine::step`, controller once per window, lints, stricter limits check. `cargo-deny` runs in CI and on this Mac. Scale code reviewed: fix it, don't rewrite it (P8.11, P8.12).
@@ -719,11 +720,11 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P1.5 | *(written and in the simulator 2026-12-18; gains wait for P3.4)* **Temperature controller:** PID with anti-windup; feed-forward whenever water flows, scaled by flow (an invalid flow gives 0); runs once per 1 s window; band ±1 °C at the puck; time-proportional SSR output (1 s window, 120 half-cycles at 60 Hz); puck-offset model |
 | P1.6 | *(written and in the simulator 2026-12-18; gains wait for P4)* **Pressure / flow controller:** PI with feed-forward from a pump model; every phase has a pressure and a flow ceiling, and the lower pump speed wins; bumpless phase changes; L-01 clamp |
 | P1.7 | ✅ 2026-12-18 · **Profile engine:** every phase is a pressure ceiling and a flow ceiling, with a ramp and exit conditions (time · volume · weight · pressure); the ceiling that holds the pump is the target, the other the limit. Default profile: flow-limited pre-infusion → 9 bar; also flat 9 bar. A start with no pressure after ≈ 25 mL becomes a flush (D-089). The shot record has "approved" and "dose weighed" fields (D-093). Starting values: D-098, dialed in at P5.15 |
-| P1.8 | **Steam controller:** boiler-pressure target (L-05), 155 °C cap, 100 % heat below target, trapped-water detection (L-17), steam-used estimate with a refill hint (D-091) using a saturation table |
+| P1.8 | *(written and in the simulator 2026-12-18; values wait for P3.4 and P6)* **Steam controller:** boiler-pressure target (L-05), 155 °C cap, 100 % heat below target, trapped-water detection (L-17), steam-used estimate with a refill hint (D-091) using a saturation table |
 | P1.9 | **Estimators / detectors:** one module measures pumped volume for the fill check, dry run and flow; flow from tacho with slip table; stuck SSR (L-11); heater dead (L-12); dry run (L-13); stall (L-14); TC heating-rate plausibility (L-09); stop-at-weight prediction (final weight from flow × lead time) |
 | P1.10 | *(written 2026-12-18; values wait for P3.4 and P4)* `crates/model` (`no_std`, D-078): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
-| P1.11 | *(in progress: runner and eight scenarios, 2026-12-18)* `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
-| P1.12 | **Boiler fill management (D-085):** fill check (solenoid closed, slow pump, volume until the pressure rises) before every shot and as the D-041 wake check; top-ups during Active idle; leak-rate log (mL/h). Shares the pumped-volume count with dry run (L-13); a leaky-boiler scenario joins the P1.11 library |
+| P1.11 | *(in progress: runner and twelve scenarios, 2026-12-18)* `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
+| P1.12 | **Boiler fill management (D-085):** fill check (solenoid closed, slow pump, volume until the pressure rises) before every shot and as the D-041 wake check; top-ups during Active idle; leak-rate log (mL/h). Shares the pumped-volume count with dry run (L-13); a leaky-boiler scenario joins the P1.11 library. Must also cover a shot after steaming: without the check, the boiler's empty space reads as "no puck" (D-089) |
 | P1.13 | ✅ 2026-12-18 · **Review changes, before other code:** D-086 final (fixes a shot starting on a steam-hot boiler), D-088 to D-090; one `Machine::step` that runs the state machine and the supervisor, so no other code can build a permit; L-11 and L-02 values; simulator heater power ≈ 1325 W (V-01); `go_no_go_` test names; chosen clippy lints; `cargo-deny` in CI; `tools/check_limits.py` fails on a line it can't read |
 
 **Deliverables:** `crates/proto`, `crates/control`, `crates/model`, `tools/sim`, passing in CI · `docs/machine/control-design.md` (models, tuning rationale per §4.2).
@@ -1109,6 +1110,7 @@ Open checks first, then closed ones, each in V-number order.
 | V-26 | Boiler pressure rating and volume. With D-088 the boiler sits near 11 bar after most warm-ups. No rating is on file; ≈ 100 mL is a published figure, not measured | Data plate or Gaggia; the stock peak pressure in P3.2; volume by weight when the machine is open | P5 | Open (2026-12-18). If the rating is too low, D-088 falls back to opening the steam knob |
 | V-27 | Boiler-side pressure while flushing through an open group, and through the open wand, against L-13's 0.3 bar: can they be told apart from an empty tank? | P4 rig with an open outlet, then the installed machine | P4 / P5 | Open (2026-12-18). If not, D-089's water check and volume limit replace L-13 during a flush |
 | V-28 | XDB401 signal at 0 bar and under slight vacuum, against L-25's 0.5 V lower edge. 0.5 V is exactly 0 bar, so a healthy sensor at rest, or on a sealed boiler that cools (down to ≈ −0.23 bar at 93 °C), could latch F11 | Log the signal at 0 bar and under slight vacuum on the bench; also with the signal wire disconnected, which must still read as invalid | P2 | Open (2026-12-18). Then the owner approves a new lower edge for L-25, for example 0.3 V; the limit is unchanged until then |
+| V-29 | Where the group and the steam wand draw from inside the boiler: top or lower down. The simulator assumes the top, so both pass steam as soon as there is room for it | Look inside when the boiler is open | P5 | Open (2026-12-18), raised by P1.8. Only the simulator depends on it |
 
 ### Closed
 
@@ -1374,6 +1376,8 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-096 | **Shot temperature dip** (owner decision, 2026-12-18): the simulated dip is judged again once P3.4 has fitted the boiler model. If it's real, first heat the element just before water flows, then fill more slowly | — |
 | D-097 | **Cutting-edge control is a long-term goal** (owner decision, 2026-12-18): v1 ships simple, proven models and controllers; advanced ones follow in the §12.2 order, each adopted only when it measurably beats the version it replaces | — |
 | D-098 | **Built-in profiles and flush, starting values** (owner decision, 2026-12-18): default = 2 mL/s at most 3 bar for 10 s, then a 3 s ramp to 9 bar at most 3 mL/s; flat = 9 bar at most 3 mL/s; flush = 3 mL/s at most 3 bar. Both profiles run until the brew rocker goes off (or L-15), because pumped volume says little about coffee in the cup; weight targets come with the scale (P8). Dialed in at P5.15 | — |
+| D-099 | **Phase exits and hot water** (owner decision, 2026-12-18): a phase's time counts from the start of the phase; volume and weight count from the start of the shot. Hot water uses the flush values (D-098) until V-10 is measured | — |
+| D-100 | **Steam, starting values** (owner decision, 2026-12-18): hot enough for steam = the boiler temperature makes at least the target less 0.5 bar; a refill is suggested after 40 g of steam (D-091), on the phone only (P7). Tuned in P6; P6.2 settles the 40 g | — |
 
 ### Connectivity
 
@@ -1454,6 +1458,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.37.0 | 2026-12-18 | P1.8 written and in the simulator. D-099: phase exits, and hot water until V-10 (queue settled). D-100: steam starting values. V-29: where the group and wand draw from. P1.12 must cover a shot after steaming. P1.11 scenario count. Current status. |
 | 1.36.0 | 2026-12-18 | P1.7 done; its row now describes phases as a pair of ceilings. D-098: built-in profiles, flush values, and the rocker ends a shot. §3.7 and P1.11: outdated P1.10 and scenario-count notes corrected. Current status. |
 | 1.35.0 | 2026-12-18 | Decisions queue settled (owner): D-095 accepted, D-096 (shot temperature dip waits for P3.4), V-28 (pressure signal near 0 bar against L-25). Model choices moved to `control-design.md`. D-097: cutting-edge control as a long-term goal (§1.1, G7), with the upgrade path in §12.2. |
 | 1.34.0 | 2026-12-18 | D-095: important choices go in the decisions queue when made (§0.3); Current status shows how many are open. P1.5, P1.6 and P1.10 written, values pending; P1.6 uses two ceilings instead of switched modes. Current status. |
