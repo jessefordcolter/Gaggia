@@ -23,6 +23,8 @@
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
+// Indexing can panic; tests may.
+#![cfg_attr(not(test), warn(clippy::indexing_slicing))]
 
 mod frame;
 mod message;

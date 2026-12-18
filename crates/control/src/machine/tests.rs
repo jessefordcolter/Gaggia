@@ -11,7 +11,7 @@ use units::{Bar, Celsius, Rpm};
 use super::*;
 
 /// Test loop period.
-const PERIOD_MS: u64 = 10;
+const PERIOD_MS: usize = 10;
 
 fn at(ms: u64) -> Instant {
     Instant::from_millis(ms)
@@ -61,7 +61,7 @@ impl Rig {
     /// Steps every period from `from` to `to` inclusive.
     fn run(&mut self, from: u64, to: u64) -> Vec<Output> {
         (from..=to)
-            .step_by(PERIOD_MS as usize)
+            .step_by(PERIOD_MS)
             .map(|t| self.step_at(t))
             .collect()
     }
@@ -110,7 +110,7 @@ fn a_brew_rocker_left_on_after_a_fault_clear_never_starts_a_shot() {
     m.inputs.readings.boiler = Some(Celsius::new(20.0));
     m.inputs.brew_rocker = true;
     m.run(10, 3_020);
-    m.run(3_030, 3_030 + PERIOD_MS);
+    m.run(3_030, 3_040);
     assert_eq!(m.machine.state(), M::Adjusting);
     m.inputs.brew_temp = BrewTemp::InBand;
     m.run(30_000, 31_000);

@@ -306,7 +306,7 @@ mod tests {
         // A well-framed ToMachine whose request tag is one past the last
         // variant, as an image with an extra request (say, "start a shot")
         // would send it. It must not decode.
-        let undefined_tag = every_request().len() as u32;
+        let undefined_tag = u32::try_from(every_request().len()).expect("few");
         let forged = (1u16, undefined_tag);
         let mut out = [0u8; MAX_WIRE];
         let n = encode(&forged, &mut out).expect("fits");

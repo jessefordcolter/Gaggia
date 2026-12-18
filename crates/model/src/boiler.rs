@@ -158,6 +158,7 @@ impl Boiler {
 
 /// Narrows an internal temperature to the `f32` reading type used
 /// everywhere else; the precision lost is far below any sensor's.
+#[allow(clippy::cast_possible_truncation, reason = "see above")]
 fn celsius(t: f64) -> Celsius {
     Celsius::new(t as f32)
 }

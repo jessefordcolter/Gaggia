@@ -2,7 +2,11 @@
 name = "xdb401"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 # Pure math conversion — no hardware traits, no dependencies.
 # Takes raw ADS1015 counts and converts to pressure in bar.
 [dependencies]
+
+[lints]
+workspace = true

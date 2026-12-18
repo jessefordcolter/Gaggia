@@ -80,6 +80,10 @@ pub fn encode<T: Serialize>(msg: &T, out: &mut [u8; MAX_WIRE]) -> Result<usize, 
     encode_with_version(VERSION, msg, out)
 }
 
+#[allow(
+    clippy::indexing_slicing,
+    reason = "every index is within MAX_BODY or MAX_WIRE, shown at each use"
+)]
 fn encode_with_version<T: Serialize>(
     version: u8,
     msg: &T,
@@ -88,6 +92,7 @@ fn encode_with_version<T: Serialize>(
     let mut body = [0u8; MAX_BODY];
     let (head, rest) = body.split_at_mut(VERSION_LEN);
     head.copy_from_slice(&[version]);
+    // `rest` is MAX_PAYLOAD + CRC_LEN long.
     let payload_len = postcard::to_slice(msg, &mut rest[..MAX_PAYLOAD])
         .map_err(|_| EncodeError::TooLarge)?
         .len();
@@ -147,7 +152,8 @@ impl FrameReader {
         if len == 0 {
             return None;
         }
-        Some(decode_frame(&mut self.buf[..len]))
+        // len <= MAX_ENCODED: it only grew while `get_mut` found a slot.
+        self.buf.get_mut(..len).map(decode_frame)
     }
 }
 

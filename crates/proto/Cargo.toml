@@ -2,6 +2,7 @@
 name = "proto"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 # Blackpill <-> ESP32-C3 link (D-011 shared proto crate, §3.5): postcard + COBS + CRC-16, versioned.
 # no_std, no HAL: both firmwares and the host tools use it.
@@ -11,3 +12,6 @@ crc = "3.4.0"
 postcard = { version = "1.2.0", default-features = false }
 serde = { version = "1.0.230", default-features = false, features = ["derive"] }
 units = { version = "0.1.0", path = "../units", features = ["serde"] }
+
+[lints]
+workspace = true

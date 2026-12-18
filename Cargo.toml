@@ -14,3 +14,12 @@ members = [
     "tools/sim",
 ]
 resolver = "2"
+
+# Beyond clippy's defaults: casts and comparisons that can silently change a
+# value. CI turns every warning into an error. `control` and `proto` also deny
+# indexing, which can panic (see their lib.rs).
+[workspace.lints.clippy]
+cast_lossless = "warn"
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+float_cmp = "warn"

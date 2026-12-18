@@ -50,6 +50,11 @@ impl TimeProportional {
 /// value is in 0..=120, so adding ½ and truncating rounds it (`f32::round`
 /// needs `std`). A float-to-integer `as` saturates and maps NaN to 0, so no
 /// overflow is possible.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "truncation rounds, and the value is in 0..=120"
+)]
 fn half_cycles(duty: f32) -> u64 {
     (duty.clamp(0.0, 1.0) * HALF_CYCLES as f32 + 0.5) as u64
 }

@@ -10,7 +10,7 @@ use super::*;
 
 /// Test loop period. Windows are measured from `now`, so any period works;
 /// 10 ms puts a step exactly on every limit boundary.
-const PERIOD_MS: u64 = 10;
+const PERIOD_MS: usize = 10;
 
 fn at(ms: u64) -> Instant {
     Instant::from_millis(ms)
@@ -50,7 +50,7 @@ fn run(
     inputs: impl Fn(Instant) -> Inputs,
 ) -> Vec<(u64, Step)> {
     (from_ms..=to_ms)
-        .step_by(PERIOD_MS as usize)
+        .step_by(PERIOD_MS)
         .map(|ms| (ms, sup.step(at(ms), &inputs(at(ms)))))
         .collect()
 }

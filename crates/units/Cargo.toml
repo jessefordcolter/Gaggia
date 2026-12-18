@@ -2,6 +2,7 @@
 name = "units"
 version = "0.1.0"
 edition = "2021"
+publish = false
 
 # Canonical unit newtypes (§4.1, D-077 units and hardware boundaries): types and arithmetic only, no
 # conversions, no sensor knowledge. Every layer may depend on it.
@@ -10,3 +11,6 @@ serde = { version = "1.0.230", default-features = false, features = ["derive"], 
 
 [features]
 serde = ["dep:serde"]
+
+[lints]
+workspace = true
