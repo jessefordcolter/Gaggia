@@ -15,6 +15,8 @@
 //! - [`steam`]: when steam is ready (D-090).
 //! - [`temperature`]: the temperature controller (P1.5): PID, shot
 //!   feed-forward, puck offset, time-proportional SSR output.
+//! - [`water`]: the pressure / flow controller (P1.6): pump speed from a
+//!   pressure and a flow ceiling.
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -27,3 +29,4 @@ pub mod safety;
 pub mod state;
 pub mod steam;
 pub mod temperature;
+pub mod water;
