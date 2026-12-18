@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.33.3** |
+| Version | **1.34.0** |
 | Status | Active |
 | Date | 2026-12-18 |
 | Owner | Jesse Smith |
@@ -18,16 +18,18 @@
 
 ## Current status
 
-- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14, P1.13 done 2026-12-18
+- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14, P1.13 done 2026-12-18. P1.5, P1.6 and P1.10 are written and run in the simulator; their values wait for P3.4 and P4
+- **Open decisions:** 3, in [`decisions-queue.md`](docs/machine/decisions-queue.md) (D-095)
 - **Machine:** reassembled and running (owner, 2026-12-17; D-070). It stays together until one teardown for the full install (P5). Steam wand–boiler O-ring is still the stopgap (P3.8). No longer leaks (owner, 2026-12-17). Next: temporary temperature and pressure logging (P3.1, P3.2)
 - **Next action:**
   - **Owner:** empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
-  - **Claude:** finish P1.5 first (replace the sim's stand-in thermostat with the temperature controller, then add tests for the anti-windup boundaries that mutation testing found uncovered); P1.10 second half (hydraulics, saturation); P1.11 scenarios as controllers land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
+  - **Claude:** P1.7 (profile engine), then P1.9 (estimators) and P1.8 (steam controller); P1.11 scenarios as they land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
+  - **Done 2026-12-18 (second session):** P1.5 in the simulator, with anti-windup tests; P1.10 hydraulics and steam saturation; P1.6 pressure / flow controller. Provisional, placeholder values: both temperature targets missed, all pressure targets met (`control-design.md`).
   - **Done 2026-12-18:** P1.13, the approved review changes: hot-boiler shot bug fixed, L-11 in every state, flushing, L-02 by pump state, LED table, one `Machine::step`, controller once per window, lints, stricter limits check. `cargo-deny` runs in CI and on this Mac. Scale code reviewed: fix it, don't rewrite it (P8.11, P8.12).
   - **Done 2026-12-14:** D-086 provisional (1.31.0); P1.4 state machine; units W, J/K, W/K (1.31.1); P1.10 boiler thermal model; P1.11 runner with two scenarios; second session: fresh-eyes review (12 findings), `missing_docs` on every library crate, short names after IDs in code comments, `tools/check_limits.py` in CI, P1.5 structure. `gh` isn't installed on this Mac, so CI results weren't read; every CI step was run locally and passed.
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
-- **Blocked on:** Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the running machine (D-070) waits for the P2 drivers and the bench console (D-075). Boiler model parameters wait for the P3.2 logs.
+- **Blocked on:** Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the running machine (D-070) waits for the P2 drivers and the bench console (D-075). Boiler model parameters wait for the P3.2 logs, hydraulic ones for P4.
 
 *Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
 
@@ -101,7 +103,8 @@ Each release of this document is tagged in git as `roadmap-vX.Y.Z`.
 **Session protocol:**
 1. **Start:** read *Current status* and the active phase.
 2. **During:** one logical change per commit, citing `D-###` / `L-##` where relevant.
-3. **End:** update *Current status*, tick tasks, and add any bug found to the relevant technical reference.
+3. **Decisions (D-095):** Claude writes each important choice in `docs/machine/decisions-queue.md` as it's made (choice, reason, alternatives) and keeps working. It waits for Jesse first when the choice touches safety, a limit, mains, plumbing or scope.
+4. **End:** update *Current status*, tick tasks, and add any bug found to the relevant technical reference.
 
 ---
 
@@ -708,12 +711,12 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P1.2 | ✅ 2026-12-13 · Canonical unit newtypes (§4.1) in `crates/units` (D-077) |
 | P1.3 | ✅ 2026-12-13 · **Safety supervisor:** §5.2 limits, latching, invariants 1–6 as output gating. A test for every fault asserting the safe state and its deadline. |
 | P1.4 | ✅ 2026-12-14 · State machine (§3.6, D-086 provisional), with a test for every transition; shot timeout (L-15); status-LED patterns (D-076). Supplies the supervisor's permits and latches F09 |
-| P1.5 | *(in progress: structure 2026-12-14; gains wait for P3.4)* **Temperature controller:** PID with anti-windup; feed-forward whenever water flows, scaled by flow (an invalid flow gives 0); runs once per 1 s window; band ±1 °C at the puck; time-proportional SSR output (1 s window, 120 half-cycles at 60 Hz); puck-offset model |
-| P1.6 | **Pressure / flow controller:** PI with feed-forward from a pump model; bumpless switching between pressure and flow phases; L-01 clamp |
+| P1.5 | *(written and in the simulator 2026-12-18; gains wait for P3.4)* **Temperature controller:** PID with anti-windup; feed-forward whenever water flows, scaled by flow (an invalid flow gives 0); runs once per 1 s window; band ±1 °C at the puck; time-proportional SSR output (1 s window, 120 half-cycles at 60 Hz); puck-offset model |
+| P1.6 | *(written and in the simulator 2026-12-18; gains wait for P4)* **Pressure / flow controller:** PI with feed-forward from a pump model; every phase has a pressure and a flow ceiling, and the lower pump speed wins; bumpless phase changes; L-01 clamp |
 | P1.7 | **Profile engine:** phases with a target (pressure *or* flow), ramp, limit, and exit conditions (time · volume · weight · pressure). Default profile: flow-limited pre-infusion → 9 bar; also flat 9 bar. A start with no pressure after ≈ 25 mL becomes a flush (D-089). The shot record has "approved" and "dose weighed" fields (D-093). |
 | P1.8 | **Steam controller:** boiler-pressure target (L-05), 155 °C cap, 100 % heat below target, trapped-water detection (L-17), steam-used estimate with a refill hint (D-091) using a saturation table |
 | P1.9 | **Estimators / detectors:** one module measures pumped volume for the fill check, dry run and flow; flow from tacho with slip table; stuck SSR (L-11); heater dead (L-12); dry run (L-13); stall (L-14); TC heating-rate plausibility (L-09); stop-at-weight prediction (final weight from flow × lead time) |
-| P1.10 | *(in progress: boiler thermal model 2026-12-14)* `crates/model` (`no_std`, D-078): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
+| P1.10 | *(written 2026-12-18; values wait for P3.4 and P4)* `crates/model` (`no_std`, D-078): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
 | P1.11 | *(in progress: runner and two scenarios 2026-12-14)* `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
 | P1.12 | **Boiler fill management (D-085):** fill check (solenoid closed, slow pump, volume until the pressure rises) before every shot and as the D-041 wake check; top-ups during Active idle; leak-rate log (mL/h). Shares the pumped-volume count with dry run (L-13); a leaky-boiler scenario joins the P1.11 library |
 | P1.13 | ✅ 2026-12-18 · **Review changes, before other code:** D-086 final (fixes a shot starting on a steam-hot boiler), D-088 to D-090; one `Machine::step` that runs the state machine and the supervisor, so no other code can build a permit; L-11 and L-02 values; simulator heater power ≈ 1325 W (V-01); `go_no_go_` test names; chosen clippy lints; `cargo-deny` in CI; `tools/check_limits.py` fails on a line it can't read |
@@ -1237,6 +1240,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-005 | Superseded docs are deleted (git history keeps them) | — |
 | D-006 | No secrets in git; `secrets.local.toml` is git-ignored | — |
 | D-072 | P0 parts gate (owner decision, 2026-12-12): every §8.2 row is ordered, in hand, not needed, optional, or deferred by the owner with a needed-by date; ETAs are not tracked. #24 bottomless portafilter is an optional dial-in upgrade, not P0; #14 wear kit stays deferred to P5.6a (2026-12-11) | P0 go/no-go "All ordered; ETAs recorded" |
+| D-095 | **Decisions queue** (2026-12-18): important choices are written in `docs/machine/decisions-queue.md` when made. Accepted ones become a line here, with long reasoning in the document that owns the topic, and leave the queue | — |
 
 ### Architecture
 
@@ -1419,6 +1423,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.34.0 | 2026-12-18 | D-095: important choices go in the decisions queue when made (§0.3); Current status shows how many are open. P1.5, P1.6 and P1.10 written, values pending; P1.6 uses two ceilings instead of switched modes. Current status. |
 | 1.33.3 | 2026-12-18 | Scale code review: P8.11 (backwards calibration resets the scale) and P8.12 (stale weight). P1.10 and P1.11 marked in progress. Current status. |
 | 1.33.2 | 2026-12-18 | V-23 closed (owner): the stock pictures stay. They are screen grabs from someone else's video, not the owner's diagrams (V-10, `gaggia-stock.md` corrected). Current status. |
 | 1.33.1 | 2026-12-18 | P1.13 done. §3.6: too hot leaves AtBrewTemp at once, because L-22 allows no delay; too cold still waits 5 s. §3.7, §4.5: `cargo-deny` and the limits checker's tests. §12: the review's future ideas and research notes, and a "perfect shots only" setting. §14: `docs/proposals/` retired, one decisions file. V-23: the photo is also in the Keynote file. Current status. |

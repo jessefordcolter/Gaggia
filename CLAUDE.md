@@ -49,6 +49,7 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
   - dependencies (whenever a `Cargo.toml` or `Cargo.lock` changes): `cargo deny --manifest-path <workspace>/Cargo.toml --all-features check`
   - Embassy crates move in lockstep: bump one only with the set its HAL depends on (embassy-nrf 0.11 still needs embassy-sync 0.8).
 - Show a plan before large or structural changes (reorganization, crate moves, anything touching safety code).
+- **Decisions (D-095):** write each important choice in `docs/machine/decisions-queue.md` as you make it (choice, reason, alternatives). Wait for Jesse first if it touches safety, a limit, mains, plumbing or scope.
 - **End of session:** update *Current status* in `ROADMAP.md`, tick finished tasks, add any bug found to the technical reference.
 
 ## Current layout
