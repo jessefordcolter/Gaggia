@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.33.2** |
+| Version | **1.33.3** |
 | Status | Active |
 | Date | 2026-12-18 |
 | Owner | Jesse Smith |
@@ -22,8 +22,8 @@
 - **Machine:** reassembled and running (owner, 2026-12-17; D-070). It stays together until one teardown for the full install (P5). Steam wand–boiler O-ring is still the stopgap (P3.8). No longer leaks (owner, 2026-12-17). Next: temporary temperature and pressure logging (P3.1, P3.2)
 - **Next action:**
   - **Owner:** empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
-  - **Claude:** finish P1.5 (replace the sim's stand-in thermostat with the temperature controller); P1.10 second half (hydraulics, saturation); P1.11 scenarios as controllers land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
-  - **Done 2026-12-18:** P1.13, the approved review changes: hot-boiler shot bug fixed, L-11 in every state, flushing, L-02 by pump state, LED table, one `Machine::step`, controller once per window, lints, stricter limits check. `cargo-deny` is in CI but has not run yet (it isn't installed on this Mac).
+  - **Claude:** finish P1.5 first (replace the sim's stand-in thermostat with the temperature controller, then add tests for the anti-windup boundaries that mutation testing found uncovered); P1.10 second half (hydraulics, saturation); P1.11 scenarios as controllers land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
+  - **Done 2026-12-18:** P1.13, the approved review changes: hot-boiler shot bug fixed, L-11 in every state, flushing, L-02 by pump state, LED table, one `Machine::step`, controller once per window, lints, stricter limits check. `cargo-deny` runs in CI and on this Mac. Scale code reviewed: fix it, don't rewrite it (P8.11, P8.12).
   - **Done 2026-12-14:** D-086 provisional (1.31.0); P1.4 state machine; units W, J/K, W/K (1.31.1); P1.10 boiler thermal model; P1.11 runner with two scenarios; second session: fresh-eyes review (12 findings), `missing_docs` on every library crate, short names after IDs in code comments, `tools/check_limits.py` in CI, P1.5 structure. `gh` isn't installed on this Mac, so CI results weren't read; every CI step was run locally and passed.
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
@@ -713,8 +713,8 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P1.7 | **Profile engine:** phases with a target (pressure *or* flow), ramp, limit, and exit conditions (time · volume · weight · pressure). Default profile: flow-limited pre-infusion → 9 bar; also flat 9 bar. A start with no pressure after ≈ 25 mL becomes a flush (D-089). The shot record has "approved" and "dose weighed" fields (D-093). |
 | P1.8 | **Steam controller:** boiler-pressure target (L-05), 155 °C cap, 100 % heat below target, trapped-water detection (L-17), steam-used estimate with a refill hint (D-091) using a saturation table |
 | P1.9 | **Estimators / detectors:** one module measures pumped volume for the fill check, dry run and flow; flow from tacho with slip table; stuck SSR (L-11); heater dead (L-12); dry run (L-13); stall (L-14); TC heating-rate plausibility (L-09); stop-at-weight prediction (final weight from flow × lead time) |
-| P1.10 | `crates/model` (`no_std`, D-078): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
-| P1.11 | `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
+| P1.10 | *(in progress: boiler thermal model 2026-12-14)* `crates/model` (`no_std`, D-078): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
+| P1.11 | *(in progress: runner and two scenarios 2026-12-14)* `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
 | P1.12 | **Boiler fill management (D-085):** fill check (solenoid closed, slow pump, volume until the pressure rises) before every shot and as the D-041 wake check; top-ups during Active idle; leak-rate log (mL/h). Shares the pumped-volume count with dry run (L-13); a leaky-boiler scenario joins the P1.11 library |
 | P1.13 | ✅ 2026-12-18 · **Review changes, before other code:** D-086 final (fixes a shot starting on a steam-hot boiler), D-088 to D-090; one `Machine::step` that runs the state machine and the supervisor, so no other code can build a permit; L-11 and L-02 values; simulator heater power ≈ 1325 W (V-01); `go_no_go_` test names; chosen clippy lints; `cargo-deny` in CI; `tools/check_limits.py` fails on a line it can't read |
 
@@ -970,6 +970,8 @@ flowchart LR
 | P8.8 | BLE GATT service; ESP32-C3 central; weight relayed to the Blackpill | Stretch |
 | P8.9 | Stop-at-weight: predictive cut-off using measured drip lead time | Stretch |
 | P8.10 | Bring the existing firmware to §4: a written proof for every `unwrap`/`expect`, or remove it (`runner/src/persist.rs`, spawns in `runner/src/main.rs`); no ignored `Result` (display flush, input queue, ADC park, `ui.rs` text writes; the flash write is P8.1) | Required |
+| P8.11 | Bug: a backwards calibration (loaded pan captured as zero, or the cell wired in reverse) gives a negative slope, and zero tracking then panics (`f32::clamp` with min > max) and resets the scale. Use the size of the slope, move zero tracking into `app`, add a test. Do this first | Required |
+| P8.12 | Never show or send a weight that isn't live: time out when the ADC stops (today the last weight stays on screen and the buttons stop working), flag readings at the ADC's limits, say so when running on the fallback calibration, add a watchdog. Before P8.8 | Required |
 
 | Go/no-go | Target |
 |---|---|
@@ -1417,6 +1419,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.33.3 | 2026-12-18 | Scale code review: P8.11 (backwards calibration resets the scale) and P8.12 (stale weight). P1.10 and P1.11 marked in progress. Current status. |
 | 1.33.2 | 2026-12-18 | V-23 closed (owner): the stock pictures stay. They are screen grabs from someone else's video, not the owner's diagrams (V-10, `gaggia-stock.md` corrected). Current status. |
 | 1.33.1 | 2026-12-18 | P1.13 done. §3.6: too hot leaves AtBrewTemp at once, because L-22 allows no delay; too cold still waits 5 s. §3.7, §4.5: `cargo-deny` and the limits checker's tests. §12: the review's future ideas and research notes, and a "perfect shots only" setting. §14: `docs/proposals/` retired, one decisions file. V-23: the photo is also in the Keynote file. Current status. |
 | 1.33.0 | 2026-12-18 | Owner review finished (decisions queue). D-086 accepted and changed; D-088 to D-094. L-02, L-11, L-13, L-15, L-16, L-17. P1.13, P5.17–P5.20, P7.11; P5.12 order; V-25 to V-27. Guests and schedules moved to v1.1. |

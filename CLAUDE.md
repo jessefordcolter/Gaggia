@@ -46,6 +46,7 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
   - `firmware/scale`: `cargo fmt --all --check && cargo clippy -- -D warnings && cargo clippy --target $HOST -p app -p hx711 -p load-cell --all-targets -- -D warnings && cargo test --target $HOST -p app -p hx711 -p load-cell && cargo build --release --bin runner`, with `HOST=$(rustc -vV | sed -n 's/^host: //p')` (`aarch64-apple-darwin` on this Mac)
   - decision records (whenever §13 or `docs/decisions/` changes): `python3 -I tools/check_decisions.py`
   - limits (whenever §5.2 or `crates/control/src/limits.rs` changes): `python3 -I tools/check_limits.py`
+  - dependencies (whenever a `Cargo.toml` or `Cargo.lock` changes): `cargo deny --manifest-path <workspace>/Cargo.toml --all-features check`
   - Embassy crates move in lockstep: bump one only with the set its HAL depends on (embassy-nrf 0.11 still needs embassy-sync 0.8).
 - Show a plan before large or structural changes (reorganization, crate moves, anything touching safety code).
 - **End of session:** update *Current status* in `ROADMAP.md`, tick finished tasks, add any bug found to the technical reference.
