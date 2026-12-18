@@ -3,9 +3,14 @@
 //! `cargo run -p sim` and asserted once P3.4 has fitted the model.
 
 use proto::MachineState as M;
-use units::{Millis, Rpm};
+use units::{Bar, Millis, Rpm};
 
+use crate::standin::{PLACEHOLDER_HYDRAULICS, PLACEHOLDER_PUCK};
 use crate::{Sim, PLACEHOLDER_BOILER};
+
+fn cold() -> Sim {
+    Sim::cold(PLACEHOLDER_BOILER, PLACEHOLDER_HYDRAULICS)
+}
 
 fn minutes(n: u64) -> Millis {
     Millis::from_millis(n * 60_000)
@@ -23,7 +28,7 @@ fn warm(sim: &mut Sim) -> Vec<crate::Record> {
 
 #[test]
 fn cold_warm_up_reaches_brew_temperature_with_no_fault_and_no_heat_before_self_test_passes() {
-    let mut sim = Sim::cold(PLACEHOLDER_BOILER);
+    let mut sim = cold();
     let records = warm(&mut sim);
 
     // Invariant 3: the heater stays off until the self-test has passed.
@@ -57,17 +62,19 @@ fn cold_warm_up_reaches_brew_temperature_with_no_fault_and_no_heat_before_self_t
 
 #[test]
 fn single_shot_runs_ends_on_the_rocker_and_releases_the_solenoid_after_l20() {
-    let mut sim = Sim::cold(PLACEHOLDER_BOILER);
+    let mut sim = cold();
     warm(&mut sim);
     // Past the warm-up overshoot, which leaves the band.
     sim.run(seconds(30));
     warm(&mut sim);
 
+    sim.set_puck(Some(PLACEHOLDER_PUCK));
     sim.rockers.brew = true;
     let shot = sim.run(seconds(25));
     assert_eq!(shot[0].state, M::Brewing);
     assert!(
-        shot.iter().all(|r| r.command.pump() > Rpm::new(0.0)),
+        // The controller sees the new state one step later.
+        shot[1..].iter().all(|r| r.command.pump() > Rpm::new(0.0)),
         "pump runs"
     );
     assert!(shot.iter().all(|r| r.command.solenoid()), "solenoid open");
@@ -89,4 +96,37 @@ fn single_shot_runs_ends_on_the_rocker_and_releases_the_solenoid_after_l20() {
     assert_eq!(end[released].t - end[0].t, Millis::from_millis(2_000));
     assert_eq!(end[released].state, M::AtBrewTemp);
     assert!(end.iter().chain(&shot).all(|r| r.latched.is_empty()));
+}
+
+#[test]
+fn warm_up_of_a_sealed_boiler_opens_the_relief_valve_without_a_fault() {
+    // D-088 (the relief valve releases expanding water): above L-03 (relief
+    // valve), below the pump-stopped L-02 (over-pressure fault).
+    let mut sim = cold();
+    let highest = warm(&mut sim)
+        .iter()
+        .map(|r| {
+            assert!(r.latched.is_empty(), "{r:?}");
+            r.pressure
+        })
+        .fold(Bar::new(0.0), |a, b| if b > a { b } else { a });
+    assert!(highest > Bar::new(11.0), "{highest:?}");
+    assert!(highest < Bar::new(11.6), "{highest:?}");
+}
+
+#[test]
+fn a_flush_with_no_puck_holds_its_flow_and_builds_no_pressure() {
+    // D-089 (flushing): without a flow ceiling the pump would run to its
+    // speed cap trying to reach 9 bar.
+    let mut sim = cold();
+    sim.run(seconds(1));
+    sim.rockers.brew = true;
+    let flush = sim.run(seconds(10));
+    assert!(flush.iter().all(|r| r.state == M::Flushing));
+    assert!(flush.iter().all(|r| r.latched.is_empty()));
+    let last = flush[flush.len() - 1];
+    assert!(last.pressure < Bar::new(0.5), "{last:?}");
+    // (3 + 2.15 + 0.99 × 0.14 bar) × 60 ÷ 0.359 ≈ 884 rpm. The controller
+    // doesn't know the check valve's opening pressure, so slightly less flows.
+    assert!((last.command.pump().get() - 884.0).abs() < 5.0, "{last:?}");
 }

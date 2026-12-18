@@ -14,8 +14,11 @@
 //! largest neglected lag equally between the lag before it and the delay.
 
 use control::temperature::{Gains, WINDOW};
-use model::boiler;
-use units::Watts;
+use control::water::{self, PumpModel};
+use model::{boiler, hydraulics};
+use units::{MlPerSec, Watts};
+
+use crate::PERIOD;
 
 /// Boiler PID gains for a plant and its heater.
 ///
@@ -51,9 +54,59 @@ pub fn boiler_gains(p: &boiler::Params, heater: Watts) -> Gains {
     }
 }
 
+/// How much slower than the pump the flow loop corrects. Its feed-forward
+/// already sets the speed; the integral only trims a pump that turns slower
+/// than its command, and must not chase the pump while it speeds up.
+const FLOW_TRIM_SLOWER: f32 = 10.0;
+
+/// Pressure / flow controller parameters for a hydraulic plant.
+///
+/// The pump model is the plant's own fit, which P4.6 replaces on the machine.
+/// The pressure loop is tuned for a blocked outlet: a puck only adds an
+/// outflow, which lowers the plant's gain, so any puck is more stable.
+pub fn water_params(p: &hydraulics::Params) -> water::Params {
+    let pump = PumpModel {
+        ml_per_rev: hydraulics::PUMP_ML_PER_REV,
+        offset: MlPerSec::new(hydraulics::PUMP_OFFSET_ML_PER_S),
+        slip_per_bar: hydraulics::PUMP_SLIP_ML_PER_S_BAR,
+    };
+    // mL/s per rpm.
+    let flow_gain = pump.ml_per_rev / 60.0;
+    let pump_lag = p.pump_lag.as_secs_f32();
+
+    // Blocked outlet: pressure rises until the slip takes all the flow.
+    let pressure_gain = flow_gain / pump.slip_per_bar;
+    let fill_lag = p.compliance_ml_per_bar / pump.slip_per_bar;
+    // Half rule; a command waits one period and is then held for one, which
+    // acts as a delay of one and a half.
+    let (large, small) = if fill_lag > pump_lag {
+        (fill_lag, pump_lag)
+    } else {
+        (pump_lag, fill_lag)
+    };
+    let lag = large + small / 2.0;
+    let delay = small / 2.0 + 1.5 * PERIOD.as_secs_f32();
+
+    // SIMC for one lag and a delay, closed-loop time constant = delay.
+    let kp = lag / (pressure_gain * 2.0 * delay);
+    let integral_time = lag.min(8.0 * delay);
+    water::Params {
+        pump,
+        pressure: water::Gains {
+            kp,
+            ki: kp / integral_time,
+        },
+        flow: water::Gains {
+            kp: 0.0,
+            ki: 1.0 / (flow_gain * FLOW_TRIM_SLOWER * pump_lag),
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::standin::PLACEHOLDER_HYDRAULICS;
     use crate::{HEATER_POWER, PLACEHOLDER_BOILER};
 
     #[test]
@@ -62,6 +115,16 @@ mod tests {
         // By hand: slope 1325/950 = 1.395 °C/s; lags 3.158 s and 3 s, so
         // θ = 1.5 + 0.5 = 2 s, τD = 4.658 s, τI = 16 s, gain = 1/(1.395 × 4).
         for (got, expected) in [(g.kp, 0.2314), (g.ki, 0.0112), (g.kd, 0.8349)] {
+            assert!((got - expected).abs() / expected < 0.005, "{g:?}");
+        }
+    }
+
+    #[test]
+    fn pressure_gains_follow_the_simc_rule_for_a_blocked_outlet() {
+        let g = water_params(&PLACEHOLDER_HYDRAULICS).pressure;
+        // By hand: gain 0.359/60/0.9917 = 0.006034 bar/rpm; lags 0.1008 and
+        // 0.1 s, so lag 0.1508, θ = 0.05 + 0.015; kp = lag/(gain × 0.13).
+        for (got, expected) in [(g.kp, 192.3), (g.ki, 1_275.0)] {
             assert!((got - expected).abs() / expected < 0.005, "{g:?}");
         }
     }
