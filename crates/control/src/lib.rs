@@ -9,6 +9,8 @@
 //!   gate that enforces invariants 1–6 (§5.1).
 //! - [`machine`]: one control step of the state machine and the supervisor
 //!   together; what the firmware and the simulator call.
+//! - [`pour`]: every shot, flush and hot-water draw: profile engine, pumped
+//!   volume and pressure / flow controller together, and the shot record.
 //! - [`profile`]: the profile engine (P1.7): which pressure and flow ceilings
 //!   apply now, when a shot is done, and whether there is a puck.
 //! - [`state`]: the machine state machine (P1.4, §3.6, D-086 state machine refinements): supplies the
@@ -27,6 +29,7 @@
 
 pub mod limits;
 pub mod machine;
+pub mod pour;
 pub mod profile;
 pub mod safety;
 pub mod state;

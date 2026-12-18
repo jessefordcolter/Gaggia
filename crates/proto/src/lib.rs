@@ -28,9 +28,11 @@
 
 mod frame;
 mod message;
+mod record;
 
 pub use frame::{encode, DecodeError, EncodeError, FrameReader, MAX_PAYLOAD, MAX_WIRE, VERSION};
 pub use message::{
     Event, FaultCode, FromMachine, MachineState, Outcome, ProfileId, RefusalReason, Request,
     Telemetry, ToMachine,
 };
+pub use record::ShotRecord;

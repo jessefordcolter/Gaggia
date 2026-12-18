@@ -178,6 +178,9 @@ pub struct Shot {
     from: Ceilings,
     /// Lowest pressure so far; infinite before the first valid reading.
     lowest: Bar,
+    /// Highest pressure since the lowest one, so without what was left from
+    /// warm-up.
+    peak: Option<Bar>,
     /// `None` until [`NO_PUCK_VOLUME`] is pumped.
     no_puck: Option<bool>,
 }
@@ -194,6 +197,7 @@ impl Shot {
                 flow: MlPerSec::new(0.0),
             },
             lowest: Bar::new(f32::INFINITY),
+            peak: None,
             no_puck: None,
         }
     }
@@ -203,12 +207,21 @@ impl Shot {
         &self.profile
     }
 
+    /// The highest pressure so far, without what was left from warm-up;
+    /// `None` before the first valid reading.
+    pub const fn peak_pressure(&self) -> Option<Bar> {
+        self.peak
+    }
+
     /// One control step. At most one phase ends per step.
     pub fn step(&mut self, now: Instant, inputs: &Inputs) -> Step {
         let pressure = inputs.pressure.filter(|p| p.get().is_finite());
         if let Some(p) = pressure {
             if p < self.lowest {
                 self.lowest = p;
+                self.peak = Some(p);
+            } else if self.peak.is_none_or(|peak| p > peak) {
+                self.peak = Some(p);
             }
             if self.no_puck.is_none() && inputs.pumped >= NO_PUCK_VOLUME {
                 self.no_puck = Some(p < NO_PUCK_PRESSURE);

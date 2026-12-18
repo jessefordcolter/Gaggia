@@ -336,3 +336,20 @@ fn the_flat_profile_is_9_bar_from_the_first_step_until_the_rocker() {
     }
     assert_eq!(shot.profile().id, ProfileId(1));
 }
+
+#[test]
+fn the_peak_pressure_leaves_out_what_was_left_from_warm_up() {
+    let mut shot = Shot::new(at(0), FLAT_9_BAR);
+    assert_eq!(shot.peak_pressure(), None);
+    for (bar, peak) in [
+        (11.0, 11.0),
+        (0.5, 0.5),
+        (9.25, 9.25),
+        (8.0, 9.25),
+        // Back at the lowest: the peak stays.
+        (0.5, 9.25),
+    ] {
+        shot.step(at(0), &inputs(bar, 0.0));
+        assert_eq!(shot.peak_pressure(), Some(Bar::new(peak)), "{bar}");
+    }
+}
