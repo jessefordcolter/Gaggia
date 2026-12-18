@@ -143,7 +143,11 @@ Re-derive with the same logs if the boiler, element, insulation or TC mounting c
 | `compliance_ml_per_bar` | mL/bar | Outlet closed, pump slowly: volume pumped per bar of rise (P4 rig, then the installed machine) |
 | `boiler_volume` | mL | V-26 |
 | `group_resistance` | bar per mL/s | Flush without a puck, V-27 |
+| `knob_resistance` | bar per mL/s | Hot water through the open knob, V-27 |
+| `steam_per_bar` | g/s per bar | Cup of water weighed before and after steaming at a logged pressure, P6 |
 | Puck: `fill`, `fresh_resistance`, `spent_resistance`, `erosion` | mL, bar per mL/s | Pressure and flow logs of real shots, P5 |
+
+The model also **assumes** that the group and the wand draw from the top of the boiler, so they pass steam as soon as there is room for it (V-29).
 
 Saturation is the Wagner–Pruss equation, checked against steam-table points. Nothing to fit.
 
@@ -239,6 +243,38 @@ The simulated sensor has no noise or delay, and the controller's pump model is t
 | No puck: pressure | below 0.5 bar | Open-group pressure, V-27. The simulator's open group gives 0.15 bar, which is a guess |
 
 **Shot record** (`proto::ShotRecord`): the Blackpill fills in profile, setpoint, duration, pumped volume, peak pressure and weight. The owner adds the weighed dose and the approval (D-093). Sending and storing it come with P7.
+
+---
+
+## Steam controller (P1.8)
+
+**Status:** implemented 2026-12-18 (`crates/control/src/steam/`, `crates/control/src/heat/`). The heating rule, trapped water and the energy balance are in the module docs. Starting values approved by the owner (D-100).
+
+| Value | Now | Re-derive from |
+|---|---|---|
+| Hot enough for steam | Steam pressure at the boiler TC ≥ target − 0.5 bar (≈ 5 °C) | TC and pressure logged together while steaming, P6 |
+| Refill hint | 40 g of steam | P6.2: how low the water may go before the element is uncovered |
+| `heater_power` | no value yet | P3.3 |
+| `heat_capacity` (element, boiler and water) | no value yet | P3.4 fit |
+| `loss`, W per °C above the room | no value yet | Average heater power holding steam with the knob closed ÷ (boiler − room), P3.4 |
+
+### Simulation results (provisional, 2026-12-18)
+
+Placeholder boiler and knob. The knob's steam flow was **chosen** so that 45 s gives about 18 g, so the 45 s row shows that the logic works, not that the heater is strong enough.
+
+| 2.0 bar target | Target | Simulated |
+|---|---|---|
+| Knob open 45 s, lowest pressure | ≥ −0.3 bar | −0.17 bar |
+| Knob closed 15 min, pressure | — | −0.13 / +0.58 bar |
+| Knob closed 15 min, hottest | ≤ 155 °C | 139.5 °C |
+| Full boiler, knob never opened, 15 min | ≤ 155 °C, ≤ 11.6 bar, no fault | met |
+| Steam rocker to steam ready, with 2 s of open knob | — | 34 s |
+| Steam rocker off to brew temperature, flushing | — | 36 s |
+| Steam used in a session, estimate | 18.4 g left | 21.8 g |
+| Counted as used in 15 min with the knob closed | 0 g | 4.0 g |
+
+- **Overshoot of 0.58 bar:** the heat left in the element carries on after the heater goes off. P6.1 decides whether that matters.
+- **The estimate runs high** because the group warming up counts as steam. The hint then comes early, the harmless side.
 
 ---
 
@@ -347,7 +383,7 @@ The simulated sensor has no noise or delay, and the controller's pump model is t
 | Magnus / Buck | Made for weather | Not meant for 100–165 °C |
 | **Wagner–Pruss** | One formula from freezing to the critical point | **Chosen** for the simulator. Nothing to fit |
 | IAPWS-IF97, region 4 | Industry standard; also gives temperature from pressure directly | Just as good. Switch if we need that direction |
-| Lookup table | Interpolates stored points | **Planned for the machine itself (P1.8):** fast, no extra math library, tested against this formula |
+| Lookup table | Interpolates stored points | **Used on the machine** (P1.8): fast, no extra math library, tested against this formula, within 0.011 bar |
 
 The equation is exact; the real uncertainty is trapped air, which adds pressure that steam doesn't explain.
 

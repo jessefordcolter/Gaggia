@@ -110,6 +110,7 @@ If espflash finds no port, hold **BOOT** while plugging in the XIAO to force dow
 
 ## Known limitations and open items
 
+- **A shot after steaming can be taken for a flush until P1.12 exists.** Steam leaves room in the boiler, and the first water of the next shot only fills it. In simulation, 60 s of steaming and then cooling down without a flush was enough: 25 mL went in without pressure, so the engine saw no puck (D-089). The fill check before every shot (P1.12) prevents it; so does a cooling flush.
 - A ramp shorter than 1 s with more than 3 mL/s allowed can overshoot 9 bar by more than 0.5 bar in simulation. No built-in profile does this.
 
 - L-11 can't see a stuck SSR while the controller keeps switching the heater on: it needs 20 s of commanded off to judge. When the boiler passes its target the controller stops asking, and the check starts.
