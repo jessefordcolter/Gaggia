@@ -4,15 +4,7 @@
 //! scenario checks control quality against them.
 
 use control::safety::{Command, Demand};
-use units::{Bar, Celsius, MlPerSec, Rpm, Watts};
-
-/// Brew setpoint at the boiler TC. Replaced by the P1.5 (temperature controller) setpoint, which is
-/// at the puck (D-035 brew temperature at the puck).
-pub const SETPOINT: Celsius = Celsius::new(93.0);
-
-/// Heater output when on: 120 V² ÷ 10.87 Ω, from the measured cold element
-/// resistance (V-01). P3.3 (internal temperature map) measures the real power.
-pub const HEATER_POWER: Watts = Watts::new(1_325.0);
+use units::{Bar, MlPerSec, Rpm};
 
 /// Pump speed asked for during a shot. Replaced by P1.6 (pressure / flow controller).
 const SHOT_SPEED: Rpm = Rpm::new(2_000.0);
@@ -24,11 +16,11 @@ const SHOT_PRESSURE: Bar = Bar::new(9.0);
 /// Replaced by the hydraulics model (P1.10 plant model).
 const SHOT_FLOW: MlPerSec = MlPerSec::new(2.0);
 
-/// On/off thermostat at the setpoint, plus a fixed shot demand. The
+/// The temperature controller's heater demand plus a fixed shot demand. The
 /// supervisor gates all of it by the state's permit.
-pub fn demand(boiler_tc: Celsius) -> Demand {
+pub fn demand(heater: bool) -> Demand {
     Demand {
-        heater: boiler_tc < SETPOINT,
+        heater,
         pump: SHOT_SPEED,
         pressure_limit: SHOT_PRESSURE,
         solenoid: true,

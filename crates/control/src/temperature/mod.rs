@@ -33,7 +33,7 @@ mod output;
 mod tests;
 
 pub use band::{BrewBand, BrewTemp};
-pub use output::TimeProportional;
+pub use output::{TimeProportional, WINDOW};
 
 /// Volumetric heat capacity of water, J/(mL·K): 4.18 J/(g·K) × ≈ 1 g/mL
 /// (CRC Handbook); under 1 % change from 20 °C to 95 °C. Same physical

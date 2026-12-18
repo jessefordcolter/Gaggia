@@ -1,5 +1,6 @@
 //! P1.11 (sim scenarios) scenarios. Each runs the full chain and checks the state flow and
-//! the safety chain; control-quality go/no-go targets join with P1.5 (temperature controller)–P1.7 (profile engine).
+//! the safety chain. The control-quality go/no-go figures are printed by
+//! `cargo run -p sim` and asserted once P3.4 has fitted the model.
 
 use proto::MachineState as M;
 use units::{Millis, Rpm};

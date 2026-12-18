@@ -6,37 +6,57 @@
 //!
 //! ```text
 //! model → readings → state machine → permit ─┐
-//!                     stand-in demand ───────┼→ supervisor → command → model
+//!   controllers ─────────────────── demand ─┼→ supervisor → command → model
 //! ```
+//!
+//! The boiler heater runs on the real temperature controller (P1.5) with
+//! provisional gains ([`tuning`]).
 //!
 //! # Stand-ins
 //!
-//! The temperature controller (P1.5), pressure/flow controller (P1.6 pressure / flow controller),
-//! profile engine (P1.7) and hydraulics model (P1.10 plant model, second half) do not
-//! exist yet. Until they do, [`standin`] supplies the simplest behaviour
-//! that exercises the chain: an on/off thermostat, a fixed shot flow and a
-//! fixed brewing pressure. Scenarios therefore check the state flow and the
-//! safety chain, not control quality: the go/no-go targets (warm-up
-//! overshoot, puck stability, pressure tracking) join when the real
-//! controllers replace the stand-ins.
+//! The pressure/flow controller (P1.6), profile engine (P1.7) and hydraulics
+//! model (P1.10, second half) do not exist yet. Until they do, [`standin`]
+//! supplies a fixed shot flow and a fixed brewing pressure.
+//!
+//! # Results
+//!
+//! `cargo run -p sim` prints the P1 go/no-go figures ([`report`]). They are
+//! **provisional**: the boiler parameters are placeholders until the P3.2
+//! (stock logging) logs, so no test asserts them yet.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
 use control::machine::{Inputs, Machine};
 use control::safety::{Command, FaultSet, Readings};
-use control::temperature::BrewBand;
+use control::temperature::{self, BrewBand, Controller, PuckOffset};
 use model::boiler::{Boiler, Drive, Params};
 use proto::MachineState;
-use units::{Celsius, Instant, JoulesPerKelvin, Millis, Rpm, Watts, WattsPerKelvin};
+use units::{Celsius, CelsiusDelta, Instant, JoulesPerKelvin, Millis, Rpm, Watts, WattsPerKelvin};
 
+pub mod report;
 pub mod standin;
+pub mod tuning;
 
 /// The control loop period the firmware will run (P2.3 machine firmware runner).
 pub const PERIOD: Millis = Millis::from_millis(10);
 
 /// Room and reservoir temperature for every scenario.
 pub const ROOM: Celsius = Celsius::new(20.0);
+
+/// Brew setpoint at the puck (D-035 brew temperature at the puck).
+pub const SETPOINT: Celsius = Celsius::new(93.0);
+
+/// Heater output when on: 120 V² ÷ 10.87 Ω, from the measured cold element
+/// resistance (V-01). P3.3 (internal temperature map) measures the real power.
+pub const HEATER_POWER: Watts = Watts::new(1_325.0);
+
+/// Boiler TC minus puck. **Placeholder:** P3.4 measures it. At 0, "puck"
+/// means the boiler water, and the group's effect on it is left out.
+pub const PLACEHOLDER_PUCK_OFFSET: PuckOffset = PuckOffset(CelsiusDelta::new(0.0));
+
+/// The MAX6675's resolution, °C: 12 bits over 0 to 1024 °C (datasheet).
+const TC_STEP: f32 = 0.25;
 
 /// A boiler parameter set **for exercising the chain only**, not the
 /// machine's: no value is measured (hard rule 5; the P3.2 stock logging fit replaces it,
@@ -67,6 +87,9 @@ pub struct Record {
     pub latched: FaultSet,
     /// The boiler TC reading the step used.
     pub boiler_tc: Celsius,
+    /// The puck temperature the boiler water gives, through the same offset
+    /// the controller uses. No sensor lag or rounding.
+    pub puck: Celsius,
 }
 
 /// The rockers, set by the scenario.
@@ -83,6 +106,8 @@ pub struct Sim {
     now: Instant,
     machine: Machine,
     band: BrewBand,
+    heater: Controller,
+    heater_params: temperature::Params,
     boiler: Boiler,
     params: Params,
     /// The command applied since the previous step.
@@ -99,6 +124,12 @@ impl Sim {
             now,
             machine: Machine::new(now),
             band: BrewBand::new(),
+            heater: Controller::new(),
+            heater_params: temperature::Params {
+                gains: tuning::boiler_gains(&params, HEATER_POWER),
+                heater_power: HEATER_POWER,
+                puck_offset: PLACEHOLDER_PUCK_OFFSET,
+            },
             boiler: Boiler::at(ROOM),
             params,
             command: Command::SAFE,
@@ -109,9 +140,21 @@ impl Sim {
     /// One control step, then the plant runs for one period under the new
     /// command.
     pub fn step(&mut self) -> Record {
-        let boiler_tc = self.boiler.boiler_tc();
+        let boiler_tc = quantized(self.boiler.boiler_tc());
         let pumping = self.command.pump() > Rpm::new(0.0);
         let pressure = standin::pressure(pumping);
+        let offset = self.heater_params.puck_offset;
+        let heater = self.heater.step(
+            self.now,
+            &self.heater_params,
+            &temperature::Inputs {
+                setpoint: SETPOINT,
+                boiler_tc: Some(boiler_tc),
+                // The plant's own flow, until P1.9 (estimators) estimates it.
+                flow: standin::flow(self.command),
+                inlet: ROOM,
+            },
+        );
 
         let step = self.machine.step(
             self.now,
@@ -124,9 +167,13 @@ impl Sim {
                 },
                 brew_rocker: self.rockers.brew,
                 steam_rocker: self.rockers.steam,
-                demand: standin::demand(boiler_tc),
+                demand: standin::demand(heater),
                 reported: FaultSet::EMPTY,
-                brew_temp: self.band.step(self.now, standin::SETPOINT, Some(boiler_tc)),
+                brew_temp: self.band.step(
+                    self.now,
+                    offset.boiler_target(SETPOINT),
+                    Some(boiler_tc),
+                ),
                 steam_ready: false,
                 trapped_water: false,
                 shot_done: false,
@@ -141,7 +188,7 @@ impl Sim {
             PERIOD,
             &Drive {
                 heater: if self.command.heater() {
-                    standin::HEATER_POWER
+                    HEATER_POWER
                 } else {
                     Watts::new(0.0)
                 },
@@ -157,6 +204,7 @@ impl Sim {
             command: self.command,
             latched: self.machine.latched(),
             boiler_tc,
+            puck: offset.puck(self.boiler.boiler()),
         };
         self.now = self.now + PERIOD;
         record
@@ -186,6 +234,11 @@ impl Sim {
         }
         None
     }
+}
+
+/// What the MAX6675 would report: the nearest step it can.
+fn quantized(t: Celsius) -> Celsius {
+    Celsius::new((t.get() / TC_STEP).round() * TC_STEP)
 }
 
 #[cfg(test)]
