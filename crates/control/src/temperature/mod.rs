@@ -137,6 +137,8 @@ impl Pid {
         // saturated and the error would push it further out. This is the
         // anti-windup: after a long warm-up at 100 % the integral hasn't
         // grown, so the boiler doesn't overshoot while it unwinds.
+        // (`>=` or `<=` on the error would change nothing: a zero error adds
+        // nothing to the integral. cargo-mutants reports both as missed.)
         let candidate = self.integral + p.gains.ki * error * dt_s;
         let unclamped = proportional + candidate + derivative + feed_forward;
         let winding_up = (unclamped > 1.0 && error > 0.0) || (unclamped < 0.0 && error < 0.0);

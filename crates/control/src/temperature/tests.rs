@@ -76,6 +76,94 @@ fn the_integral_stops_at_saturation_and_unwinds_as_soon_as_the_error_reverses() 
     assert_eq!(pid.step(at(8_000), &p, &reading(96.0)), 0.5);
 }
 
+/// The integral term alone, read without changing it: a copy takes one step
+/// at P only, 0.5 °C below target, so the duty is 0.5 + integral. Valid for
+/// integrals from −0.5 to 0.5.
+fn integral(pid: &Pid, t: u64) -> f32 {
+    pid.clone()
+        .step(at(t), &params(1.0, 0.0, 0.0), &reading(94.5))
+        - 0.5
+}
+
+#[test]
+fn the_integral_does_not_wind_down_while_the_output_is_held_at_zero() {
+    let p = params(1.0, 0.25, 0.0);
+    let mut pid = Pid::new();
+    // 1 °C above target for 3 s: P alone is −1, so the heater is already off.
+    for s in 0..=3 {
+        assert_eq!(pid.step(at(s * 1_000), &p, &reading(96.0)), 0.0);
+    }
+    assert_eq!(integral(&pid, 3_000), 0.0);
+}
+
+#[test]
+fn the_integral_still_moves_when_the_output_lands_exactly_on_zero() {
+    let p = params(0.0, 0.25, 0.0);
+    let mut pid = Pid::new();
+    pid.step(at(0), &p, &reading(94.0));
+    pid.step(at(1_000), &p, &reading(94.0));
+    assert_eq!(integral(&pid, 1_000), 0.25);
+    // 1 °C above target for 1 s: 0.25 − 0.25 = 0, which is not past the limit.
+    assert_eq!(pid.step(at(2_000), &p, &reading(96.0)), 0.0);
+    assert_eq!(integral(&pid, 2_000), 0.0);
+}
+
+#[test]
+fn a_saturated_output_still_integrates_an_error_that_brings_it_back() {
+    // Off because the boiler rises fast (derivative), though it is still
+    // 1 °C too cold: integrating that error moves the output toward range.
+    let p = params(0.0, 0.25, 2.0);
+    let mut pid = Pid::new();
+    pid.step(at(0), &p, &reading(93.0));
+    assert_eq!(pid.step(at(1_000), &p, &reading(94.0)), 0.0);
+    assert_eq!(integral(&pid, 1_000), 0.25);
+    // At 100 % from the shot feed-forward (4 mL/s ≈ 1254 W of 1000 W), 1 °C
+    // too hot: the same on the other side.
+    let p = params(0.0, 0.25, 0.0);
+    let mut pid = Pid::new();
+    let mut shot = reading(96.0);
+    shot.flow = MlPerSec::new(4.0);
+    pid.step(at(0), &p, &shot);
+    assert_eq!(pid.step(at(1_000), &p, &shot), 1.0);
+    assert_eq!(integral(&pid, 1_000), -0.25);
+}
+
+#[test]
+fn the_derivative_counts_when_deciding_whether_the_output_is_saturated() {
+    // P + I would be 1.5, but the rising boiler takes 1.0 off: the output is
+    // in range, so the integral moves.
+    let p = params(1.0, 0.5, 1.0);
+    let mut pid = Pid::new();
+    pid.step(at(0), &p, &reading(93.0));
+    assert_eq!(pid.step(at(1_000), &p, &reading(94.0)), 0.5);
+    assert_eq!(integral(&pid, 1_000), 0.5);
+}
+
+#[test]
+fn the_feed_forward_counts_when_deciding_whether_the_output_is_saturated() {
+    // The feed-forward alone asks for 125 %, so the integral holds, although
+    // the PID terms are small.
+    let p = params(0.0, 0.25, 0.0);
+    let mut pid = Pid::new();
+    let mut shot = reading(94.0);
+    shot.flow = MlPerSec::new(4.0);
+    for s in 0..=3 {
+        assert_eq!(pid.step(at(s * 1_000), &p, &shot), 1.0);
+    }
+    assert_eq!(integral(&pid, 3_000), 0.0);
+}
+
+#[test]
+fn two_steps_at_the_same_instant_have_no_derivative() {
+    // No time has passed, so a change has no rate; dividing by zero would
+    // ask for full heat.
+    let p = params(0.0, 0.0, 1.0);
+    let mut pid = Pid::new();
+    pid.step(at(1_000), &p, &reading(90.0));
+    assert_eq!(pid.step(at(1_000), &p, &reading(89.0)), 0.0);
+    assert_eq!(pid.step(at(1_000), &p, &reading(89.0)), 0.0);
+}
+
 #[test]
 fn the_derivative_acts_on_the_measurement_so_a_setpoint_change_gives_no_kick() {
     let p = params(0.0, 0.0, 10.0);
