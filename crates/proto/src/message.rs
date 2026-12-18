@@ -196,8 +196,11 @@ pub enum Event {
     FaultLatched(FaultCode),
     /// The brew rocker started a shot.
     ShotStarted,
-    /// The shot ended (rocker, target or L-15 shot timeout timeout).
+    /// The shot ended (rocker, target or L-15 water timeout).
     ShotEnded,
+    /// The running shot has no puck: it goes on as a flush, and is not
+    /// logged as a shot (D-089 flushing).
+    ShotWasFlush,
 }
 
 #[cfg(test)]
@@ -261,6 +264,7 @@ mod tests {
             }),
             FromMachine::Event(Event::ShotStarted),
             FromMachine::Event(Event::ShotEnded),
+            FromMachine::Event(Event::ShotWasFlush),
         ];
         for reason in [
             RefusalReason::OutOfRange,

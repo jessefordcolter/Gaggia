@@ -8,7 +8,7 @@
 //! - [`safety`]: the safety supervisor (P1.3): fault latching and the output
 //!   gate that enforces invariants 1–6 (§5.1).
 //! - [`state`]: the machine state machine (P1.4, §3.6, D-086 state machine refinements): supplies the
-//!   supervisor's permits, ends shots (L-15 shot timeout), auto-off (L-19), the status
+//!   supervisor's permits, stops water (L-15 water timeout), auto-off (L-19), the status
 //!   LEDs (D-076 three red status LEDs) and the self-test (F09 self-test failure).
 //! - [`temperature`]: the temperature controller (P1.5): PID, shot
 //!   feed-forward, puck offset, time-proportional SSR output.

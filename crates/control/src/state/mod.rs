@@ -27,7 +27,7 @@ use proto::{Event, FaultCode, MachineState, Outcome, RefusalReason};
 use units::{Celsius, Instant};
 
 use crate::limits::{
-    AUTO_OFF, OVER_TEMPERATURE, PLAUSIBLE_BOILER_MIN, SHOT_TIMEOUT, SOLENOID_RELEASE_DELAY,
+    AUTO_OFF, OVER_TEMPERATURE, PLAUSIBLE_BOILER_MIN, SOLENOID_RELEASE_DELAY, WATER_TIMEOUT,
 };
 use crate::safety::{FaultSet, Permit};
 use crate::temperature::BrewTemp;
@@ -68,6 +68,9 @@ pub struct Inputs {
     pub steam_ready: bool,
     /// The profile's target is reached (P1.7 profile engine).
     pub shot_done: bool,
+    /// Water has run without building pressure, so there is no puck (P1.7
+    /// profile engine, D-089 flushing).
+    pub no_puck: bool,
     /// A link request this step, if any.
     pub request: Option<Remote>,
 }
@@ -120,7 +123,7 @@ pub enum State {
     AtBrewTemp,
     /// A shot.
     Brewing {
-        /// When the brew rocker went on; L-15 (shot timeout) counts from here.
+        /// When the brew rocker went on; L-15 (water timeout) counts from here.
         started: Instant,
         /// Running, or ending with the pump-stop → solenoid-release sequence.
         water: Water,
@@ -128,11 +131,16 @@ pub enum State {
     /// Plain water through the group, only ever on a flick of the brew
     /// rocker (D-089 flushing).
     Flushing {
+        /// When the brew rocker went on; L-15 (water timeout) counts from here.
+        started: Instant,
         /// Running, or ending as a shot does.
         water: Water,
     },
     /// Hot water from the wand: pump on, solenoid released.
-    HotWater,
+    HotWater {
+        /// When it started; L-15 (water timeout) counts from here.
+        started: Instant,
+    },
     /// Heating to the steam pressure target.
     SteamHeat,
     /// At steam pressure.
@@ -151,7 +159,7 @@ impl State {
             State::AtBrewTemp => MachineState::AtBrewTemp,
             State::Brewing { .. } => MachineState::Brewing,
             State::Flushing { .. } => MachineState::Flushing,
-            State::HotWater => MachineState::HotWater,
+            State::HotWater { .. } => MachineState::HotWater,
             State::SteamHeat => MachineState::SteamHeat,
             State::Steaming => MachineState::Steaming,
             State::Fault => MachineState::Fault,
@@ -184,13 +192,13 @@ impl State {
         match self {
             State::SelfTest | State::Standby | State::Fault => NONE,
             State::Adjusting | State::AtBrewTemp | State::SteamHeat | State::Steaming => HEAT,
-            State::Brewing { water, .. } | State::Flushing { water } => match water {
+            State::Brewing { water, .. } | State::Flushing { water, .. } => match water {
                 Water::Running => ALL,
                 Water::Ending(_) => ENDING,
             },
             // Hot water leaves through the wand: solenoid released (stock
             // state 7, `gaggia-stock.md`).
-            State::HotWater => Permit {
+            State::HotWater { .. } => Permit {
                 heat: true,
                 flow: true,
                 solenoid: false,
@@ -228,6 +236,7 @@ pub const TRANSITIONS: &[(MachineState, MachineState)] = {
         (AtBrewTemp, SteamHeat),
         (AtBrewTemp, Standby),
         (Brewing, AtBrewTemp),
+        (Brewing, Flushing),
         (Flushing, Adjusting),
         (HotWater, Adjusting),
         (HotWater, SteamHeat),
@@ -351,9 +360,11 @@ impl StateMachine {
         let idle = self.state.may_sleep() && now - self.active >= AUTO_OFF;
         let steam = inputs.steam_rocker;
         let in_band = inputs.brew_temp == BrewTemp::InBand;
-        const FLUSH: State = State::Flushing {
+        let flush = State::Flushing {
+            started: now,
             water: Water::Running,
         };
+        let hot_water = State::HotWater { started: now };
 
         let next = match self.state {
             State::Fault if !inputs.faulted => Some(State::SelfTest),
@@ -372,16 +383,16 @@ impl StateMachine {
             State::Standby => None,
 
             State::Adjusting if steam => Some(State::SteamHeat),
-            State::Adjusting if edges.brew_on => Some(FLUSH),
+            State::Adjusting if edges.brew_on => Some(flush),
             State::Adjusting if in_band => Some(State::AtBrewTemp),
             State::Adjusting if idle => Some(State::Standby),
             State::Adjusting => None,
 
             // Both rockers on in one sample: hot water, not a shot.
-            State::AtBrewTemp if steam && edges.brew_on => Some(State::HotWater),
+            State::AtBrewTemp if steam && edges.brew_on => Some(hot_water),
             State::AtBrewTemp if steam => Some(State::SteamHeat),
             // Out of band: never a shot (L-22 brew lockout after steam).
-            State::AtBrewTemp if !in_band && edges.brew_on => Some(FLUSH),
+            State::AtBrewTemp if !in_band && edges.brew_on => Some(flush),
             State::AtBrewTemp if !in_band => Some(State::Adjusting),
             State::AtBrewTemp if edges.brew_on => {
                 out.event = Some(Event::ShotStarted);
@@ -397,38 +408,52 @@ impl StateMachine {
                 started,
                 water: Water::Running,
             } => {
-                // L-15 (shot timeout): the shot ends at the timeout at the latest.
-                if !inputs.brew_rocker || inputs.shot_done || now - started >= SHOT_TIMEOUT {
+                // L-15 (water timeout): the shot ends at the timeout at the latest.
+                if !inputs.brew_rocker || inputs.shot_done || now - started >= WATER_TIMEOUT {
                     out.event = Some(Event::ShotEnded);
                     self.state = State::Brewing {
+                        started,
+                        water: Water::Ending(now),
+                    };
+                    None
+                } else if inputs.no_puck {
+                    out.event = Some(Event::ShotWasFlush);
+                    Some(State::Flushing {
+                        started,
+                        water: Water::Running,
+                    })
+                } else {
+                    None
+                }
+            }
+            State::Brewing { water, .. } if water.released(now) => Some(State::AtBrewTemp),
+            State::Brewing { .. } => None,
+
+            State::Flushing {
+                started,
+                water: Water::Running,
+            } => {
+                if !inputs.brew_rocker || now - started >= WATER_TIMEOUT {
+                    self.state = State::Flushing {
                         started,
                         water: Water::Ending(now),
                     };
                 }
                 None
             }
-            State::Brewing { water, .. } if water.released(now) => Some(State::AtBrewTemp),
-            State::Brewing { .. } => None,
-
-            State::Flushing {
-                water: Water::Running,
-            } => {
-                if !inputs.brew_rocker {
-                    self.state = State::Flushing {
-                        water: Water::Ending(now),
-                    };
-                }
-                None
-            }
-            State::Flushing { water } if water.released(now) => Some(State::Adjusting),
+            State::Flushing { water, .. } if water.released(now) => Some(State::Adjusting),
             State::Flushing { .. } => None,
 
-            State::HotWater if !steam => Some(State::Adjusting),
-            State::HotWater if !inputs.brew_rocker => Some(State::SteamHeat),
-            State::HotWater => None,
+            State::HotWater { .. } if !steam => Some(State::Adjusting),
+            State::HotWater { started }
+                if !inputs.brew_rocker || now - started >= WATER_TIMEOUT =>
+            {
+                Some(State::SteamHeat)
+            }
+            State::HotWater { .. } => None,
 
             State::SteamHeat | State::Steaming if !steam => Some(State::Adjusting),
-            State::SteamHeat | State::Steaming if edges.brew_on => Some(State::HotWater),
+            State::SteamHeat | State::Steaming if edges.brew_on => Some(hot_water),
             State::SteamHeat | State::Steaming if idle => Some(State::Standby),
             State::SteamHeat if inputs.steam_ready => Some(State::Steaming),
             State::SteamHeat | State::Steaming => None,

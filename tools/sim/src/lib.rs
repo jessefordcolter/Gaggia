@@ -125,6 +125,7 @@ impl Sim {
             brew_temp: self.band.step(self.now, standin::SETPOINT, Some(boiler_tc)),
             steam_ready: false,
             shot_done: false,
+            no_puck: false,
             request: None,
         };
         let out = self.machine.step(self.now, &inputs);

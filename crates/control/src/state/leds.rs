@@ -97,7 +97,7 @@ impl StateMachine {
                 brew: false,
                 steam: true,
             },
-            State::HotWater => Leds {
+            State::HotWater { .. } => Leds {
                 power: true,
                 brew: false,
                 steam: inputs.steam_ready,

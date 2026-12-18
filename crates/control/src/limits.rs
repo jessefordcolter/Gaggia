@@ -35,9 +35,9 @@ pub const STALL_MIN_COMMAND: Rpm = Rpm::new(300.0);
 /// L-14 (pump stall): …with no tacho edge for this long.
 pub const STALL_NO_EDGE: Millis = Millis::from_millis(1_000);
 
-/// L-15: shot timeout. The state machine ends the shot this long after it
-/// started.
-pub const SHOT_TIMEOUT: Millis = Millis::from_millis(120_000);
+/// L-15: shot, flush and hot-water timeout. The state machine stops the water
+/// this long after the brew rocker started it.
+pub const WATER_TIMEOUT: Millis = Millis::from_millis(120_000);
 
 /// L-19: auto-off. This long idle in an active state goes to Standby.
 pub const AUTO_OFF: Millis = Millis::from_millis(45 * 60 * 1_000);

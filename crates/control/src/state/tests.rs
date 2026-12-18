@@ -1,5 +1,5 @@
 //! State machine tests: one per transition (§3.6 with D-086 state machine refinements; the coverage
-//! table at the end checks that none is missing), the L-15 (shot timeout) and L-19 (auto-off)
+//! table at the end checks that none is missing), the L-15 (water timeout) and L-19 (auto-off)
 //! deadlines, the F09 (self-test failure) latch with the real supervisor, invalid events, and
 //! the status LEDs.
 
@@ -36,6 +36,7 @@ fn quiet() -> Inputs {
         brew_temp: BrewTemp::Below,
         steam_ready: false,
         shot_done: false,
+        no_puck: false,
         request: None,
     }
 }
@@ -421,7 +422,7 @@ fn brewing_ends_at_the_l15_shot_timeout() {
     rig.inputs.brew_rocker = true;
     let started = rig.now;
     rig.step();
-    let timeout = started + ms(SHOT_TIMEOUT);
+    let timeout = started + ms(WATER_TIMEOUT);
     let out = rig.step_at(timeout - PERIOD_MS);
     assert!(out.permit.flow, "the pump may run until the timeout");
     let out = rig.step_at(timeout);
@@ -571,6 +572,78 @@ fn adjusting_after_steam_reaches_brew_temperature_back_in_the_band() {
     rig.inputs.brew_temp = BrewTemp::InBand;
     rig.step();
     assert_eq!(rig.kind(), M::AtBrewTemp);
+}
+
+#[test]
+fn a_shot_with_no_puck_goes_on_as_a_flush_and_keeps_its_timeout() {
+    let mut rig = at_brew_temp();
+    rig.inputs.brew_rocker = true;
+    let started = rig.now;
+    rig.step();
+    rig.inputs.no_puck = true;
+    let out = rig.step_at(started + 5_000);
+    assert_eq!(rig.kind(), M::Flushing);
+    assert_eq!(out.event, Some(Event::ShotWasFlush));
+    assert_eq!(out.permit, EVERYTHING, "the water keeps running");
+    // L-15 still counts from the rocker, not from the change.
+    let timeout = started + ms(WATER_TIMEOUT);
+    assert!(rig.step_at(timeout - PERIOD_MS).permit.flow);
+    assert!(!rig.step_at(timeout).permit.flow);
+}
+
+#[test]
+fn a_flush_stops_at_l15_and_needs_a_new_flick() {
+    let mut rig = heating();
+    rig.inputs.brew_rocker = true;
+    let started = rig.now;
+    rig.step();
+    let timeout = started + ms(WATER_TIMEOUT);
+    assert!(rig.step_at(timeout - PERIOD_MS).permit.flow);
+    assert_eq!(rig.step_at(timeout).permit, PUMP_STOPPED_SOLENOID_HELD);
+    rig.step_at(timeout + ms(SOLENOID_RELEASE_DELAY));
+    // The rocker is still on: no more water until it goes off and on.
+    rig.step();
+    assert_eq!(rig.kind(), M::Adjusting);
+    rig.inputs.brew_rocker = false;
+    rig.step();
+    rig.inputs.brew_rocker = true;
+    assert!(rig.step().permit.flow);
+}
+
+#[test]
+fn hot_water_stops_at_l15_and_needs_a_new_flick() {
+    let mut rig = steam_heat();
+    rig.inputs.brew_rocker = true;
+    let started = rig.now;
+    rig.step();
+    let timeout = started + ms(WATER_TIMEOUT);
+    assert!(rig.step_at(timeout - PERIOD_MS).permit.flow);
+    let out = rig.step_at(timeout);
+    assert_eq!(rig.kind(), M::SteamHeat);
+    assert!(!out.permit.flow);
+    rig.step();
+    assert_eq!(rig.kind(), M::SteamHeat, "a rocker left on is not a flick");
+}
+
+#[test]
+fn no_water_reaches_the_group_without_a_flick() {
+    // D-089: with the brew rocker left on, no temperature or steam rocker
+    // change opens the solenoid or runs the pump.
+    for brew_rocker in [false, true] {
+        let mut rig = Rig::new();
+        rig.inputs.brew_rocker = brew_rocker;
+        rig.step();
+        for brew_temp in [BrewTemp::Below, BrewTemp::InBand, BrewTemp::Above] {
+            for steam_rocker in [false, true, false] {
+                rig.inputs.brew_temp = brew_temp;
+                rig.inputs.steam_rocker = steam_rocker;
+                for _ in 0..3 {
+                    let permit = rig.step().permit;
+                    assert!(!permit.flow && !permit.solenoid, "{:?}", rig.kind());
+                }
+            }
+        }
+    }
 }
 
 #[test]
@@ -983,6 +1056,11 @@ const COVERED: &[(M, M, fn())] = &[
         M::Adjusting,
         M::Flushing,
         a_brew_flick_flushes_when_too_cold_or_too_hot_and_ends_with_the_l20_sequence,
+    ),
+    (
+        M::Brewing,
+        M::Flushing,
+        a_shot_with_no_puck_goes_on_as_a_flush_and_keeps_its_timeout,
     ),
     (
         M::Flushing,
