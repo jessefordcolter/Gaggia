@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.34.0** |
+| Version | **1.35.0** |
 | Status | Active |
 | Date | 2026-12-18 |
 | Owner | Jesse Smith |
@@ -19,7 +19,7 @@
 ## Current status
 
 - **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14, P1.13 done 2026-12-18. P1.5, P1.6 and P1.10 are written and run in the simulator; their values wait for P3.4 and P4
-- **Open decisions:** 3, in [`decisions-queue.md`](docs/machine/decisions-queue.md) (D-095)
+- **Open decisions:** 0, in [`decisions-queue.md`](docs/machine/decisions-queue.md) (D-095)
 - **Machine:** reassembled and running (owner, 2026-12-17; D-070). It stays together until one teardown for the full install (P5). Steam wand–boiler O-ring is still the stopgap (P3.8). No longer leaks (owner, 2026-12-17). Next: temporary temperature and pressure logging (P3.1, P3.2)
 - **Next action:**
   - **Owner:** empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
@@ -114,6 +114,8 @@ Each release of this document is tagged in git as `roadmap-vX.Y.Z`.
 
 A Gaggia Classic Pro that pulls **consistently excellent espresso** and **steams milk for latte art**. It looks and operates like the stock machine, works perfectly on its own, and gains features from a phone, tablet and GaggiaScale when they're present. It's built as an offline-first, single-owner system that's easy to extend for years.
 
+**In the long run it should be cutting edge** (D-097): v1 uses simple, proven control that is easy to check, and the best current models and controllers follow, one at a time, as real data from this machine becomes available (§12.2).
+
 ### 1.2 Goals (in priority order)
 
 | # | Goal | Measured by |
@@ -124,6 +126,7 @@ A Gaggia Classic Pro that pulls **consistently excellent espresso** and **steams
 | G4 | **Stealth and standalone:** stock switches; full function without any external device | P7 regression test |
 | G5 | **Extensibility:** clean layers, documented decisions, tested logic | §4 compliance, CI green |
 | G6 | **Connected features:** warm-up from phone, profiles, logs, guest access, GaggiaScale | P7, P8 |
+| G7 | **Cutting-edge control, after v1:** modern models and controllers that measurably beat the simple ones (D-097) | Each §12.2 upgrade compared with the version it replaces |
 
 ### 1.3 Espresso quality targets
 
@@ -192,6 +195,7 @@ A Gaggia Classic Pro that pulls **consistently excellent espresso** and **steams
 | Smart pre-heat learning from usage patterns | Backlog | — |
 | Group-head surface thermocouple (third MAX6675) for Ready and puck-offset model | v1.1 if P3.7 shows lag > 2 °C at Ready | — |
 | Scheduled relief-valve self-test reminder (every 6 months) | v1.1 | — |
+| Advanced models and controllers (D-097) | After v1, in §12.2 order | — |
 
 **Out of scope:** cloud services, remote brewing (D-044), modification of the aluminium boiler (D-065).
 
@@ -1103,6 +1107,7 @@ Open checks first, then closed ones, each in V-number order.
 | V-25 | Check valve opening pressure. 1–5 psi (0.07–0.35 bar) is the order specification (§8.2 #1), not a measurement | Low-pressure gauge at the inlet, pressure raised slowly, on the P4 rig (P4.5) | P4 | Open (2026-12-18) |
 | V-26 | Boiler pressure rating and volume. With D-088 the boiler sits near 11 bar after most warm-ups. No rating is on file; ≈ 100 mL is a published figure, not measured | Data plate or Gaggia; the stock peak pressure in P3.2; volume by weight when the machine is open | P5 | Open (2026-12-18). If the rating is too low, D-088 falls back to opening the steam knob |
 | V-27 | Boiler-side pressure while flushing through an open group, and through the open wand, against L-13's 0.3 bar: can they be told apart from an empty tank? | P4 rig with an open outlet, then the installed machine | P4 / P5 | Open (2026-12-18). If not, D-089's water check and volume limit replace L-13 during a flush |
+| V-28 | XDB401 signal at 0 bar and under slight vacuum, against L-25's 0.5 V lower edge. 0.5 V is exactly 0 bar, so a healthy sensor at rest, or on a sealed boiler that cools (down to ≈ −0.23 bar at 93 °C), could latch F11 | Log the signal at 0 bar and under slight vacuum on the bench; also with the signal wire disconnected, which must still read as invalid | P2 | Open (2026-12-18). Then the owner approves a new lower edge for L-25, for example 0.3 V; the limit is unchanged until then |
 
 ### Closed
 
@@ -1221,6 +1226,28 @@ From the 2026-12-14 review. "Studied" = a cited paper. "Practice" = common advic
 
 Sources: [1] [Cameron 2020](https://www.osti.gov/pages/servlets/purl/1973594) · [2] [Uman 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4834475) · [3] [PMC7022572](https://pmc.ncbi.nlm.nih.gov/articles/PMC7022572) · [4] [ZHAW](https://zhaw.ch/storage/lsfm/institute-zentren/icbt/analytische-chemie/analytische_technologien/coffee-excellence-center/zhaw-icbt-cec.woc.5driversofextraction.pdf) · [5] [SCA reprint](https://cdn.shopify.com/s/files/1/0561/9102/5336/files/water-standards.pdf) · Profiles: [Decent guide](https://decentespresso.com/profile_guide)
 
+### 12.2 Path to cutting-edge control
+
+The planned upgrades to the v1 models and controllers (D-097, G7). What each one is, its alternatives and its sources: `docs/machine/control-design.md`, *Model choices and alternatives*. Search for newer work before starting one.
+
+**An upgrade is adopted only if** it beats the version it replaces on the same recorded shots and on the machine, it runs on the Blackpill in time, and the safety supervisor (§5) stays as it is. The simple version stays available as the fallback.
+
+| Order | Upgrade | What it should improve | Waits for |
+|---|---|---|---|
+| 1 | Element preheat just before water flows | Shot temperature dip | P3.4 (D-096) |
+| 2 | Boiler model with water layers instead of full mixing | How real the simulated shots are | P3.2 logs |
+| 3 | Puck that compacts under pressure (poroelastic), and a water front during the fill | Simulated pre-infusion and flow | P5 shot logs |
+| 4 | Trapped air in the pressure model | Behavior at low pressure | P4 rig data |
+| 5 | Kalman filter for element, water and puck temperature, with a puck offset that follows the group | The real temperature, not the late sensor | P3.4 |
+| 6 | Disturbance observer: estimates the puck's flow during the shot | Pressure control, live puck resistance, channeling | P4 compliance |
+| 7 | Pump and scale combined into one flow estimate that also corrects pump wear | Flow accuracy over the years | P8 scale link |
+| 8 | Learning from shot to shot | The dip that is left after preheat | 1, and a set of logged shots |
+| 9 | State feedback (LQR) on the estimated temperatures | Temperature accuracy for little computing | 5 |
+| 10 | Model predictive control (MPC), for temperature first, then pressure and flow | Plans ahead within the heater and pump limits | 5 and 6; compared with 9 |
+| 11 | Physics model with a small learned correction (neural network or Gaussian process) | Errors the physics leaves behind | Many logged shots |
+
+Active disturbance rejection (ADRC) is the alternative to 9 and 10 if the boiler can't be modeled well.
+
 ---
 
 ## 13. Decision log
@@ -1240,7 +1267,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-005 | Superseded docs are deleted (git history keeps them) | — |
 | D-006 | No secrets in git; `secrets.local.toml` is git-ignored | — |
 | D-072 | P0 parts gate (owner decision, 2026-12-12): every §8.2 row is ordered, in hand, not needed, optional, or deferred by the owner with a needed-by date; ETAs are not tracked. #24 bottomless portafilter is an optional dial-in upgrade, not P0; #14 wear kit stays deferred to P5.6a (2026-12-11) | P0 go/no-go "All ordered; ETAs recorded" |
-| D-095 | **Decisions queue** (2026-12-18): important choices are written in `docs/machine/decisions-queue.md` when made. Accepted ones become a line here, with long reasoning in the document that owns the topic, and leave the queue | — |
+| D-095 | **Decisions queue** (owner decision, 2026-12-18): important choices are written in `docs/machine/decisions-queue.md` when made. Accepted ones become a line here, with long reasoning in the document that owns the topic, and leave the queue | — |
 
 ### Architecture
 
@@ -1343,6 +1370,8 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-041 | Standby / Active modes; auto-off 45 min → Standby; remote and scheduled wake with fill check | Power-off-only auto-off |
 | D-042 | Settings in flash with version + CRC; export/import | — |
 | D-043 | OTA for both chips with rollback; accessible SWD port | USB-only flashing |
+| D-096 | **Shot temperature dip** (owner decision, 2026-12-18): the simulated dip is judged again once P3.4 has fitted the boiler model. If it's real, first heat the element just before water flows, then fill more slowly | — |
+| D-097 | **Cutting-edge control is a long-term goal** (owner decision, 2026-12-18): v1 ships simple, proven models and controllers; advanced ones follow in the §12.2 order, each adopted only when it measurably beats the version it replaces | — |
 
 ### Connectivity
 
@@ -1423,6 +1452,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.35.0 | 2026-12-18 | Decisions queue settled (owner): D-095 accepted, D-096 (shot temperature dip waits for P3.4), V-28 (pressure signal near 0 bar against L-25). Model choices moved to `control-design.md`. D-097: cutting-edge control as a long-term goal (§1.1, G7), with the upgrade path in §12.2. |
 | 1.34.0 | 2026-12-18 | D-095: important choices go in the decisions queue when made (§0.3); Current status shows how many are open. P1.5, P1.6 and P1.10 written, values pending; P1.6 uses two ceilings instead of switched modes. Current status. |
 | 1.33.3 | 2026-12-18 | Scale code review: P8.11 (backwards calibration resets the scale) and P8.12 (stale weight). P1.10 and P1.11 marked in progress. Current status. |
 | 1.33.2 | 2026-12-18 | V-23 closed (owner): the stock pictures stay. They are screen grabs from someone else's video, not the owner's diagrams (V-10, `gaggia-stock.md` corrected). Current status. |
