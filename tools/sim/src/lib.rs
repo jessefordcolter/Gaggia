@@ -26,6 +26,7 @@
 
 use control::safety::{self, Command, FaultSet, Readings, Supervisor};
 use control::state::{self, StateMachine};
+use control::temperature::BrewBand;
 use model::boiler::{Boiler, Drive, Params};
 use proto::MachineState;
 use units::{Celsius, Instant, JoulesPerKelvin, Millis, Rpm, Watts, WattsPerKelvin};
@@ -83,6 +84,7 @@ pub struct Sim {
     now: Instant,
     machine: StateMachine,
     supervisor: Supervisor,
+    band: BrewBand,
     boiler: Boiler,
     params: Params,
     /// The command applied since the previous step.
@@ -99,6 +101,7 @@ impl Sim {
             now,
             machine: StateMachine::new(now),
             supervisor: Supervisor::new(),
+            band: BrewBand::new(),
             boiler: Boiler::at(ROOM),
             params,
             command: Command::SAFE,
@@ -119,7 +122,7 @@ impl Sim {
             boiler: Some(boiler_tc),
             pressure_valid: true,
             faulted: !self.supervisor.latched().is_empty(),
-            brew_temp: standin::brew_temp(boiler_tc),
+            brew_temp: self.band.step(self.now, standin::SETPOINT, Some(boiler_tc)),
             steam_ready: false,
             shot_done: false,
             request: None,

@@ -4,15 +4,11 @@
 //! scenario checks control quality against them.
 
 use control::safety::{Command, Demand};
-use control::state::BrewTemp;
-use units::{Bar, Celsius, CelsiusDelta, MlPerSec, Rpm, Watts};
+use units::{Bar, Celsius, MlPerSec, Rpm, Watts};
 
 /// Brew setpoint at the boiler TC. Replaced by the P1.5 (temperature controller) setpoint, which is
 /// at the puck (D-035 brew temperature at the puck).
-const SETPOINT: Celsius = Celsius::new(93.0);
-
-/// Half-width of the brew band. Replaced by P1.5's band.
-const BAND: CelsiusDelta = CelsiusDelta::new(1.0);
+pub const SETPOINT: Celsius = Celsius::new(93.0);
 
 /// Heater output when on. Not measured (P3.3 internal temperature map measures it): a round value
 /// below the 1350 W machine nameplate, which includes the pump.
@@ -27,17 +23,6 @@ const SHOT_PRESSURE: Bar = Bar::new(9.0);
 /// Flow through the puck while the pump runs with the solenoid open.
 /// Replaced by the hydraulics model (P1.10 plant model).
 const SHOT_FLOW: MlPerSec = MlPerSec::new(2.0);
-
-/// Where the boiler TC stands against the stand-in band.
-pub fn brew_temp(boiler_tc: Celsius) -> BrewTemp {
-    if boiler_tc < SETPOINT - BAND {
-        BrewTemp::Below
-    } else if boiler_tc > SETPOINT + BAND {
-        BrewTemp::Above
-    } else {
-        BrewTemp::InBand
-    }
-}
 
 /// On/off thermostat at the setpoint, plus a fixed shot demand. The
 /// supervisor gates all of it by the state's permit.

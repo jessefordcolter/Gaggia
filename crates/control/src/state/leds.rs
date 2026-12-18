@@ -6,7 +6,8 @@
 use proto::FaultCode;
 use units::{Instant, Millis};
 
-use super::{BrewTemp, Inputs, State, StateMachine};
+use super::{Inputs, State, StateMachine};
+use crate::temperature::BrewTemp;
 
 /// Standby: the power LED is on this long, then off this long (D-076 three red status LEDs).
 const STANDBY_HALF_PERIOD: Millis = Millis::from_millis(1_000);
@@ -81,12 +82,12 @@ impl StateMachine {
             // Faulted with nothing to show cannot happen (the supervisor
             // latched something); steady on stands out if it ever does.
             State::Fault => Leds::all(true),
-            State::Ready => Leds {
+            State::AtBrewTemp => Leds {
                 power: true,
                 brew: true,
                 steam: false,
             },
-            State::Brewing { .. } => Leds {
+            State::Brewing { .. } | State::Flushing { .. } => Leds {
                 power: true,
                 brew: in_band,
                 steam: false,
@@ -101,7 +102,7 @@ impl StateMachine {
                 brew: false,
                 steam: inputs.steam_ready,
             },
-            State::SelfTest | State::Heating | State::SteamHeat | State::Cooldown { .. } => Leds {
+            State::SelfTest | State::Adjusting | State::SteamHeat => Leds {
                 power: true,
                 brew: false,
                 steam: false,

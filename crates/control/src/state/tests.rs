@@ -94,20 +94,20 @@ fn self_test() -> Rig {
 fn heating() -> Rig {
     let mut rig = Rig::new();
     rig.step();
-    assert_eq!(rig.kind(), M::Heating);
+    assert_eq!(rig.kind(), M::Adjusting);
     rig
 }
 
-fn ready() -> Rig {
+fn at_brew_temp() -> Rig {
     let mut rig = heating();
     rig.inputs.brew_temp = BrewTemp::InBand;
     rig.step();
-    assert_eq!(rig.kind(), M::Ready);
+    assert_eq!(rig.kind(), M::AtBrewTemp);
     rig
 }
 
 fn brewing() -> Rig {
-    let mut rig = ready();
+    let mut rig = at_brew_temp();
     rig.inputs.brew_rocker = true;
     rig.step();
     assert_eq!(rig.kind(), M::Brewing);
@@ -115,7 +115,7 @@ fn brewing() -> Rig {
 }
 
 fn steam_heat() -> Rig {
-    let mut rig = ready();
+    let mut rig = at_brew_temp();
     rig.inputs.steam_rocker = true;
     rig.step();
     assert_eq!(rig.kind(), M::SteamHeat);
@@ -138,18 +138,27 @@ fn hot_water() -> Rig {
     rig
 }
 
-/// Cooldown after steam, boiler still above the brew band.
-fn cooldown() -> Rig {
+/// Adjusting after steam, boiler still above the brew band.
+fn cooling() -> Rig {
     let mut rig = steam_heat();
     rig.inputs.steam_rocker = false;
     rig.inputs.brew_temp = BrewTemp::Above;
     rig.step();
-    assert_eq!(rig.kind(), M::Cooldown);
+    assert_eq!(rig.kind(), M::Adjusting);
+    rig
+}
+
+/// A flush started while heating up.
+fn flushing() -> Rig {
+    let mut rig = heating();
+    rig.inputs.brew_rocker = true;
+    rig.step();
+    assert_eq!(rig.kind(), M::Flushing);
     rig
 }
 
 fn standby() -> Rig {
-    let mut rig = ready();
+    let mut rig = at_brew_temp();
     rig.inputs.request = Some(Remote::Standby);
     rig.step();
     assert_eq!(rig.kind(), M::Standby);
@@ -157,7 +166,7 @@ fn standby() -> Rig {
 }
 
 fn fault() -> Rig {
-    let mut rig = ready();
+    let mut rig = at_brew_temp();
     rig.inputs.faulted = true;
     rig.step();
     assert_eq!(rig.kind(), M::Fault);
@@ -190,10 +199,10 @@ fn power_on_starts_in_self_test_with_nothing_permitted() {
 }
 
 #[test]
-fn self_test_passes_into_heating_on_the_first_sane_readings() {
+fn self_test_passes_into_adjusting_on_the_first_sane_readings() {
     let mut rig = Rig::new();
     let out = rig.step();
-    assert_eq!(rig.kind(), M::Heating);
+    assert_eq!(rig.kind(), M::Adjusting);
     assert_eq!(out.permit, HEAT_ONLY);
     assert!(out.reported.is_empty());
 }
@@ -321,10 +330,10 @@ fn a_brew_rocker_left_on_after_a_fault_clear_never_starts_a_shot() {
     m.rig.inputs.brew_rocker = true;
     m.run(10, 3_020);
     m.run(3_030, 3_030 + PERIOD_MS);
-    assert_eq!(m.rig.kind(), M::Heating);
+    assert_eq!(m.rig.kind(), M::Adjusting);
     m.rig.inputs.brew_temp = BrewTemp::InBand;
     m.run(30_000, 31_000);
-    assert_eq!(m.rig.kind(), M::Ready);
+    assert_eq!(m.rig.kind(), M::AtBrewTemp);
 }
 
 // ---- Transitions ----
@@ -353,15 +362,15 @@ fn standby_wakes_into_self_test_on_a_flick_of_either_rocker() {
 }
 
 #[test]
-fn heating_becomes_ready_when_the_brew_temperature_is_in_band() {
+fn adjusting_becomes_at_brew_temp_when_the_brew_temperature_is_in_band() {
     let mut rig = heating();
     rig.inputs.brew_temp = BrewTemp::InBand;
     rig.step();
-    assert_eq!(rig.kind(), M::Ready);
+    assert_eq!(rig.kind(), M::AtBrewTemp);
 }
 
 #[test]
-fn heating_goes_to_steam_heat_on_the_steam_rocker() {
+fn adjusting_goes_to_steam_heat_on_the_steam_rocker() {
     let mut rig = heating();
     rig.inputs.steam_rocker = true;
     rig.step();
@@ -369,8 +378,8 @@ fn heating_goes_to_steam_heat_on_the_steam_rocker() {
 }
 
 #[test]
-fn a_brew_rocker_edge_in_ready_starts_a_shot_with_everything_permitted() {
-    let mut rig = ready();
+fn a_brew_rocker_edge_at_brew_temp_starts_a_shot_with_everything_permitted() {
+    let mut rig = at_brew_temp();
     rig.inputs.brew_rocker = true;
     let out = rig.step();
     assert_eq!(rig.kind(), M::Brewing);
@@ -379,7 +388,7 @@ fn a_brew_rocker_edge_in_ready_starts_a_shot_with_everything_permitted() {
 }
 
 /// Ends a running shot by `end`, then checks pump stop → L-20 (solenoid release delay) → solenoid
-/// release → Ready (D-038 shot end sequence).
+/// release → AtBrewTemp (D-038 shot end sequence).
 fn assert_shot_ends(end: impl Fn(&mut Inputs)) {
     let mut rig = brewing();
     end(&mut rig.inputs);
@@ -392,7 +401,7 @@ fn assert_shot_ends(end: impl Fn(&mut Inputs)) {
     assert_eq!(out.permit, PUMP_STOPPED_SOLENOID_HELD);
     assert_eq!(rig.kind(), M::Brewing);
     let out = rig.step_at(stopped + held);
-    assert_eq!(rig.kind(), M::Ready);
+    assert_eq!(rig.kind(), M::AtBrewTemp);
     assert_eq!(out.permit, HEAT_ONLY);
 }
 
@@ -408,7 +417,7 @@ fn brewing_ends_when_the_profile_target_is_reached() {
 
 #[test]
 fn brewing_ends_at_the_l15_shot_timeout() {
-    let mut rig = ready();
+    let mut rig = at_brew_temp();
     rig.inputs.brew_rocker = true;
     let started = rig.now;
     rig.step();
@@ -422,12 +431,12 @@ fn brewing_ends_at_the_l15_shot_timeout() {
     assert!(rig.step_at(release - PERIOD_MS).permit.solenoid);
     let out = rig.step_at(release);
     assert!(!out.permit.solenoid, "solenoid released after L-20");
-    assert_eq!(rig.kind(), M::Ready);
+    assert_eq!(rig.kind(), M::AtBrewTemp);
 }
 
 #[test]
-fn both_rockers_on_together_in_ready_is_hot_water_not_a_shot() {
-    let mut rig = ready();
+fn both_rockers_on_together_at_brew_temp_is_hot_water_not_a_shot() {
+    let mut rig = at_brew_temp();
     rig.inputs.brew_rocker = true;
     rig.inputs.steam_rocker = true;
     let out = rig.step();
@@ -444,22 +453,66 @@ fn both_rockers_on_together_in_ready_is_hot_water_not_a_shot() {
 }
 
 #[test]
-fn ready_goes_to_steam_heat_on_the_steam_rocker() {
-    let mut rig = ready();
+fn at_brew_temp_goes_to_steam_heat_on_the_steam_rocker() {
+    let mut rig = at_brew_temp();
     rig.inputs.steam_rocker = true;
     rig.step();
     assert_eq!(rig.kind(), M::SteamHeat);
 }
 
 #[test]
-fn hot_water_goes_to_ready_without_a_shot_when_the_steam_rocker_goes_off() {
+fn hot_water_goes_to_adjusting_when_the_steam_rocker_goes_off() {
     let mut rig = hot_water();
     rig.inputs.steam_rocker = false;
+    rig.inputs.brew_temp = BrewTemp::Above;
+    let out = rig.step();
+    assert_eq!(rig.kind(), M::Adjusting);
+    assert_eq!(out.permit, HEAT_ONLY);
+    // The brew rocker is still on: no edge, no water.
+    let out = rig.step();
+    assert_eq!(rig.kind(), M::Adjusting);
+    assert!(!out.permit.flow);
+}
+
+#[test]
+fn a_steam_hot_boiler_never_starts_a_shot_after_hot_water() {
+    // Steam → hot water → steam off → brew off and on (L-22). The first
+    // version went back to Ready here and started a shot.
+    let mut rig = steaming();
+    rig.inputs.brew_temp = BrewTemp::Above;
+    rig.inputs.brew_rocker = true;
     rig.step();
-    assert_eq!(rig.kind(), M::Ready);
-    // The brew rocker is still on: no edge, no shot.
+    assert_eq!(rig.kind(), M::HotWater);
+    rig.inputs.steam_rocker = false;
     rig.step();
-    assert_eq!(rig.kind(), M::Ready);
+    rig.inputs.brew_rocker = false;
+    rig.step();
+    rig.inputs.brew_rocker = true;
+    let out = rig.step();
+    assert_eq!(rig.kind(), M::Flushing);
+    assert_eq!(out.event, None);
+}
+
+#[test]
+fn at_brew_temp_becomes_adjusting_when_the_temperature_leaves_the_band() {
+    for out_of_band in [BrewTemp::Below, BrewTemp::Above] {
+        let mut rig = at_brew_temp();
+        rig.inputs.brew_temp = out_of_band;
+        rig.step();
+        assert_eq!(rig.kind(), M::Adjusting, "{out_of_band:?}");
+    }
+}
+
+#[test]
+fn a_flick_in_the_step_the_temperature_leaves_the_band_flushes() {
+    for out_of_band in [BrewTemp::Below, BrewTemp::Above] {
+        let mut rig = at_brew_temp();
+        rig.inputs.brew_temp = out_of_band;
+        rig.inputs.brew_rocker = true;
+        let out = rig.step();
+        assert_eq!(rig.kind(), M::Flushing, "{out_of_band:?}");
+        assert_eq!(out.event, None, "{out_of_band:?}");
+    }
 }
 
 #[test]
@@ -495,68 +548,56 @@ fn steaming_goes_to_hot_water_on_the_brew_rocker() {
 }
 
 #[test]
-fn steam_heat_cools_down_when_the_steam_rocker_goes_off() {
+fn steam_heat_goes_to_adjusting_when_the_steam_rocker_goes_off() {
     let mut rig = steam_heat();
     rig.inputs.steam_rocker = false;
-    rig.inputs.brew_temp = BrewTemp::Above;
     rig.step();
-    assert_eq!(rig.kind(), M::Cooldown);
+    assert_eq!(rig.kind(), M::Adjusting);
 }
 
 #[test]
-fn steaming_cools_down_when_the_steam_rocker_goes_off() {
+fn steaming_goes_to_adjusting_when_the_steam_rocker_goes_off() {
     let mut rig = steaming();
     rig.inputs.steam_rocker = false;
-    rig.inputs.brew_temp = BrewTemp::Above;
     rig.step();
-    assert_eq!(rig.kind(), M::Cooldown);
+    assert_eq!(rig.kind(), M::Adjusting);
 }
 
 #[test]
-fn cooldown_becomes_ready_back_in_the_brew_band() {
-    let mut rig = cooldown();
+fn adjusting_after_steam_reaches_brew_temperature_back_in_the_band() {
+    let mut rig = cooling();
+    rig.step();
+    assert_eq!(rig.kind(), M::Adjusting, "still too hot");
     rig.inputs.brew_temp = BrewTemp::InBand;
     rig.step();
-    assert_eq!(rig.kind(), M::Ready);
+    assert_eq!(rig.kind(), M::AtBrewTemp);
 }
 
 #[test]
-fn cooldown_goes_to_heating_below_the_brew_band() {
-    let mut rig = cooldown();
-    rig.inputs.brew_temp = BrewTemp::Below;
-    rig.step();
-    assert_eq!(rig.kind(), M::Heating);
-}
-
-#[test]
-fn cooldown_goes_to_steam_heat_on_the_steam_rocker() {
-    let mut rig = cooldown();
-    rig.inputs.steam_rocker = true;
-    rig.step();
-    assert_eq!(rig.kind(), M::SteamHeat);
-}
-
-#[test]
-fn a_cooldown_flush_runs_on_the_brew_rocker_and_ends_with_the_l20_sequence() {
-    let mut rig = cooldown();
-    rig.inputs.brew_rocker = true;
-    assert_eq!(rig.step().permit, EVERYTHING);
-    // Steam on during a flush waits for the flush to end.
-    rig.inputs.steam_rocker = true;
-    rig.step();
-    assert_eq!(rig.kind(), M::Cooldown);
-    rig.inputs.brew_rocker = false;
-    let stopped = rig.now;
-    assert_eq!(rig.step().permit, PUMP_STOPPED_SOLENOID_HELD);
-    let release = stopped + ms(SOLENOID_RELEASE_DELAY);
-    assert_eq!(
-        rig.step_at(release - PERIOD_MS).permit,
-        PUMP_STOPPED_SOLENOID_HELD
-    );
-    rig.step_at(release);
-    assert_eq!(rig.sm.state(), State::Cooldown { flush: Flush::Off });
-    rig.step();
-    assert_eq!(rig.kind(), M::SteamHeat);
+fn a_brew_flick_flushes_when_too_cold_or_too_hot_and_ends_with_the_l20_sequence() {
+    for mut rig in [heating(), cooling()] {
+        rig.inputs.brew_rocker = true;
+        let out = rig.step();
+        assert_eq!(rig.kind(), M::Flushing);
+        assert_eq!(out.permit, EVERYTHING);
+        assert_eq!(out.event, None, "a flush is not a shot");
+        // Steam on during a flush waits for the flush to end.
+        rig.inputs.steam_rocker = true;
+        rig.step();
+        assert_eq!(rig.kind(), M::Flushing);
+        rig.inputs.brew_rocker = false;
+        let stopped = rig.now;
+        assert_eq!(rig.step().permit, PUMP_STOPPED_SOLENOID_HELD);
+        let release = stopped + ms(SOLENOID_RELEASE_DELAY);
+        assert_eq!(
+            rig.step_at(release - PERIOD_MS).permit,
+            PUMP_STOPPED_SOLENOID_HELD
+        );
+        assert_eq!(rig.step_at(release).permit, HEAT_ONLY);
+        assert_eq!(rig.kind(), M::Adjusting);
+        rig.step();
+        assert_eq!(rig.kind(), M::SteamHeat);
+    }
 }
 
 #[test]
@@ -583,13 +624,13 @@ fn assert_auto_off(mut rig: Rig) {
 }
 
 #[test]
-fn heating_goes_to_standby_after_l19_idle() {
+fn adjusting_goes_to_standby_after_l19_idle() {
     assert_auto_off(heating());
 }
 
 #[test]
-fn ready_goes_to_standby_after_l19_idle() {
-    assert_auto_off(ready());
+fn at_brew_temp_goes_to_standby_after_l19_idle() {
+    assert_auto_off(at_brew_temp());
 }
 
 #[test]
@@ -600,11 +641,6 @@ fn steam_heat_goes_to_standby_after_l19_idle() {
 #[test]
 fn steaming_goes_to_standby_after_l19_idle() {
     assert_auto_off(steaming());
-}
-
-#[test]
-fn cooldown_goes_to_standby_after_l19_idle() {
-    assert_auto_off(cooldown());
 }
 
 #[test]
@@ -625,7 +661,13 @@ fn a_rocker_edge_restarts_the_idle_time() {
 
 #[test]
 fn a_standby_request_is_accepted_where_auto_off_applies() {
-    for mut rig in [heating(), ready(), steam_heat(), steaming(), cooldown()] {
+    for mut rig in [
+        heating(),
+        at_brew_temp(),
+        steam_heat(),
+        steaming(),
+        cooling(),
+    ] {
         let from = rig.kind();
         rig.inputs.request = Some(Remote::Standby);
         let out = rig.step();
@@ -651,12 +693,12 @@ fn standby_faults() {
     assert_faults(standby());
 }
 #[test]
-fn heating_faults() {
+fn adjusting_faults() {
     assert_faults(heating());
 }
 #[test]
-fn ready_faults() {
-    assert_faults(ready());
+fn at_brew_temp_faults() {
+    assert_faults(at_brew_temp());
 }
 #[test]
 fn hot_water_faults() {
@@ -671,8 +713,8 @@ fn steaming_faults() {
     assert_faults(steaming());
 }
 #[test]
-fn cooldown_faults() {
-    assert_faults(cooldown());
+fn flushing_faults() {
+    assert_faults(flushing());
 }
 
 #[test]
@@ -690,22 +732,28 @@ fn brewing_faults_and_reports_the_shot_ended() {
 #[test]
 fn events_a_state_does_not_accept_leave_it_unchanged() {
     type Event = (&'static str, fn() -> Rig, fn(&mut Inputs));
-    let cases: [Event; 14] = [
+    let cases: [Event; 15] = [
         ("brew edge in SelfTest", self_test, |i| i.brew_rocker = true),
-        ("brew edge in Heating", heating, |i| i.brew_rocker = true),
+        ("rocker held in Flushing", flushing, |i| {
+            i.brew_rocker = true
+        }),
         ("in band in Standby", standby, |i| {
             i.brew_temp = BrewTemp::InBand
         }),
-        ("shot done in Ready", ready, |i| i.shot_done = true),
+        ("shot done in AtBrewTemp", at_brew_temp, |i| {
+            i.shot_done = true
+        }),
         ("steam on in Brewing", brewing, |i| i.steam_rocker = true),
-        ("steam ready in Heating", heating, |i| i.steam_ready = true),
+        ("steam ready in Adjusting", heating, |i| {
+            i.steam_ready = true
+        }),
         ("in band in SteamHeat", steam_heat, |i| {
             i.brew_temp = BrewTemp::InBand
         }),
         ("pressure lost in Steaming", steaming, |i| {
             i.steam_ready = false
         }),
-        ("above band in Cooldown", cooldown, |i| {
+        ("above band in Adjusting", cooling, |i| {
             i.brew_temp = BrewTemp::Above
         }),
         ("brew edge in Fault", fault, |i| i.brew_rocker = true),
@@ -713,6 +761,9 @@ fn events_a_state_does_not_accept_leave_it_unchanged() {
             i.request = Some(Remote::Standby)
         }),
         ("Standby in Brewing", brewing, |i| {
+            i.request = Some(Remote::Standby)
+        }),
+        ("Standby in Flushing", flushing, |i| {
             i.request = Some(Remote::Standby)
         }),
         ("Standby in HotWater", hot_water, |i| {
@@ -748,11 +799,11 @@ fn events_a_state_does_not_accept_leave_it_unchanged() {
 
 #[test]
 fn a_repeated_wake_while_awake_is_accepted_and_changes_nothing() {
-    let mut rig = ready();
+    let mut rig = at_brew_temp();
     rig.inputs.request = Some(Remote::Wake);
     let out = rig.step();
     assert_eq!(out.reply, Some(Outcome::Accepted));
-    assert_eq!(rig.kind(), M::Ready);
+    assert_eq!(rig.kind(), M::AtBrewTemp);
 }
 
 #[test]
@@ -763,7 +814,7 @@ fn a_rocker_already_on_at_power_on_is_not_an_edge() {
     rig.inputs.brew_temp = BrewTemp::InBand;
     rig.step();
     rig.step();
-    assert_eq!(rig.kind(), M::Ready);
+    assert_eq!(rig.kind(), M::AtBrewTemp);
 }
 
 // ---- Status LEDs (D-076 three red status LEDs) ----
@@ -780,10 +831,10 @@ const fn lit(power: bool, brew: bool, steam: bool) -> Leds {
 fn leds_follow_the_stock_lamps() {
     let t = 0;
     assert_eq!(leds(&heating(), t, None), lit(true, false, false));
-    assert_eq!(leds(&ready(), t, None), lit(true, true, false));
+    assert_eq!(leds(&at_brew_temp(), t, None), lit(true, true, false));
     assert_eq!(leds(&steam_heat(), t, None), lit(true, false, false));
     assert_eq!(leds(&steaming(), t, None), lit(true, false, true));
-    assert_eq!(leds(&cooldown(), t, None), lit(true, false, false));
+    assert_eq!(leds(&cooling(), t, None), lit(true, false, false));
     let mut rig = brewing();
     assert_eq!(leds(&rig, t, None), lit(true, true, false));
     rig.inputs.brew_temp = BrewTemp::Below;
@@ -834,7 +885,7 @@ fn a_stuck_ssr_fast_blinks_and_overrides_any_count() {
 
 #[test]
 fn a_fault_shows_from_the_step_it_latches() {
-    let rig = ready();
+    let rig = at_brew_temp();
     let shown = leds(&rig, rig.now, Some(FaultCode::OverPressure));
     assert_eq!(shown, lit(true, true, true));
 }
@@ -845,8 +896,8 @@ fn a_fault_shows_from_the_step_it_latches() {
 const COVERED: &[(M, M, fn())] = &[
     (
         M::SelfTest,
-        M::Heating,
-        self_test_passes_into_heating_on_the_first_sane_readings,
+        M::Adjusting,
+        self_test_passes_into_adjusting_on_the_first_sane_readings,
     ),
     (
         M::SelfTest,
@@ -864,51 +915,84 @@ const COVERED: &[(M, M, fn())] = &[
         standby_wakes_into_self_test_on_a_flick_of_either_rocker,
     ),
     (
-        M::Heating,
-        M::Ready,
-        heating_becomes_ready_when_the_brew_temperature_is_in_band,
+        M::Adjusting,
+        M::AtBrewTemp,
+        adjusting_becomes_at_brew_temp_when_the_brew_temperature_is_in_band,
     ),
     (
-        M::Heating,
+        M::Adjusting,
         M::SteamHeat,
-        heating_goes_to_steam_heat_on_the_steam_rocker,
+        adjusting_goes_to_steam_heat_on_the_steam_rocker,
     ),
     (
-        M::Heating,
+        M::Adjusting,
         M::Standby,
-        heating_goes_to_standby_after_l19_idle,
+        adjusting_goes_to_standby_after_l19_idle,
     ),
     (
-        M::Ready,
+        M::AtBrewTemp,
         M::Brewing,
-        a_brew_rocker_edge_in_ready_starts_a_shot_with_everything_permitted,
+        a_brew_rocker_edge_at_brew_temp_starts_a_shot_with_everything_permitted,
     ),
     (
-        M::Ready,
+        M::AtBrewTemp,
         M::HotWater,
-        both_rockers_on_together_in_ready_is_hot_water_not_a_shot,
+        both_rockers_on_together_at_brew_temp_is_hot_water_not_a_shot,
     ),
     (
-        M::Ready,
+        M::AtBrewTemp,
         M::SteamHeat,
-        ready_goes_to_steam_heat_on_the_steam_rocker,
+        at_brew_temp_goes_to_steam_heat_on_the_steam_rocker,
     ),
-    (M::Ready, M::Standby, ready_goes_to_standby_after_l19_idle),
+    (
+        M::AtBrewTemp,
+        M::Standby,
+        at_brew_temp_goes_to_standby_after_l19_idle,
+    ),
     (
         M::Brewing,
-        M::Ready,
+        M::AtBrewTemp,
         brewing_ends_when_the_brew_rocker_goes_off,
     ),
     (
         M::Brewing,
-        M::Ready,
+        M::AtBrewTemp,
         brewing_ends_when_the_profile_target_is_reached,
     ),
-    (M::Brewing, M::Ready, brewing_ends_at_the_l15_shot_timeout),
+    (
+        M::Brewing,
+        M::AtBrewTemp,
+        brewing_ends_at_the_l15_shot_timeout,
+    ),
     (
         M::HotWater,
-        M::Ready,
-        hot_water_goes_to_ready_without_a_shot_when_the_steam_rocker_goes_off,
+        M::Adjusting,
+        hot_water_goes_to_adjusting_when_the_steam_rocker_goes_off,
+    ),
+    (
+        M::AtBrewTemp,
+        M::Adjusting,
+        at_brew_temp_becomes_adjusting_when_the_temperature_leaves_the_band,
+    ),
+    (
+        M::AtBrewTemp,
+        M::Flushing,
+        a_flick_in_the_step_the_temperature_leaves_the_band_flushes,
+    ),
+    (
+        M::Adjusting,
+        M::Flushing,
+        a_brew_flick_flushes_when_too_cold_or_too_hot_and_ends_with_the_l20_sequence,
+    ),
+    (
+        M::Flushing,
+        M::Adjusting,
+        a_brew_flick_flushes_when_too_cold_or_too_hot_and_ends_with_the_l20_sequence,
+    ),
+    (
+        M::Adjusting,
+        M::AtBrewTemp,
+        adjusting_after_steam_reaches_brew_temperature_back_in_the_band,
     ),
     (
         M::HotWater,
@@ -927,8 +1011,8 @@ const COVERED: &[(M, M, fn())] = &[
     ),
     (
         M::SteamHeat,
-        M::Cooldown,
-        steam_heat_cools_down_when_the_steam_rocker_goes_off,
+        M::Adjusting,
+        steam_heat_goes_to_adjusting_when_the_steam_rocker_goes_off,
     ),
     (
         M::SteamHeat,
@@ -942,8 +1026,8 @@ const COVERED: &[(M, M, fn())] = &[
     ),
     (
         M::Steaming,
-        M::Cooldown,
-        steaming_cools_down_when_the_steam_rocker_goes_off,
+        M::Adjusting,
+        steaming_goes_to_adjusting_when_the_steam_rocker_goes_off,
     ),
     (
         M::Steaming,
@@ -951,33 +1035,13 @@ const COVERED: &[(M, M, fn())] = &[
         steaming_goes_to_standby_after_l19_idle,
     ),
     (
-        M::Cooldown,
-        M::Ready,
-        cooldown_becomes_ready_back_in_the_brew_band,
-    ),
-    (
-        M::Cooldown,
-        M::Heating,
-        cooldown_goes_to_heating_below_the_brew_band,
-    ),
-    (
-        M::Cooldown,
-        M::SteamHeat,
-        cooldown_goes_to_steam_heat_on_the_steam_rocker,
-    ),
-    (
-        M::Cooldown,
-        M::Standby,
-        cooldown_goes_to_standby_after_l19_idle,
-    ),
-    (
         M::Fault,
         M::SelfTest,
         fault_goes_to_self_test_once_the_supervisor_has_cleared_it,
     ),
     (M::Standby, M::Fault, standby_faults),
-    (M::Heating, M::Fault, heating_faults),
-    (M::Ready, M::Fault, ready_faults),
+    (M::Adjusting, M::Fault, adjusting_faults),
+    (M::AtBrewTemp, M::Fault, at_brew_temp_faults),
     (
         M::Brewing,
         M::Fault,
@@ -986,7 +1050,7 @@ const COVERED: &[(M, M, fn())] = &[
     (M::HotWater, M::Fault, hot_water_faults),
     (M::SteamHeat, M::Fault, steam_heat_faults),
     (M::Steaming, M::Fault, steaming_faults),
-    (M::Cooldown, M::Fault, cooldown_faults),
+    (M::Flushing, M::Fault, flushing_faults),
 ];
 
 #[test]
@@ -1014,7 +1078,7 @@ fn a_brew_rocker_left_on_neither_blocks_auto_off_nor_wakes_standby() {
     rig.step();
     rig.inputs.brew_temp = BrewTemp::InBand;
     rig.step();
-    assert_eq!(rig.kind(), M::Ready);
+    assert_eq!(rig.kind(), M::AtBrewTemp);
     rig.step_at(rig.entered() + ms(AUTO_OFF));
     assert_eq!(rig.kind(), M::Standby, "a held rocker is not activity");
     rig.step();

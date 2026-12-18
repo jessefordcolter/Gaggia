@@ -14,22 +14,22 @@ fn seconds(n: u64) -> Millis {
     Millis::from_millis(n * 1_000)
 }
 
-/// Powers on and runs until Ready.
+/// Powers on and runs until brew temperature.
 fn warm(sim: &mut Sim) -> Vec<crate::Record> {
-    sim.run_until(minutes(15), |r| r.state == M::Ready)
-        .expect("a cold machine reaches Ready within 15 min")
+    sim.run_until(minutes(15), |r| r.state == M::AtBrewTemp)
+        .expect("a cold machine reaches brew temperature within 15 min")
 }
 
 #[test]
-fn cold_warm_up_reaches_ready_with_no_fault_and_no_heat_before_self_test_passes() {
+fn cold_warm_up_reaches_brew_temperature_with_no_fault_and_no_heat_before_self_test_passes() {
     let mut sim = Sim::cold(PLACEHOLDER_BOILER);
     let records = warm(&mut sim);
 
     // Invariant 3: the heater stays off until the self-test has passed.
     let first_heating = records
         .iter()
-        .position(|r| r.state == M::Heating)
-        .expect("SelfTest passes into Heating");
+        .position(|r| r.state == M::Adjusting)
+        .expect("SelfTest passes into Adjusting");
     assert!(records[..first_heating].iter().all(|r| !r.command.heater()));
     assert!(records[first_heating..].iter().any(|r| r.command.heater()));
 
@@ -37,7 +37,7 @@ fn cold_warm_up_reaches_ready_with_no_fault_and_no_heat_before_self_test_passes(
     let ready_at = records[records.len() - 1].t.as_millis();
     assert!(
         (60_000..300_000).contains(&ready_at),
-        "Ready at {ready_at} ms"
+        "at brew temperature at {ready_at} ms"
     );
 
     assert!(
@@ -58,7 +58,9 @@ fn cold_warm_up_reaches_ready_with_no_fault_and_no_heat_before_self_test_passes(
 fn single_shot_runs_ends_on_the_rocker_and_releases_the_solenoid_after_l20() {
     let mut sim = Sim::cold(PLACEHOLDER_BOILER);
     warm(&mut sim);
+    // Past the warm-up overshoot, which leaves the band.
     sim.run(seconds(30));
+    warm(&mut sim);
 
     sim.rockers.brew = true;
     let shot = sim.run(seconds(25));
@@ -84,6 +86,6 @@ fn single_shot_runs_ends_on_the_rocker_and_releases_the_solenoid_after_l20() {
         .expect("solenoid released");
     // L-20 (solenoid release delay): held 2 s after the pump stopped, then released.
     assert_eq!(end[released].t - end[0].t, Millis::from_millis(2_000));
-    assert_eq!(end[released].state, M::Ready);
+    assert_eq!(end[released].state, M::AtBrewTemp);
     assert!(end.iter().chain(&shot).all(|r| r.latched.is_empty()));
 }

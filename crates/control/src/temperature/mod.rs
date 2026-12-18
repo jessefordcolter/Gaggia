@@ -27,10 +27,12 @@
 
 use units::{Celsius, CelsiusDelta, Instant, Millis, MlPerSec, Watts};
 
+mod band;
 mod output;
 #[cfg(test)]
 mod tests;
 
+pub use band::{BrewBand, BrewTemp};
 pub use output::TimeProportional;
 
 /// Volumetric heat capacity of water, J/(mL·K): 4.18 J/(g·K) × ≈ 1 g/mL

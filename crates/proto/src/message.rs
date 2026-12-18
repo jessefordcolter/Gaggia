@@ -107,20 +107,20 @@ pub enum MachineState {
     SelfTest,
     /// Electronics awake, heater off.
     Standby,
-    /// Heating to the brew band.
-    Heating,
-    /// At brew temperature.
-    Ready,
+    /// Heating or cooling to the brew band.
+    Adjusting,
+    /// In the brew band: the brew rocker starts a shot.
+    AtBrewTemp,
     /// A shot.
     Brewing,
+    /// Plain water through the group, not a shot.
+    Flushing,
     /// Hot water from the wand.
     HotWater,
     /// Heating to steam pressure.
     SteamHeat,
     /// At steam pressure.
     Steaming,
-    /// Cooling back to the brew band after steam.
-    Cooldown,
     /// A fault is latched.
     Fault,
 }
@@ -365,12 +365,12 @@ mod tests {
         };
         let mut out = [0u8; MAX_WIRE];
         let n = encode(&msg, &mut out).expect("fits");
-        // Body: version 01 · seq 01 · variant 04 (SetBrewSetpoint) ·
-        // 93.0 f32 LE 00 00 BA 42 · CRC 0xC536 LE 36 C5 (D-080 link CRC; computed
-        // independently). COBS blocks: 04|01 01 04, 01, 05|BA 42 36 C5; then 00.
+        // Body: version 02 · seq 01 · variant 04 (SetBrewSetpoint) ·
+        // 93.0 f32 LE 00 00 BA 42 · CRC 0xEAAD LE AD EA (D-080 link CRC; computed
+        // independently). COBS blocks: 04|02 01 04, 01, 05|BA 42 AD EA; then 00.
         assert_eq!(
             &out[..n],
-            &[0x04, 0x01, 0x01, 0x04, 0x01, 0x05, 0xBA, 0x42, 0x36, 0xC5, 0x00]
+            &[0x04, 0x02, 0x01, 0x04, 0x01, 0x05, 0xBA, 0x42, 0xAD, 0xEA, 0x00]
         );
     }
 }
