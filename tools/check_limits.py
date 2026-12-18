@@ -7,7 +7,9 @@ constant that drifted from the roadmap (hard rule 1 in CLAUDE.md).
 
 Fails (exit 1) when:
 - a constant's L-## is not in §5.2;
-- a constant's value (converted to the §5.2 unit) is not in the row.
+- a constant's value (converted to the §5.2 unit) is not in the row;
+- a constant can't be read (written in another form, or split over lines);
+- a constant cites no L-## and doesn't say "Not an `L-##`" in its comment.
 
 Usage: python3 -I tools/check_limits.py [repo-root]   (default: this script's repo)
 Standard library only; run by CI.
@@ -52,28 +54,41 @@ def main():
         code = f.read()
 
     rows = {m.group(1): m.group(2) for m in re.finditer(r"^\| (L-\d\d) \|(.*)$", roadmap, re.M)}
-    errors, checked, limit = [], 0, None
+    errors, checked, limit, exempt = [], 0, None, False
     for line in code.splitlines():
         doc = re.match(r"\s*/// (L-\d\d)\b", line)
         if doc:
             limit = doc.group(1)
             continue
+        if line.strip().startswith("///"):
+            exempt = exempt or "Not an `L-##`" in line
+            continue
         const = re.match(r"pub const (\w+): (\w+) = \w+::(?:new|from_millis)\((.+)\);", line.strip())
         if not const:
-            if not line.strip().startswith("///"):
-                limit = None
+            # Every other mention of a constant is one this script can't check.
+            if re.search(r"\b(const|static)\b", line.split("//")[0]):
+                errors.append(f"can't read this line: {line.strip()}")
+            limit, exempt = None, False
             continue
         name, ty, expr = const.groups()
         if limit is None:
-            continue  # not an L-## constant (e.g. invariant 6's hold time)
+            if not exempt:
+                errors.append(f"{name}: cites no L-## and doesn't say \"Not an `L-##`\"")
+            exempt = False
+            continue
         if limit not in rows:
             errors.append(f"{name}: {limit} is not in §5.2")
             continue
-        value = (code_value(expr), UNIT_OF_TYPE[ty])
+        try:
+            value = (code_value(expr), UNIT_OF_TYPE[ty])
+        except (ValueError, KeyError):
+            errors.append(f"can't read this line: {line.strip()}")
+            limit = None
+            continue
         if not any(abs(value[0] - v) < 1e-9 and value[1] == u for v, u in row_values(rows[limit])):
             errors.append(f"{name} = {value[0]:g} {value[1]}: not in the §5.2 row for {limit}")
         checked += 1
-        limit = None
+        limit, exempt = None, False
 
     print(f"{checked} limit constants checked against §5.2")
     print("\n".join(errors) or "OK")
