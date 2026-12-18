@@ -10,8 +10,12 @@ use units::{Bar, Celsius, CelsiusDelta, Millis, Rpm};
 /// pressure target or limit is at or below this (invariant 2).
 pub const BREW_PRESSURE_CEILING: Bar = Bar::new(10.0);
 
-/// L-02: over-pressure fault threshold (F06): above this…
-pub const OVER_PRESSURE: Bar = Bar::new(10.8);
+/// L-02: over-pressure fault threshold (F06) with the pump running: above this…
+pub const OVER_PRESSURE_PUMP_RUNNING: Bar = Bar::new(10.8);
+/// L-02 (over-pressure fault): …and with the pump stopped, above this. Higher,
+/// so the relief valve (L-03) can release expanding water without a fault
+/// (D-088).
+pub const OVER_PRESSURE_PUMP_STOPPED: Bar = Bar::new(11.6);
 /// L-02 (over-pressure fault): …continuously for this long.
 pub const OVER_PRESSURE_HOLD: Millis = Millis::from_millis(200);
 

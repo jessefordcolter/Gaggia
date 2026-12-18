@@ -39,9 +39,10 @@ use proto::FaultCode;
 use units::{Bar, Celsius, Instant, Rpm};
 
 use crate::limits::{
-    BOILER_TEMPERATURE_CAP, BREW_PRESSURE_CEILING, CLEAR_HOLD, OVER_PRESSURE, OVER_PRESSURE_HOLD,
-    OVER_TEMPERATURE, PLAUSIBLE_BOILER_MIN, PRESSURE_INVALID_HOLD, PUMP_SPEED_CAP,
-    SOLENOID_RELEASE_DELAY, STALL_MIN_COMMAND, STALL_NO_EDGE,
+    BOILER_TEMPERATURE_CAP, BREW_PRESSURE_CEILING, CLEAR_HOLD, OVER_PRESSURE_HOLD,
+    OVER_PRESSURE_PUMP_RUNNING, OVER_PRESSURE_PUMP_STOPPED, OVER_TEMPERATURE, PLAUSIBLE_BOILER_MIN,
+    PRESSURE_INVALID_HOLD, PUMP_SPEED_CAP, SOLENOID_RELEASE_DELAY, STALL_MIN_COMMAND,
+    STALL_NO_EDGE,
 };
 
 mod faults;
@@ -300,7 +301,12 @@ impl Supervisor {
             }
             Some(p) => {
                 self.pressure_invalid_since = None;
-                if p > OVER_PRESSURE {
+                let limit = if self.pump_stopped(now, readings.last_tacho_edge) {
+                    OVER_PRESSURE_PUMP_STOPPED
+                } else {
+                    OVER_PRESSURE_PUMP_RUNNING
+                };
+                if p > limit {
                     let since = *self.over_pressure_since.get_or_insert(now);
                     present.insert(FaultCode::OverPressure);
                     if now - since >= OVER_PRESSURE_HOLD {
@@ -313,6 +319,14 @@ impl Supervisor {
         }
 
         (present, trip)
+    }
+
+    /// Whether the pump is commanded to 0 and has stopped turning: no tacho
+    /// edge for L-14's time, the one silence that means "not turning". If in
+    /// doubt it counts as running, which keeps the lower L-02 threshold.
+    fn pump_stopped(&self, now: Instant, last_tacho_edge: Option<Instant>) -> bool {
+        self.last.pump == PUMP_STOPPED
+            && !matches!(last_tacho_edge, Some(edge) if now - edge < STALL_NO_EDGE)
     }
 
     /// Latches one fault. Every new fault needs a fresh rocker press to

@@ -351,6 +351,66 @@ fn a_dip_to_10_8_bar_restarts_the_over_pressure_window() {
     }
 }
 
+/// Pump commanded to 0, last tacho edge at t = 0, boiler pressure `bar`.
+fn pump_off_at(bar: f32) -> impl Fn(Instant) -> Inputs {
+    move |now| {
+        let mut i = brewing(now);
+        i.demand.pump = Rpm::new(0.0);
+        i.readings.last_tacho_edge = Some(at(0));
+        i.readings.pressure = Some(Bar::new(bar));
+        i
+    }
+}
+
+#[test]
+fn the_relief_valve_may_open_with_the_pump_stopped() {
+    // Stopped: no edge since t = 0, so from 1 s (L-14's time) on.
+    let mut sup = Supervisor::new();
+    run(&mut sup, 1_000, 60_000, pump_off_at(11.5));
+    assert!(sup.latched().is_empty());
+}
+
+#[test]
+fn over_pressure_with_the_pump_stopped_latches_after_its_hold_time() {
+    let mut sup = Supervisor::new();
+    for (ms, step) in run(&mut sup, 1_000, 1_200, pump_off_at(11.75)) {
+        if ms < 1_200 {
+            assert!(step.newly_latched.is_empty(), "latched early at {ms} ms");
+        } else {
+            assert_eq!(step.newly_latched, FaultSet::of(FaultCode::OverPressure));
+            assert_safe(step);
+        }
+    }
+}
+
+#[test]
+fn a_pump_still_turning_after_a_stop_command_counts_as_running() {
+    let mut sup = Supervisor::new();
+    let coasting = |now| {
+        let mut i = pump_off_at(10.875)(now);
+        i.readings.last_tacho_edge = Some(now);
+        i
+    };
+    run(&mut sup, 0, 190, coasting);
+    assert!(sup.latched().is_empty());
+    run(&mut sup, 200, 200, coasting);
+    assert!(sup.latched().contains(FaultCode::OverPressure));
+}
+
+#[test]
+fn a_pump_commanded_on_counts_as_running_without_tacho_edges() {
+    let mut sup = Supervisor::new();
+    let no_tacho = |now| {
+        let mut i = brewing(now);
+        i.readings.last_tacho_edge = None;
+        i.readings.pressure = Some(Bar::new(10.875));
+        i
+    };
+    // The command of the first step is what counts as running from the second.
+    run(&mut sup, 0, 210, no_tacho);
+    assert_eq!(sup.latched(), FaultSet::of(FaultCode::OverPressure));
+}
+
 #[test]
 fn an_unreadable_sample_does_not_restart_the_over_pressure_window() {
     let mut sup = Supervisor::new();
