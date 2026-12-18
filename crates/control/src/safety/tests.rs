@@ -219,6 +219,28 @@ fn leftover_element_heat_after_switch_off_is_not_a_stuck_ssr() {
 }
 
 #[test]
+fn an_ssr_that_sticks_at_any_moment_is_caught_after_the_same_rise() {
+    // Steady, then 1 °C/s from a different moment each time: always caught
+    // once the rise passes 10 °C, however long the heater has been off.
+    for stuck_at in [0, 7_300, 15_000, 19_990, 33_000] {
+        let mut sup = Supervisor::new();
+        let sticks = |now: Instant| {
+            let rising = now.as_millis().saturating_sub(stuck_at) as f32 / 1_000.0;
+            let mut i = heater_off_rising(0.0)(now);
+            i.readings.boiler = Some(Celsius::new(93.0 + rising));
+            i
+        };
+        run(&mut sup, 0, stuck_at + 9_990, sticks);
+        assert!(sup.latched().is_empty(), "early, stuck at {stuck_at} ms");
+        run(&mut sup, stuck_at + 10_000, stuck_at + 10_100, sticks);
+        assert!(
+            sup.latched().contains(FaultCode::StuckSsr),
+            "late, stuck at {stuck_at} ms"
+        );
+    }
+}
+
+#[test]
 fn a_rise_slower_than_l11_does_not_latch() {
     let mut sup = Supervisor::new();
     // 8 °C in every 20 s window.

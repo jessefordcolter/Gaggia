@@ -41,14 +41,16 @@ use units::{Bar, Celsius, Instant, Rpm};
 use crate::limits::{
     BOILER_TEMPERATURE_CAP, BREW_PRESSURE_CEILING, CLEAR_HOLD, OVER_PRESSURE, OVER_PRESSURE_HOLD,
     OVER_TEMPERATURE, PLAUSIBLE_BOILER_MIN, PRESSURE_INVALID_HOLD, PUMP_SPEED_CAP,
-    SOLENOID_RELEASE_DELAY, STALL_MIN_COMMAND, STALL_NO_EDGE, STUCK_SSR_RISE, STUCK_SSR_WINDOW,
+    SOLENOID_RELEASE_DELAY, STALL_MIN_COMMAND, STALL_NO_EDGE,
 };
 
 mod faults;
+mod stuck_ssr;
 #[cfg(test)]
 mod tests;
 
 pub use faults::FaultSet;
+use stuck_ssr::HeaterOffRise;
 
 const PUMP_STOPPED: Rpm = Rpm::new(0.0);
 
@@ -167,13 +169,8 @@ pub struct Supervisor {
     pressure_invalid_since: Option<Instant>,
     /// Since when the pump has been commanded at or above the L-14 (pump stall) speed.
     pump_on_since: Option<Instant>,
-    /// L-11 (stuck SSR): when the current heater-off window started, and the
-    /// boiler reading then. `None` while the heater is on or the reading
-    /// is invalid or implausible.
-    heater_off_from: Option<(Instant, Celsius)>,
-    /// The latest L-11 (stuck SSR) verdict, held until a window ends without
-    /// a rise, so the fault can't be cleared while the SSR is still stuck.
-    ssr_stuck: bool,
+    /// The boiler readings since the heater went off (L-11 stuck SSR).
+    heater_off_rise: HeaterOffRise,
     /// When the solenoid releases after a fault (L-20 solenoid release delay).
     solenoid_release_at: Option<Instant>,
     /// The brew rocker has been off since the latest fault latched.
@@ -198,8 +195,7 @@ impl Supervisor {
             over_pressure_since: None,
             pressure_invalid_since: None,
             pump_on_since: None,
-            heater_off_from: None,
-            ssr_stuck: false,
+            heater_off_rise: HeaterOffRise::new(),
             solenoid_release_at: None,
             clear_armed: false,
             clear_held_since: None,
@@ -270,8 +266,12 @@ impl Supervisor {
         }
 
         // L-11 (stuck SSR): in every state, whenever the heater is off.
-        if self.ssr_stuck(now, boiler) {
-            both(FaultCode::StuckSsr);
+        if self.last.heater {
+            self.heater_off_rise.reset();
+        } else if let Some(t) = boiler.filter(|t| *t >= PLAUSIBLE_BOILER_MIN) {
+            if self.heater_off_rise.step(now, t) {
+                both(FaultCode::StuckSsr);
+            }
         }
 
         // L-14 (pump stall): commanded ≥ 300 rpm with no tacho edge for 1 s. The window
@@ -313,31 +313,6 @@ impl Supervisor {
         }
 
         (present, trip)
-    }
-
-    /// L-11 (stuck SSR): whether the boiler heats with the heater commanded off.
-    ///
-    /// The rise is measured from the start of a window of L-11's length. A
-    /// new window starts when the old one ends, when the reading falls below
-    /// its start, and after a detection.
-    fn ssr_stuck(&mut self, now: Instant, boiler: Option<Celsius>) -> bool {
-        let Some(t) = boiler.filter(|t| *t >= PLAUSIBLE_BOILER_MIN) else {
-            self.heater_off_from = None;
-            return self.ssr_stuck;
-        };
-        if self.last.heater {
-            self.heater_off_from = None;
-            self.ssr_stuck = false;
-            return false;
-        }
-        let (since, start) = *self.heater_off_from.get_or_insert((now, t));
-        let in_window = now - since <= STUCK_SSR_WINDOW;
-        let rose = in_window && t - start > STUCK_SSR_RISE;
-        if rose || !in_window || t < start {
-            self.heater_off_from = Some((now, t));
-            self.ssr_stuck = rose;
-        }
-        self.ssr_stuck
     }
 
     /// Latches one fault. Every new fault needs a fresh rocker press to
