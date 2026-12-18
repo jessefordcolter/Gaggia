@@ -31,5 +31,5 @@ cortex-m = { version = "0.7", features = [
 cortex-m-rt = "0.7"
 log = "0.4"
 panic-reset = "0.1"
-heapless = "0.8"
+heapless = "0.9.4"
 static_cell = "2"
