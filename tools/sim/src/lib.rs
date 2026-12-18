@@ -1,6 +1,6 @@
 //! Closed-loop simulation (P1.11 sim scenarios): the real state machine and safety
-//! supervisor from `crates/control` running the boiler model from
-//! and hydraulics from `crates/model`, one 10 ms control step at a time.
+//! supervisor from `crates/control` running the boiler and hydraulic models
+//! from `crates/model`, one 10 ms control step at a time.
 //!
 //! Each step does what the firmware runner will do (P2.3 machine firmware runner):
 //!
@@ -9,14 +9,15 @@
 //!   controllers ─────────────────── demand ─┼→ supervisor → command → model
 //! ```
 //!
-//! The controllers are the real temperature controller (P1.5) and pressure /
-//! flow controller (P1.6), with provisional gains ([`tuning`]).
+//! The controllers are the real temperature controller (P1.5), profile engine
+//! (P1.7) and pressure / flow controller (P1.6), with provisional gains
+//! ([`tuning`]).
 //!
 //! # Stand-ins
 //!
-//! The profile engine (P1.7) doesn't exist yet, so every shot and flush asks
-//! for a flat 9 bar ([`standin`]). The estimators (P1.9) don't either, so the
-//! temperature controller gets the plant's own flow.
+//! The estimators (P1.9) don't exist yet, so the temperature controller gets
+//! the plant's own flow. Every plant value is a placeholder ([`standin`]).
+//! There is no scale.
 //!
 //! # Results
 //!
@@ -28,12 +29,14 @@
 #![warn(missing_docs)]
 
 use control::machine::{Inputs, Machine};
+use control::pour::{self, Pour};
+use control::profile::{self, Profile};
 use control::safety::{Command, Demand, FaultSet, Readings};
 use control::temperature::{self, BrewBand, PuckOffset};
-use control::water::{self, Ceilings};
+use control::water;
 use model::boiler::{self, Boiler};
 use model::hydraulics::{self, Hydraulics, Puck};
-use proto::MachineState;
+use proto::{Event, MachineState, ShotRecord};
 use units::{
     Bar, Celsius, CelsiusDelta, Instant, JoulesPerKelvin, Millis, Rpm, Watts, WattsPerKelvin,
 };
@@ -101,6 +104,10 @@ pub struct Record {
     pub puck: Celsius,
     /// The boiler-side pressure reading the step used.
     pub pressure: Bar,
+    /// What the state machine reported.
+    pub event: Option<Event>,
+    /// The record of the shot that ended in this step.
+    pub shot: Option<ShotRecord>,
 }
 
 /// The rockers, set by the scenario.
@@ -119,8 +126,7 @@ pub struct Sim {
     band: BrewBand,
     heater: temperature::Controller,
     heater_params: temperature::Params,
-    /// `None` while no water is asked for; new for each shot or flush.
-    water: Option<water::Controller>,
+    pour: Pour,
     water_params: water::Params,
     boiler: Boiler,
     boiler_params: boiler::Params,
@@ -130,8 +136,10 @@ pub struct Sim {
     command: Command,
     /// Set by the scenario.
     pub rockers: Rockers,
-    /// What every shot and flush asks for. Set by the scenario.
-    pub ceilings: Ceilings,
+    /// The selected profile. Set by the scenario.
+    pub profile: Profile,
+    /// Brew setpoint at the puck. Set by the scenario.
+    pub setpoint: Celsius,
 }
 
 impl Sim {
@@ -148,7 +156,7 @@ impl Sim {
                 heater_power: HEATER_POWER,
                 puck_offset: PLACEHOLDER_PUCK_OFFSET,
             },
-            water: None,
+            pour: Pour::new(),
             water_params: tuning::water_params(&hydraulics),
             boiler: Boiler::at(ROOM),
             boiler_params: boiler,
@@ -156,7 +164,8 @@ impl Sim {
             hydraulic_params: hydraulics,
             command: Command::SAFE,
             rockers: Rockers::default(),
-            ceilings: standin::FLAT_9_BAR,
+            profile: profile::DEFAULT,
+            setpoint: SETPOINT,
         }
     }
 
@@ -176,14 +185,25 @@ impl Sim {
             self.now,
             &self.heater_params,
             &temperature::Inputs {
-                setpoint: SETPOINT,
+                setpoint: self.setpoint,
                 boiler_tc: Some(boiler_tc),
                 // The plant's own flow, until P1.9 (estimators) estimates it.
                 flow: self.hydraulics.inflow(),
                 inlet: ROOM,
             },
         );
-        let pump = self.pump_demand(pressure, speed);
+        let pour = self.pour.step(
+            self.now,
+            &self.water_params,
+            &pour::Inputs {
+                state: self.machine.state(),
+                profile: &self.profile,
+                setpoint: self.setpoint,
+                pressure: Some(pressure),
+                speed: Some(speed),
+                weight: None,
+            },
+        );
 
         let step = self.machine.step(
             self.now,
@@ -199,20 +219,20 @@ impl Sim {
                 steam_rocker: self.rockers.steam,
                 demand: Demand {
                     heater,
-                    pump,
-                    pressure_limit: self.ceilings.clamped_pressure(),
+                    pump: pour.pump,
+                    pressure_limit: pour.pressure_limit,
                     solenoid: true,
                 },
                 reported: FaultSet::EMPTY,
                 brew_temp: self.band.step(
                     self.now,
-                    offset.boiler_target(SETPOINT),
+                    offset.boiler_target(self.setpoint),
                     Some(boiler_tc),
                 ),
                 steam_ready: false,
                 trapped_water: false,
-                shot_done: false,
-                no_puck: false,
+                shot_done: pour.shot_done,
+                no_puck: pour.no_puck,
                 request: None,
             },
         );
@@ -252,31 +272,15 @@ impl Sim {
             boiler_tc,
             puck: offset.puck(self.boiler.boiler()),
             pressure,
+            event: step.event,
+            shot: if step.event == Some(Event::ShotEnded) {
+                self.pour.record()
+            } else {
+                None
+            },
         };
         self.now = self.now + PERIOD;
         record
-    }
-
-    /// The pump speed the pressure / flow controller asks for: 0 outside the
-    /// states that move water.
-    fn pump_demand(&mut self, pressure: Bar, speed: Rpm) -> Rpm {
-        let moves_water = matches!(
-            self.machine.state(),
-            MachineState::Brewing | MachineState::Flushing | MachineState::HotWater
-        );
-        if !moves_water {
-            self.water = None;
-            return Rpm::new(0.0);
-        }
-        self.water.get_or_insert_with(water::Controller::new).step(
-            self.now,
-            &self.water_params,
-            &water::Inputs {
-                ceilings: self.ceilings,
-                pressure: Some(pressure),
-                speed: Some(speed),
-            },
-        )
     }
 
     /// Steps for `duration`, returning every record.

@@ -2,14 +2,15 @@
 //! plant parameters are placeholders: they show what the controllers do with
 //! a plausible machine, not with this one.
 
-use proto::MachineState;
+use proto::{MachineState, ProfileId};
 use units::{Bar, BarDelta, CelsiusDelta, Millilitres, Millis, MlPerSec};
 
+use control::profile::{Exit, Phase, Profile, MAX_PHASES};
 use control::water::Ceilings;
 use model::hydraulics::Puck;
 
 use crate::standin::{PLACEHOLDER_HYDRAULICS, PLACEHOLDER_PUCK};
-use crate::{Record, Sim, PLACEHOLDER_BOILER, SETPOINT};
+use crate::{Record, Sim, PLACEHOLDER_BOILER, ROOM, SETPOINT};
 
 /// Long enough after power-on for the warm-up overshoot to pass and the
 /// boiler to settle.
@@ -18,11 +19,25 @@ const SOAK: Millis = Millis::from_millis(10 * 60_000);
 /// Shot length in the go/no-go.
 const SHOT: Millis = Millis::from_millis(30_000);
 
-/// The pressure step asks for this, with the most flow the brewing envelope
+/// The brew pressure of both built-in profiles.
+pub const TARGET: Bar = Bar::new(9.0);
+
+/// The pressure step: 9 bar at once, with the most flow the brewing envelope
 /// allows (8 mL/s, the D-082 pre-infusion fill).
-const STEP: Ceilings = Ceilings {
-    pressure: Bar::new(9.0),
-    flow: MlPerSec::new(8.0),
+const STEP: Profile = {
+    let mut phases = [None; MAX_PHASES];
+    phases[0] = Some(Phase {
+        ceilings: Ceilings {
+            pressure: TARGET,
+            flow: MlPerSec::new(8.0),
+        },
+        ramp: Millis::from_millis(0),
+        exit: Exit::NEVER,
+    });
+    Profile {
+        id: ProfileId(u8::MAX),
+        phases,
+    }
 };
 
 /// Pressure counts as reached within this, the go/no-go's steady tolerance…
@@ -57,13 +72,14 @@ pub struct Pressure {
     pub steady: Swing<BarDelta>,
 }
 
-/// Warms a cold machine up, lets it settle, then pulls one shot. Returns the
+/// Warms a cold machine up, lets it settle, then pulls one shot with `profile`. Returns the
 /// records of the warm-up and of the shot.
 ///
 /// # Panics
 /// If the machine isn't ready for a shot after the soak.
-pub fn warm_up_and_shot() -> (Vec<Record>, Vec<Record>) {
+pub fn warm_up_and_shot(profile: Profile) -> (Vec<Record>, Vec<Record>) {
     let mut sim = Sim::cold(PLACEHOLDER_BOILER, PLACEHOLDER_HYDRAULICS);
+    sim.profile = profile;
     let warm_up = sim.run(SOAK);
     sim.set_puck(Some(PLACEHOLDER_PUCK));
     sim.rockers.brew = true;
@@ -78,16 +94,22 @@ pub fn warm_up_and_shot() -> (Vec<Record>, Vec<Record>) {
 
 /// A 0 → 9 bar step into an already soaked puck, the hardest start: nothing
 /// to fill, so the pressure rises as fast as the pump can make it. Done cold,
-/// as a flush, because a warm sealed boiler doesn't start at 0 bar (D-088).
+/// with the setpoint at room temperature so the machine is ready, because a
+/// warm sealed boiler doesn't start at 0 bar (D-088).
+///
+/// # Panics
+/// If the cold machine doesn't start a shot.
 pub fn pressure_step() -> Vec<Record> {
     let mut sim = Sim::cold(PLACEHOLDER_BOILER, PLACEHOLDER_HYDRAULICS);
-    sim.ceilings = STEP;
+    sim.profile = STEP;
+    sim.setpoint = ROOM;
     sim.set_puck(Some(Puck {
         fill: Millilitres::new(0.0),
         ..PLACEHOLDER_PUCK
     }));
-    // The self-test passes in the first step; a flick only counts after it.
-    sim.step();
+    // Self-test, then in band: a flick starts a shot only after both.
+    sim.run_until(SHOT, |r| r.state == MachineState::AtBrewTemp)
+        .expect("in band at room temperature");
     sim.rockers.brew = true;
     sim.run(SHOT)
 }

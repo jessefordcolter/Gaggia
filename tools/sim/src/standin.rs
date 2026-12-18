@@ -1,16 +1,8 @@
-//! Stand-ins for what doesn't exist yet or hasn't been measured (see the
-//! crate docs): the profile engine (P1.7) and every hydraulic value.
+//! Stand-ins for what hasn't been measured (see the crate docs): every
+//! hydraulic value.
 
-use control::water::Ceilings;
 use model::hydraulics::{Params, Puck};
-use units::{Bar, BarDelta, Millilitres, Millis, MlPerSec};
-
-/// Flat 9 bar, filling at 3 mL/s: the top flow of the brewing envelope
-/// (D-082 pump speed cap). Replaced by P1.7 (profile engine).
-pub const FLAT_9_BAR: Ceilings = Ceilings {
-    pressure: Bar::new(9.0),
-    flow: MlPerSec::new(3.0),
-};
+use units::{Bar, BarDelta, Millilitres, Millis};
 
 /// Hydraulic parameters **for exercising the chain only**. The comment on
 /// each says what is known; the rest is a guess that P4 replaces.
