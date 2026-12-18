@@ -28,14 +28,14 @@ impl TimeProportional {
         Self { window: None }
     }
 
-    /// Whether the heater should be on at `now`. `duty` (0 to 1) is taken
-    /// only when a window starts, so each window's on-time is one block at
-    /// its start, and a duty change waits for the next window.
-    pub fn heater_on(&mut self, now: Instant, duty: f32) -> bool {
+    /// Whether the heater should be on at `now`. `duty` (0 to 1) is asked
+    /// for only when a window starts, so each window's on-time is one block
+    /// at its start, and a duty change waits for the next window.
+    pub fn heater_on(&mut self, now: Instant, duty: impl FnOnce() -> f32) -> bool {
         let (start, on) = match self.window {
             Some((start, on)) if now - start < WINDOW => (start, on),
             _ => {
-                let window = (now, half_cycles(duty));
+                let window = (now, half_cycles(duty()));
                 self.window = Some(window);
                 window
             }

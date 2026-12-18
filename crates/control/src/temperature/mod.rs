@@ -149,10 +149,41 @@ impl Pid {
     }
 }
 
+/// The temperature controller: the PID runs once per output window, so it
+/// never works out a duty that nothing uses, and its derivative sees a whole
+/// second of change instead of one sensor step.
+#[derive(Debug, Clone, Default)]
+pub struct Controller {
+    pid: Pid,
+    output: TimeProportional,
+}
+
+impl Controller {
+    /// No history; the first step starts a window.
+    pub const fn new() -> Self {
+        Self {
+            pid: Pid::new(),
+            output: TimeProportional::new(),
+        }
+    }
+
+    /// Whether to ask for the heater at `now`. Call it every control step.
+    pub fn step(&mut self, now: Instant, p: &Params, inputs: &Inputs) -> bool {
+        let Self { pid, output } = self;
+        output.heater_on(now, || pid.step(now, p, inputs))
+    }
+}
+
 /// Duty that supplies the heat the flowing water takes to reach the
-/// target: flow × c_water × (target − inlet) ÷ heater power. Zero with no
-/// flow, so it acts only during a shot or a flush, scaled by its flow.
+/// target: flow × c_water × (target − inlet) ÷ heater power. It acts whenever
+/// water flows (shot, flush, hot water), scaled by the flow. Zero with no
+/// flow, and when the result is not a usable duty (an invalid flow).
 fn feed_forward(p: &Params, inputs: &Inputs, target: Celsius) -> f32 {
     let watts = inputs.flow.get() * WATER_HEAT_PER_ML_K * (target - inputs.inlet).get();
-    watts / p.heater_power.get()
+    let duty = watts / p.heater_power.get();
+    if duty.is_finite() {
+        duty.max(0.0)
+    } else {
+        0.0
+    }
 }

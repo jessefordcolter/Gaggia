@@ -120,12 +120,46 @@ fn an_invalid_reading_asks_for_no_heat_and_keeps_the_history() {
     assert_eq!(pid.step(at(2_000), &p, &reading(94.0)), 0.25);
 }
 
+#[test]
+fn an_invalid_flow_counts_as_no_flow() {
+    // 1 °C below target at kp = 0.25: the duty the PID gives on its own.
+    let p = params(0.25, 0.0, 0.0);
+    for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -1.0] {
+        let mut pid = Pid::new();
+        let mut inputs = reading(94.0);
+        inputs.flow = MlPerSec::new(bad);
+        assert_eq!(pid.step(at(0), &p, &inputs), 0.25, "{bad}");
+    }
+}
+
+// ---- The controller: PID and output together ----
+
+#[test]
+fn the_pid_runs_once_per_window() {
+    // Derivative only, 1 °C/s: fed every 10 ms with a reading that steps
+    // once at 500 ms, a per-step PID would see −0.25 °C in 10 ms and ask for
+    // 100 %. Once per window it sees −0.25 °C in 1 s.
+    let p = params(0.0, 0.0, 2.0);
+    let mut controller = Controller::new();
+    let boiler = |ms| if ms < 500 { 95.0 } else { 94.75 };
+    let mut on = |from: u64| {
+        (from..from + 1_000)
+            .step_by(10)
+            .filter(|&ms| controller.step(at(ms), &p, &reading(boiler(ms))))
+            .count()
+    };
+    assert_eq!(on(0), 0, "steady at the start of the first window");
+    // 2 × 0.25 °C/s = 50 %.
+    assert_eq!(on(1_000), 50);
+    assert_eq!(on(2_000), 0, "steady again");
+}
+
 // ---- Time-proportional output ----
 
 /// Milliseconds on in the window starting at `start`, stepping every 1 ms.
 fn on_ms(out: &mut TimeProportional, start: u64, duty: f32) -> u64 {
     (start..start + output::WINDOW.as_millis())
-        .filter(|&ms| out.heater_on(at(ms), duty))
+        .filter(|&ms| out.heater_on(at(ms), || duty))
         .count() as u64
 }
 
@@ -133,8 +167,8 @@ fn on_ms(out: &mut TimeProportional, start: u64, duty: f32) -> u64 {
 fn half_duty_is_on_for_the_first_half_of_each_window() {
     let mut out = TimeProportional::new();
     assert_eq!(on_ms(&mut out, 0, 0.5), 500);
-    assert!(out.heater_on(at(1_000), 0.5));
-    assert!(!out.heater_on(at(1_500), 0.5));
+    assert!(out.heater_on(at(1_000), || 0.5));
+    assert!(!out.heater_on(at(1_500), || 0.5));
 }
 
 #[test]
@@ -158,10 +192,10 @@ fn duty_is_quantized_to_whole_mains_half_cycles() {
 #[test]
 fn a_duty_change_waits_for_the_next_window() {
     let mut out = TimeProportional::new();
-    assert!(!out.heater_on(at(0), 0.0));
-    assert!(!out.heater_on(at(500), 1.0), "still the 0 % window");
+    assert!(!out.heater_on(at(0), || 0.0));
+    assert!(!out.heater_on(at(500), || 1.0), "still the 0 % window");
     assert!(
-        out.heater_on(at(1_000), 1.0),
+        out.heater_on(at(1_000), || 1.0),
         "new window takes the new duty"
     );
 }
