@@ -7,14 +7,14 @@
 //!
 //! # How it is used
 //!
-//! Every control step ends with [`Supervisor::step`]. It takes what the
-//! controllers want ([`Demand`]), what the state allows ([`Permit`]), the
-//! sensor readings and the brew rocker, and returns the [`Command`] the
-//! firmware applies to the actuators.
+//! [`crate::machine::Machine`] ends every control step with `Supervisor::step`.
+//! It takes what the controllers want ([`Demand`]), what the state allows
+//! (`Permit`), the sensor readings and the brew rocker, and returns the
+//! [`Command`] the firmware applies to the actuators.
 //!
 //! # Why nothing can get around it
 //!
-//! - [`Command`]'s fields are private, so only [`Supervisor::step`] can
+//! - [`Command`]'s fields are private, so only `Supervisor::step` can
 //!   build one. Code elsewhere, and any request from the ESP32-C3 (invariant
 //!   5), can only change the demand, never the command:
 //!
@@ -58,7 +58,7 @@ const PUMP_STOPPED: Rpm = Rpm::new(0.0);
 /// What the current state allows (§3.6 table). The state machine (P1.4)
 /// supplies it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Permit {
+pub(crate) struct Permit {
     /// The state allows the heater on.
     pub heat: bool,
     /// The state allows the pump to run.
@@ -97,7 +97,7 @@ pub struct Readings {
 
 /// Everything the supervisor reads in one step.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Inputs {
+pub(crate) struct Inputs {
     /// Sensor readings.
     pub readings: Readings,
     /// What the state allows.
@@ -111,7 +111,7 @@ pub struct Inputs {
     pub reported: FaultSet,
 }
 
-/// What the firmware applies to the actuators. Only [`Supervisor::step`]
+/// What the firmware applies to the actuators. Only `Supervisor::step`
 /// builds one.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Command {
@@ -147,7 +147,7 @@ impl Command {
 
 /// The result of one step.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Step {
+pub(crate) struct Step {
     /// Apply to the actuators.
     pub command: Command,
     /// Faults that latched in this step (for events and the log).
@@ -157,7 +157,7 @@ pub struct Step {
 /// The safety supervisor. One per machine; call [`Supervisor::step`] at the
 /// end of every control step.
 #[derive(Debug, Clone)]
-pub struct Supervisor {
+pub(crate) struct Supervisor {
     /// Faults latched and not yet cleared.
     latched: FaultSet,
     /// The first fault latched since the last clear (shown on the LEDs).
@@ -178,12 +178,6 @@ pub struct Supervisor {
     clear_armed: bool,
     /// Since when the rocker has been on, armed, with no condition present.
     clear_held_since: Option<Instant>,
-}
-
-impl Default for Supervisor {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 impl Supervisor {

@@ -1,21 +1,11 @@
 //! Machine state machine (P1.4): `ROADMAP.md` §3.6 as refined by D-086 (state machine refinements)
 //! and D-089 (flushing).
 //!
-//! # How it is used
-//!
-//! Each control step, before the supervisor:
-//!
-//! 1. `let out = machine.step(now, &inputs)`, with `inputs.faulted` taken
-//!    from the supervisor's latched set after the previous step;
-//! 2. the supervisor's step gets `out.permit` and `out.reported`.
-//!
-//! The state machine only says what the state *allows* ([`Permit`]). The
-//! supervisor stays the only builder of an actuator command (D-007 Blackpill is the sole control and safety authority), so a
-//! wrong state here can never get past invariants 1–6.
-//!
-//! The state machine sees a fault one step after the supervisor latched it.
-//! That costs nothing: the supervisor cuts the outputs in the step the fault
-//! latches, whatever the permit says.
+//! [`crate::machine::Machine`] runs it each control step, right before the
+//! supervisor. It only says what the state *allows* (its permit). The
+//! supervisor stays the only builder of an actuator command (D-007 Blackpill
+//! is the sole control and safety authority), so a wrong state here can never
+//! get past invariants 1–6.
 //!
 //! # Rockers
 //!
@@ -51,7 +41,7 @@ pub enum Remote {
 
 /// Everything the state machine reads in one step.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Inputs {
+pub(crate) struct Inputs {
     /// Brew rocker on (debounced, P2.2 drivers with mock tests).
     pub brew_rocker: bool,
     /// Steam rocker on (debounced, P2.2 drivers with mock tests).
@@ -80,7 +70,7 @@ pub struct Inputs {
 
 /// The result of one step.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Output {
+pub(crate) struct Output {
     /// What the state allows; goes to the supervisor.
     pub permit: Permit,
     /// Faults found by the self-test this step; go to the supervisor's
@@ -96,7 +86,7 @@ pub struct Output {
 /// stop → L-20 (solenoid release delay) → solenoid release (D-038 shot end
 /// sequence).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Water {
+pub(crate) enum Water {
     /// Pump and solenoid allowed.
     Running,
     /// The pump stopped at this time; the solenoid is held until L-20 (solenoid release delay).
@@ -113,7 +103,7 @@ impl Water {
 /// A state (§3.6) and the data only it needs. Permits per state:
 /// [`State::permit`].
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum State {
+pub(crate) enum State {
     /// Checks before heating, heater off (D-086, state machine refinements).
     SelfTest,
     /// Electronics awake, heater off (D-041, Standby / Active modes).
@@ -222,7 +212,7 @@ impl State {
 /// Every transition the state machine may take: §3.6 with D-086 (state machine refinements). The tests
 /// check that each one has a test, and the state machine checks (in debug
 /// builds) that it never takes one that is not listed.
-pub const TRANSITIONS: &[(MachineState, MachineState)] = {
+pub(crate) const TRANSITIONS: &[(MachineState, MachineState)] = {
     use MachineState::*;
     &[
         (SelfTest, Adjusting),
@@ -265,7 +255,7 @@ pub const TRANSITIONS: &[(MachineState, MachineState)] = {
 
 /// The machine state machine. One per machine.
 #[derive(Debug, Clone)]
-pub struct StateMachine {
+pub(crate) struct StateMachine {
     state: State,
     /// When the current state was entered.
     entered: Instant,
@@ -289,11 +279,6 @@ impl StateMachine {
     /// The current state.
     pub const fn state(&self) -> State {
         self.state
-    }
-
-    /// When the current state was entered.
-    pub const fn entered(&self) -> Instant {
-        self.entered
     }
 
     /// One step. `now` must not go backwards; if it does, time windows stop

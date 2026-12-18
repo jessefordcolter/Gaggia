@@ -7,6 +7,8 @@
 //! - [`limits`]: the §5.2 limits this crate enforces, each citing its `L-##`.
 //! - [`safety`]: the safety supervisor (P1.3): fault latching and the output
 //!   gate that enforces invariants 1–6 (§5.1).
+//! - [`machine`]: one control step of the state machine and the supervisor
+//!   together; what the firmware and the simulator call.
 //! - [`state`]: the machine state machine (P1.4, §3.6, D-086 state machine refinements): supplies the
 //!   supervisor's permits, stops water (L-15 water timeout), auto-off (L-19), the status
 //!   LEDs (D-076 three red status LEDs) and the self-test (F09 self-test failure).
@@ -18,6 +20,7 @@
 #![warn(missing_docs)]
 
 pub mod limits;
+pub mod machine;
 pub mod safety;
 pub mod state;
 pub mod steam;

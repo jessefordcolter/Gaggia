@@ -18,14 +18,13 @@
 //! fixed brewing pressure. Scenarios therefore check the state flow and the
 //! safety chain, not control quality: the go/no-go targets (warm-up
 //! overshoot, puck stability, pressure tracking) join when the real
-//! controllers replace the stand-ins. Each stand-in is listed in
-//! `docs/machine/decisions-queue.md` (S-entries).
+//! controllers replace the stand-ins.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
-use control::safety::{self, Command, FaultSet, Readings, Supervisor};
-use control::state::{self, StateMachine};
+use control::machine::{Inputs, Machine};
+use control::safety::{Command, FaultSet, Readings};
 use control::temperature::BrewBand;
 use model::boiler::{Boiler, Drive, Params};
 use proto::MachineState;
@@ -82,8 +81,7 @@ pub struct Rockers {
 /// One simulated machine.
 pub struct Sim {
     now: Instant,
-    machine: StateMachine,
-    supervisor: Supervisor,
+    machine: Machine,
     band: BrewBand,
     boiler: Boiler,
     params: Params,
@@ -99,8 +97,7 @@ impl Sim {
         let now = Instant::from_millis(0);
         Self {
             now,
-            machine: StateMachine::new(now),
-            supervisor: Supervisor::new(),
+            machine: Machine::new(now),
             band: BrewBand::new(),
             boiler: Boiler::at(ROOM),
             params,
@@ -116,33 +113,25 @@ impl Sim {
         let pumping = self.command.pump() > Rpm::new(0.0);
         let pressure = standin::pressure(pumping);
 
-        let inputs = state::Inputs {
-            brew_rocker: self.rockers.brew,
-            steam_rocker: self.rockers.steam,
-            boiler: Some(boiler_tc),
-            pressure_valid: true,
-            faulted: !self.supervisor.latched().is_empty(),
-            brew_temp: self.band.step(self.now, standin::SETPOINT, Some(boiler_tc)),
-            steam_ready: false,
-            trapped_water: false,
-            shot_done: false,
-            no_puck: false,
-            request: None,
-        };
-        let out = self.machine.step(self.now, &inputs);
-        let step = self.supervisor.step(
+        let step = self.machine.step(
             self.now,
-            &safety::Inputs {
+            &Inputs {
                 readings: Readings {
                     boiler: Some(boiler_tc),
                     pressure: Some(pressure),
                     // The stand-in pump never stalls: an edge every step it runs.
                     last_tacho_edge: pumping.then_some(self.now),
                 },
-                permit: out.permit,
-                demand: standin::demand(boiler_tc),
                 brew_rocker: self.rockers.brew,
-                reported: out.reported,
+                steam_rocker: self.rockers.steam,
+                demand: standin::demand(boiler_tc),
+                reported: FaultSet::EMPTY,
+                brew_temp: self.band.step(self.now, standin::SETPOINT, Some(boiler_tc)),
+                steam_ready: false,
+                trapped_water: false,
+                shot_done: false,
+                no_puck: false,
+                request: None,
             },
         );
         self.command = step.command;
@@ -164,9 +153,9 @@ impl Sim {
 
         let record = Record {
             t: self.now,
-            state: self.machine.state().kind(),
+            state: self.machine.state(),
             command: self.command,
-            latched: self.supervisor.latched(),
+            latched: self.machine.latched(),
             boiler_tc,
         };
         self.now = self.now + PERIOD;

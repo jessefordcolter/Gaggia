@@ -1,17 +1,14 @@
 //! State machine tests: one per transition (§3.6 with D-086 state machine refinements; the coverage
 //! table at the end checks that none is missing), the L-15 (water timeout) and L-19 (auto-off)
-//! deadlines, the F09 (self-test failure) latch with the real supervisor, invalid events, and
-//! the status LEDs.
+//! deadlines, invalid events, and the status LEDs. Together with the supervisor:
+//! `machine/tests.rs`.
 
 extern crate std;
 
-use std::vec::Vec;
-
 use proto::MachineState as M;
-use units::{Bar, Millis, Rpm};
+use units::Millis;
 
 use super::*;
-use crate::safety::{self, Demand, Readings, Supervisor};
 
 /// Test loop period. The state machine measures windows from `now`, so any
 /// period works; 10 ms puts a step exactly on every boundary.
@@ -78,7 +75,7 @@ impl Rig {
     }
 
     fn entered(&self) -> u64 {
-        self.sm.entered().as_millis()
+        self.sm.entered.as_millis()
     }
 }
 
@@ -237,105 +234,6 @@ fn self_test_reports_f09_and_enters_fault_on_an_implausible_boiler_reading() {
         assert_eq!(rig.kind(), M::Fault, "{t}");
         assert_eq!(out.permit, Permit::default(), "{t}");
     }
-}
-
-// ---- F09 (self-test failure) with the real supervisor ----
-
-/// The state machine and the supervisor wired as the runner wires them.
-struct Machine {
-    rig: Rig,
-    sup: Supervisor,
-}
-
-impl Machine {
-    fn new() -> Self {
-        Self {
-            rig: Rig::new(),
-            sup: Supervisor::new(),
-        }
-    }
-
-    /// One control step at `t`: state machine, then supervisor. The
-    /// controllers ask for heat, so the command shows what the gate allows.
-    fn step_at(&mut self, t: u64) -> safety::Step {
-        self.rig.inputs.faulted = !self.sup.latched().is_empty();
-        let out = self.rig.step_at(t);
-        let inputs = safety::Inputs {
-            readings: Readings {
-                boiler: self.rig.inputs.boiler,
-                pressure: Some(Bar::new(0.0)),
-                last_tacho_edge: None,
-            },
-            permit: out.permit,
-            demand: Demand {
-                heater: true,
-                pump: Rpm::new(0.0),
-                pressure_limit: Bar::new(0.0),
-                solenoid: false,
-            },
-            brew_rocker: self.rig.inputs.brew_rocker,
-            reported: out.reported,
-        };
-        self.sup.step(at(t), &inputs)
-    }
-
-    /// Steps every period from `from` to `to` inclusive.
-    fn run(&mut self, from: u64, to: u64) -> Vec<safety::Step> {
-        (from..=to)
-            .step_by(PERIOD_MS as usize)
-            .map(|t| self.step_at(t))
-            .collect()
-    }
-}
-
-#[test]
-fn f09_latches_and_cuts_the_heater_in_the_step_the_self_test_fails() {
-    let mut m = Machine::new();
-    m.rig.inputs.boiler = Some(Celsius::new(-5.0));
-    let step = m.step_at(0);
-    assert!(step.newly_latched.contains(FaultCode::SelfTest));
-    assert!(!step.command.heater());
-    assert_eq!(step.command.pump(), Rpm::new(0.0));
-    assert_eq!(m.rig.kind(), M::Fault);
-}
-
-#[test]
-fn f09_stays_latched_until_the_brew_rocker_clears_it_then_self_test_runs_again() {
-    let mut m = Machine::new();
-    m.rig.inputs.boiler = Some(Celsius::new(-5.0));
-    m.step_at(0);
-    // The cause goes away; F09 (self-test failure) stays latched with the rocker untouched.
-    m.rig.inputs.boiler = Some(Celsius::new(20.0));
-    for step in m.run(10, 10_000) {
-        assert!(!step.command.heater());
-    }
-    assert_eq!(m.rig.kind(), M::Fault);
-    // Rocker on (off → on since the latch), held 3 s: cleared.
-    m.rig.inputs.brew_rocker = true;
-    m.run(10_010, 13_010);
-    assert!(m.sup.latched().is_empty());
-    m.step_at(13_020);
-    assert_eq!(m.rig.kind(), M::SelfTest);
-    // A second failure latches again.
-    m.rig.inputs.boiler = Some(Celsius::new(-5.0));
-    let step = m.step_at(13_030);
-    assert!(step.newly_latched.contains(FaultCode::SelfTest));
-    assert_eq!(m.rig.kind(), M::Fault);
-}
-
-#[test]
-fn a_brew_rocker_left_on_after_a_fault_clear_never_starts_a_shot() {
-    let mut m = Machine::new();
-    m.rig.inputs.boiler = Some(Celsius::new(-5.0));
-    m.step_at(0);
-    m.rig.inputs.boiler = Some(Celsius::new(20.0));
-    m.rig.inputs.brew_rocker = true;
-    m.run(10, 3_020);
-    m.run(3_030, 3_030 + PERIOD_MS);
-    assert_eq!(m.rig.kind(), M::Adjusting);
-    m.rig.inputs.brew_temp = BrewTemp::InBand;
-    m.run(30_000, 31_000);
-    assert_eq!(m.rig.kind(), M::AtBrewTemp);
 }
 
 // ---- Transitions ----
@@ -1034,7 +932,7 @@ const COVERED: &[(M, M, fn())] = &[
     (
         M::SelfTest,
         M::Fault,
-        f09_latches_and_cuts_the_heater_in_the_step_the_self_test_fails,
+        self_test_reports_f09_and_enters_fault_on_an_implausible_boiler_reading,
     ),
     (
         M::Standby,
