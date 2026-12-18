@@ -36,4 +36,6 @@ Records never restate limit values. They link to `L-##` in §5.2, which owns the
 | [D-082](D-082.md) | Pump speed cap and brewing envelope |
 | [D-083](D-083.md) | Safety supervisor rules: pressure sensor fault, clearing, solenoid, steam cap |
 | [D-085](D-085.md) | Boiler fill management |
-| [D-086](D-086.md) | State machine refinements *(provisional)* |
+| [D-086](D-086.md) | State machine refinements |
+| [D-088](D-088.md) | The relief valve releases expanding water |
+| [D-089](D-089.md) | Flushing |

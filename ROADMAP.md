@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.32.1** |
+| Version | **1.33.0** |
 | Status | Active |
 | Date | 2026-12-18 |
 | Owner | Jesse Smith |
@@ -21,12 +21,12 @@
 - **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14
 - **Machine:** reassembled and running (owner, 2026-12-17; D-070). It stays together until one teardown for the full install (P5). Steam wand–boiler O-ring is still the stopgap (P3.8). No longer leaks (owner, 2026-12-17). Next: temporary temperature and pressure logging (P3.1, P3.2)
 - **Next action:**
-  - **Owner:** review `docs/machine/decisions-queue.md` from top to bottom (it merges the system review proposal). Also: V-23 image licensing; empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
-  - **Claude:** finish P1.5 (derivative filter or PID rate, T2; brew band, T5; wire the time-proportional output into the sim); P1.10 second half (hydraulics, saturation); P1.11 scenarios as controllers land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
+  - **Owner:** the decisions-queue review is finished (2026-12-18). Also: V-23 image licensing; empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
+  - **Claude:** P1.13 first (the approved review changes, starting with the hot-boiler shot bug); then finish P1.5 (wire the time-proportional output into the sim); P1.10 second half (hydraulics, saturation); P1.11 scenarios as controllers land; `gaggia-stock.md` as-found section (P3.6) once the photos are in `media/`.
   - **Done 2026-12-14:** D-086 provisional (1.31.0); P1.4 state machine; units W, J/K, W/K (1.31.1); P1.10 boiler thermal model; P1.11 runner with two scenarios; second session: fresh-eyes review (12 findings), `missing_docs` on every library crate, short names after IDs in code comments, `tools/check_limits.py` in CI, P1.5 structure. `gh` isn't installed on this Mac, so CI results weren't read; every CI step was run locally and passed.
 - **Target, first espresso:** 2027-01-14 → 01-17 (P5)
 - **Target, v1.0:** 2027-02-08 (P9)
-- **Blocked on:** Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the running machine (D-070) waits for the P2 drivers and the bench console (D-075). Boiler model parameters wait for the P3.2 logs, or an owner OK on a provisional estimated set (decisions queue M2). D-086 awaits owner review
+- **Blocked on:** Machine PSU and 5 V parts ordered 2026-12-12 (D-071). P3 logging on the running machine (D-070) waits for the P2 drivers and the bench console (D-075). Boiler model parameters wait for the P3.2 logs.
 
 *Update this block at the end of every working session. It replaces the old `soul.md` handoff files.*
 
@@ -159,7 +159,8 @@ A Gaggia Classic Pro that pulls **consistently excellent espresso** and **steams
 | Closed-loop pressure control (FG304 gear pump) | Required | P1, P4 |
 | Shot profiles: pressure **and** flow phases; default flow-limited pre-infusion → 9 bar | Required | P1, P4 |
 | Configurable pre-infusion | Required | P1 |
-| Steam: pressure-controlled, full-power heating, water injection | Required | P6 |
+| Steam: pressure-controlled, full-power heating | Required | P6 |
+| Automatic water injection while steaming (D-091) | Backlog, revisit after P6 | — |
 | Hot water from wand | Required | P6 |
 | Full safety stack (§5) including stuck-SSR detection and alarm (D-062) | Required | P1, P2, P5 |
 | Software dry-run detection | Required | P1, P4 |
@@ -168,9 +169,11 @@ A Gaggia Classic Pro that pulls **consistently excellent espresso** and **steams
 | Standby / active modes, auto-off (45 min) | Required | P1 |
 | Settings in flash (versioned + CRC), export/import | Required | P2, P7 |
 | Web UI: owner admin page, status, profiles, shot log | Required | P7 |
-| Remote and scheduled warm-up | Required | P7 |
+| Remote warm-up (phone wakes the machine from Standby) | Required | P7 |
+| Scheduled warm-up | v1.1 | — |
+| Cleaning and calibration reminders (D-094) | Required | P7 |
 | Ready notification when preheat is done; same channel as the D-062 stuck-SSR alert (D-084, channel to be decided) | Required | P7 |
-| Guest access via NFC sticker with shot guide | Required | P7 |
+| Guest access via NFC sticker with shot guide | v1.1 | — |
 | OTA updates for both chips with rollback | Required | P7 |
 | Shot logs on ESP32-C3 (≈200), CSV export | Required | P7 |
 | GaggiaScale fixes (docs, persistence, tests, structure) | Required | P8 (can run any time) |
@@ -330,29 +333,29 @@ flowchart TB
 stateDiagram-v2
   [*] --> SelfTest: power rocker on / reset
   SelfTest --> Fault: any check fails
-  SelfTest --> Heating: pass
-  Standby --> SelfTest: wake (phone · schedule · rocker flick)
-  Heating --> Ready: puck temp in band
-  Ready --> Brewing: brew rocker off → on
-  Brewing --> Ready: rocker off · target reached · timeout (L-15)
-  Ready --> HotWater: brew + steam rockers on together
-  SteamHeat --> HotWater: brew rocker on (D-086)
-  Steaming --> HotWater: brew rocker on (D-086)
-  HotWater --> Ready: steam rocker off (D-086)
-  HotWater --> SteamHeat: brew rocker off (D-086)
-  Ready --> SteamHeat: steam rocker on
-  Heating --> SteamHeat: steam rocker on
-  Cooldown --> SteamHeat: steam rocker on (D-086)
+  SelfTest --> Adjusting: pass
+  Standby --> SelfTest: wake (phone · schedule · flick of either rocker)
+  Adjusting --> AtBrewTemp: puck temp in band
+  AtBrewTemp --> Adjusting: out of band for 5 s
+  AtBrewTemp --> Brewing: brew rocker off → on
+  Brewing --> AtBrewTemp: rocker off · target reached · timeout (L-15)
+  Adjusting --> Flushing: brew rocker off → on
+  Brewing --> Flushing: no puck (no pressure after ≈ 25 mL)
+  Flushing --> Adjusting: rocker off · volume or time limit
+  AtBrewTemp --> SteamHeat: steam rocker on
+  Adjusting --> SteamHeat: steam rocker on
+  AtBrewTemp --> HotWater: brew + steam rockers on together
+  SteamHeat --> HotWater: brew rocker off → on
+  Steaming --> HotWater: brew rocker off → on
+  HotWater --> SteamHeat: brew rocker off · timeout (L-15)
+  HotWater --> Adjusting: steam rocker off
   SteamHeat --> Steaming: steam pressure reached
-  Steaming --> Cooldown: steam rocker off
-  SteamHeat --> Cooldown: steam rocker off
-  Cooldown --> Ready: temp in brew band
-  Cooldown --> Heating: below brew band (D-086)
-  Heating --> Standby: idle 45 min
-  Ready --> Standby: idle 45 min
-  Cooldown --> Standby: idle 45 min
-  SteamHeat --> Standby: idle 45 min (D-086)
-  Steaming --> Standby: idle 45 min (D-086)
+  Steaming --> Adjusting: steam rocker off
+  SteamHeat --> Adjusting: steam rocker off
+  Adjusting --> Standby: idle 45 min
+  AtBrewTemp --> Standby: idle 45 min
+  SteamHeat --> Standby: idle 45 min
+  Steaming --> Standby: idle 45 min
   Fault --> SelfTest: cause cleared + brew held 3 s
 
   state Brewing {
@@ -362,23 +365,36 @@ stateDiagram-v2
   }
 ```
 
-**D-086 (provisional, owner review pending):** the brew rocker starts a shot only on an off → on edge, so a rocker left on (after a fault clear, at boot, after a timeout) never starts one; the steam rocker is a level (a mode switch). Pre-infusion and extraction phases belong to the profile engine (P1.7), not the state machine. Steaming stays until the steam rocker goes off. Idle = time since the latest rocker edge or state entry. A remote Standby request is accepted in Heating, Ready, Cooldown, SteamHeat and Steaming. SelfTest lasts L-11's window: a rise above L-11 with the heater off reports F04; a sanity failure reports F09; the boiler/bead TC agreement check waits for P3 (offset unknown). Open questions and alternatives: `docs/machine/decisions-queue.md`.
+**D-086 (accepted 2026-12-18):** the brew rocker acts only on an off → on edge, so a rocker left on (after a fault clear, at boot, after a timeout) never moves water; the steam rocker is a level (a mode switch). Only `AtBrewTemp` starts a shot, which enforces L-22. `Adjusting` replaces Heating and Cooldown: the temperature controller heats or waits, and the state only says the puck temperature is out of band. Pre-infusion and extraction phases belong to the profile engine (P1.7). Steaming lasts until the steam rocker goes off. Idle = time since the latest rocker edge or state entry. A remote Standby request is accepted in Adjusting, AtBrewTemp, SteamHeat and Steaming. SelfTest only checks that the readings are sane (F09); L-11 then runs in every state with the heater off. A setting chooses what power-on does: heat (default) or Standby. Flushing rules: D-089.
 
 **Every state → `Fault`** on any §5.2 fault condition (not drawn, for readability). In `Fault`: heater SSR off, pump at 0, solenoid released after L-20 (D-083), status LEDs show the fault code, and the reason is recorded.
 
 | State | Heater | Pump | Solenoid | Notes |
 |---|---|---|---|---|
 | Standby | off | 0 | released | Electronics awake, Wi-Fi up, ≈ 1–3 W |
-| SelfTest | off | 0 | released | Sensor sanity, no unexplained heating over L-11's window (stuck SSR → F04), boiler fill check before a remote wake (P1.12). TC agreement deferred to P3 (D-086) |
-| Heating / Ready | PID (brew) | 0 | released | |
+| SelfTest | off | 0 | released | Sensor sanity only, a single valid reading of each (F09); boiler fill check before a remote wake (P1.12) |
+| Adjusting / AtBrewTemp | PID (brew) | 0 | released | In band: ±1 °C at the puck. Leaves AtBrewTemp beyond ±2 °C for 5 s *(tune P5)* |
 | Brewing | PID + feed-forward | profile | **energized** | Profile engine active |
-| HotWater | PID | low flow | released | Knob must be open; pressure rise → stop |
-| SteamHeat / Steaming | 100 % below target; pressure control | injection only | released | 155 °C cap |
-| Cooldown | PID (brew) | flush on brew rocker | energized during flush | Brewing blocked until in band; a flush speeds cooling |
+| HotWater | PID | low flow | released | Knob open. Knob closed: the pump slows to hold a low pressure *(set after V-10)*. Target temperature: a default and a custom setting (P6). Ends at L-15 |
+| SteamHeat / Steaming | 100 % below target; pressure control | 0 | released | 155 °C cap. Trapped water: L-17, D-088 |
+| Flushing | PID + feed-forward | gentle, fixed flow | **energized** | Plain water, not logged as a shot. Ends with L-20. Volume limit: D-089; time limit: L-15 |
 
-**Status LEDs (D-076):** three red LEDs behind the power, brew and steam rocker windows, each on or off. They follow the stock lamps (D-073): power lit while the electronics run; brew lit in Ready ("at temperature"); steam lit in Steaming; off while heating. Standby: power LED slow blink (deviation from stock, D-076). `Fault`: all three blink the fault number (F03 = 3 blinks), pause, repeat; F04 stuck SSR overrides with a fast continuous blink (L-11). Blink timing is a named constant in `crates/control`.
+**Status LEDs (D-076, D-090):** three red LEDs behind the power, brew and steam rocker windows, each on or off. Blink timing is a named constant in `crates/control`.
 
-**Rocker mapping (stealth):** power = mains kill (hardware). Brew rocker = brew / flush. Steam rocker = steam mode. Both on = hot water. The steam knob stays fully manual and is never sensed.
+| | Power | Brew | Steam |
+|---|---|---|---|
+| Standby | slow blink | off | off |
+| Adjusting, too cold | on | off | off |
+| Adjusting, too hot | on | slow blink | off |
+| AtBrewTemp | on | on | off |
+| Brewing, Flushing | on | on while in band | off |
+| SteamHeat | on | off | off; slow blink when hot but full of water (L-17: "open the knob briefly") |
+| Steaming, HotWater | on | off | on while steam is ready |
+| Fault | all three blink the fault number (F03 = 3 blinks), pause, repeat; F04 stuck SSR overrides with a fast continuous blink (L-11) | | |
+
+*Steam is ready* = pressure within 0.1 bar of target **and** the boiler hot enough to make that pressure; no longer ready 0.3 bar below target *(tune P6)*.
+
+**Rocker mapping (stealth):** power = mains kill (hardware). Brew rocker = shot at brew temperature, flush otherwise. Steam rocker = steam mode. Both on = hot water. The steam knob stays fully manual and is never sensed.
 
 ### 3.7 Repository structure
 
@@ -513,7 +529,7 @@ Initial values: a value marked *(tune)* is finalized in the named phase and the 
 | ID | Limit | Value | Action / type |
 |---|---|---|---|
 | L-01 | Brew pressure ceiling | **10.0 bar** | Control clamp |
-| L-02 | Over-pressure fault | > **10.8 bar** for 200 ms | Pump 0, heater off, latch |
+| L-02 | Over-pressure fault | Pump running: > **10.8 bar** for 200 ms. Pump stopped (command 0 and no tacho edges): > **11.6 bar** for 200 ms, so the relief valve can release expanding water (D-088) | Pump 0, heater off, latch |
 | L-03 | Relief valve | **11.0 bar** ±0.3 | Mechanical |
 | L-04 | FG304 absolute discharge maximum | 12 bar | Manufacturer, design constraint. Never exceeded, tests included; the unmodified stock machine is exempt (D-087) |
 | L-05 | Steam pressure target | **2.0 bar** default, settable 1.0–2.5 bar *(tune P6)* | Control |
@@ -522,13 +538,13 @@ Initial values: a value marked *(tune)* is finalized in the named phase and the 
 | L-08 | Thermal fuse (one, inline) | **184 °C** | Hardware, one-shot |
 | L-09 | TC implausible (heating-rate check) | Heater ≥ 50 % for 30 s and measured rise < 50 % of the boiler model's prediction; or reading frozen (no change) for 20 s while heating *(tune P3)* | Heater off, latch |
 | L-10 | Boiler TC open (MAX6675 fault bit D2; D-064); frozen or slow readings caught by L-09 | any | Heater off, latch, immediately |
-| L-11 | Stuck SSR | SSR commanded off, temp rise > 2 °C in 20 s *(tune P2)* | Latch; pump 0; fast-blink alarm + phone notification "switch the machine off" (D-062) |
+| L-11 | Stuck SSR | SSR commanded off, temp rise > 10 °C in 20 s *(provisional; set from the P3.2 logs)*. A healthy element coasts up by ≈ 6 °C in the placeholder model | Latch; pump 0; fast-blink alarm + phone notification "switch the machine off" (D-062) |
 | L-12 | Heater not heating | SSR 100 % for 90 s, rise < 1 °C | Fault "check fuse" |
-| L-13 | Dry run | Pumped volume > expected fill + 40 mL with pressure < 0.3 bar *(tune P4)* | Pump 0, latch |
+| L-13 | Dry run | Pumped volume > expected fill + 40 mL with pressure < 0.3 bar *(tune P4; an open group may look the same, V-27, D-089)* | Pump 0, latch |
 | L-14 | Pump stall / driver trip | Commanded ≥ 300 RPM, no tacho edge for 1 s | Speed 0 (manual: restart requires 0), latch |
-| L-15 | Shot timeout | 120 s | End shot |
-| L-16 | Steam water-injection budget | 80 mL per steam session *(tune P6)* | Stop injecting, warn |
-| L-17 | Hydraulic-lock discrimination (steam heat-up) | P > P_sat(T) + 1 bar **and** P > 6 bar | Pause heating, signal "purge wand" |
+| L-15 | Shot, flush and hot-water timeout | 120 s from the rocker, fill check included | End it; a new flick continues |
+| L-16 | Steam water-injection budget | 80 mL per steam session | Unused in v1: no automatic injection (D-091). Re-derive first: the boiler holds only ≈ 100 mL (V-26) |
+| L-17 | Trapped water or air (steam heat-up) | P > P_sat(T) + 1 bar | Keep heating to steam temperature (L-06 still caps); not "steam ready"; signal "open the knob briefly" (D-088) |
 | L-18 | Watchdog | IWDG ≈ 250 ms | Reset → safe state (invariant 4) |
 | L-19 | Auto-off | 45 min idle | Standby |
 | L-20 | Solenoid release delay after pump stop | 2 s *(tune P5)* | Sequencing (FG304 manual) |
@@ -691,14 +707,15 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P1.2 | ✅ 2026-12-13 · Canonical unit newtypes (§4.1) in `crates/units` (D-077) |
 | P1.3 | ✅ 2026-12-13 · **Safety supervisor:** §5.2 limits, latching, invariants 1–6 as output gating. A test for every fault asserting the safe state and its deadline. |
 | P1.4 | ✅ 2026-12-14 · State machine (§3.6, D-086 provisional), with a test for every transition; shot timeout (L-15); status-LED patterns (D-076). Supplies the supervisor's permits and latches F09 |
-| P1.5 | *(in progress: structure 2026-12-14; gains wait for P3.4)* **Temperature controller:** PID with anti-windup; feed-forward at shot start scaled by flow; time-proportional SSR output (1 s window, 120 half-cycles at 60 Hz); puck-offset model |
+| P1.5 | *(in progress: structure 2026-12-14; gains wait for P3.4)* **Temperature controller:** PID with anti-windup; feed-forward whenever water flows, scaled by flow (an invalid flow gives 0); runs once per 1 s window; band ±1 °C at the puck; time-proportional SSR output (1 s window, 120 half-cycles at 60 Hz); puck-offset model |
 | P1.6 | **Pressure / flow controller:** PI with feed-forward from a pump model; bumpless switching between pressure and flow phases; L-01 clamp |
-| P1.7 | **Profile engine:** phases with a target (pressure *or* flow), ramp, limit, and exit conditions (time · volume · weight · pressure). Default profile: flow-limited pre-infusion → 9 bar. |
-| P1.8 | **Steam controller:** boiler-pressure target (L-05), 155 °C cap, 100 % heat below target, water injection with budget (L-16), hydraulic-lock discrimination (L-17) using a saturation table |
-| P1.9 | **Estimators / detectors:** flow from tacho with slip table; stuck SSR (L-11); heater dead (L-12); dry run (L-13); stall (L-14); TC heating-rate plausibility (L-09); stop-at-weight prediction (final weight from flow × lead time) |
+| P1.7 | **Profile engine:** phases with a target (pressure *or* flow), ramp, limit, and exit conditions (time · volume · weight · pressure). Default profile: flow-limited pre-infusion → 9 bar; also flat 9 bar. A start with no pressure after ≈ 25 mL becomes a flush (D-089). The shot record has "approved" and "dose weighed" fields (D-093). |
+| P1.8 | **Steam controller:** boiler-pressure target (L-05), 155 °C cap, 100 % heat below target, trapped-water detection (L-17), steam-used estimate with a refill hint (D-091) using a saturation table |
+| P1.9 | **Estimators / detectors:** one module measures pumped volume for the fill check, dry run and flow; flow from tacho with slip table; stuck SSR (L-11); heater dead (L-12); dry run (L-13); stall (L-14); TC heating-rate plausibility (L-09); stop-at-weight prediction (final weight from flow × lead time) |
 | P1.10 | `crates/model` (`no_std`, D-078): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
 | P1.11 | `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
 | P1.12 | **Boiler fill management (D-085):** fill check (solenoid closed, slow pump, volume until the pressure rises) before every shot and as the D-041 wake check; top-ups during Active idle; leak-rate log (mL/h). Shares the pumped-volume count with dry run (L-13); a leaky-boiler scenario joins the P1.11 library |
+| P1.13 | **Review changes (2026-12-18), before other code:** D-086 final (fixes a shot starting on a steam-hot boiler), D-088 to D-090; one `Machine::step` that runs the state machine and the supervisor, so no other code can build a permit; L-11 and L-02 values; simulator heater power ≈ 1325 W (V-01); `go_no_go_` test names; chosen clippy lints; `cargo-deny` in CI; `tools/check_limits.py` fails on a line it can't read |
 
 **Deliverables:** `crates/proto`, `crates/control`, `crates/model`, `tools/sim`, passing in CI · `docs/machine/control-design.md` (models, tuning rationale per §4.2).
 
@@ -722,7 +739,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 |---|---|
 | P2.1 | Peripheral allocation (below). Pins are committed to `docs/machine/pinout.md` only when wired. |
 | P2.2 | Drivers with mock tests: `max6675`, `ads1015`, `xdb401` (pure math, ratiometric), `fg304` (speed by PWM duty, D-068; tacho capture); boundary traits in `crates/drivers/io` (D-077); rocker inputs (debounce logic in `crates/control`), outputs (heater SSR, solenoid module, status LEDs, D-076) |
-| P2.3 | `firmware/machine`: Embassy tasks, IWDG, boot self-test, defmt telemetry, settings store (§4.6); `sim` feature runs `crates/model` on-chip in place of sensors |
+| P2.3 | `firmware/machine`: Embassy tasks, IWDG (D-092), boot self-test, defmt telemetry, settings store (§4.6), including the power-on choice (heat or Standby); `sim` feature runs `crates/model` on-chip in place of sensors |
 | P2.4 | Bench verification: TC in a hot-water mug vs a reference thermometer; ADS1015 with AD3-injected voltages; PWM + RC speed voltage vs multimeter and its ripple on the scope (D-068); tacho with an AD3 square wave; 5 V rail ripple at the ADS1015 (P0.9 method) and worst-case 5 V current, Wi-Fi transmitting and LEDs on (V-16, D-071); status LED resistor and brightness behind a rocker window, direct GPIO or BSS138 low-side (D-076) |
 | P2.5 | Dummy-load tests: heater SSR switching a ~1.3 kW resistive load (kettle) for 30 min; solenoid triac module, with its added RC snubber (§8.2 #25), on the real solenoid coil: confirm full release when off |
 | P2.6 | **Bench console** `tools/console` (D-075): local browser page on the Mac over probe-rs RTT, against the real firmware or the sim-on-target. Shows every telemetry channel (auto-plotted), machine state, active faults, event log with MARK; CSV export. Commands (requests over an RTT down-channel, `bench` build only): STOP (always visible), pump speed, heater / solenoid / LED test outputs, start a service mode (P2.8, P2.9). Nothing per-feature; no styling work. `tools/plot` stays for offline analysis |
@@ -769,10 +786,10 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | ID | Task |
 |---|---|
 | P3.1 | Install sensors without changing stock behavior: M4 TC clamped to the boiler wall (Kapton-isolated); bead TC on the group (P3.7); XDB401 tee'd into the stock pump line. Logger: Blackpill → RTT → bench console (D-075). |
-| P3.2 | Log: cold warm-up · idle cycling · ≥ 10 shots with the **basket probe** · ≥ 3 steam sessions incl. a **knob-closed steam heat-up** (hydraulic pressure rise) · back-to-back shots. The cold warm-up log includes boiler pressure: the stock baseline for V-24. Stock pressure may exceed 12 bar, and is recorded (D-087): the XDB401's range ends at 12 bar (overload limit 18 bar, `parts.md`), so fit the 0–14 bar reference gauge beside it and note the peak |
+| P3.2 | Log: cold warm-up · idle cycling · ≥ 10 shots with the **basket probe** · ≥ 3 steam sessions incl. a **knob-closed steam heat-up** (hydraulic pressure rise) · back-to-back shots. The cold warm-up log includes boiler pressure: the stock baseline for V-24. Stock pressure may exceed 12 bar, and is recorded (D-087): the XDB401's range ends at 12 bar (overload limit 18 bar, `parts.md`), so fit the 0–14 bar reference gauge beside it and note the peak Also log the boiler pressure after each shot (V-24), and the temperatures where the brew and steam thermostats switch |
 | P3.3 | Map internal temperatures during a long steam session at the planned PSU, pump, fuse, controller and LED locations, and the reservoir water (closes V-22); the PSU slot and logic-board readings feed the IRM-90 and TSR derating check (V-16) |
 | P3.4 | Fit `crates/model` parameters; tune the L-09 heating-rate thresholds; measure the stock puck offset |
-| P3.5 | Physical fit: measure the chassis for CAD; place FG304, filter, PSU, controller, SSR, cutout |
+| P3.5 | Physical fit: measure the chassis for CAD; place FG304, filter, PSU, controller, SSR, cutout Include a debug connector: 3D-printed, in a rear vent hole, with the SWD pins and spare I/O (D-043) |
 | P3.6 | Photograph and document stock wiring (as-found) in `docs/reference/gaggia-stock.md`; inspect crimps (prior fuse failures). *Photos taken 2026-12-11 (owner); the doc is written from them* |
 | P3.7 | **Group-head lag:** clamp the bead TC to the group during warm-ups and back-to-back shots; record how far the group trails the boiler once Ready (D-055) |
 | P3.8 | **Wear-part survey** (known symptoms: leak around the group during shots, hiss in steam mode with the knob closed, history of blown fuses, and a 185 °C thermostat used in the steam circuit): locate each leak (portafilter seam vs boiler/group joint; wand tip, drip tray, tank return, boiler joint); inspect the boiler gasket for mineral trails; refit the stock 145 °C steam thermostat until cutover *(fitted, owner 2026-12-10)*. **Teardown checklist (D-069; leak re-reported 2026-12-10 as coming from above the group during brew):** photograph and label all wiring first (P3.6); look for scale trails at the boiler–group joint, the 3-way solenoid valve (seal, fittings, exhaust), the pump hose's boiler fitting and the steam valve; confirm by continuity that the fuse sits between the thermostat-side wire and the element splice (V-09); identify the braided hose end fittings (§8.2 #6); note how the top-port thermostat mounts, so the 170 °C cutout fits (§8.2 #17); measure the group gasket thickness (§8.2 #14); drain and dry the boiler while apart (aluminium). **Found 2026-12-11 (owner):** the leak was the steam wand–boiler O-ring; fixed by stacking a spare white silicone O-ring with the old black one, which now seals. Stopgap: two rings in one groove overfill it and the white ring's material and temperature rating are unknown, so it is replaced by one correct O-ring at P5.6a and passes the cold leak test (D-069, P5.10 method) before heat. Wiring photographed (P3.6). Group gasket replaced within the last year: not measured, not replaced |
@@ -807,11 +824,11 @@ flowchart LR
 | P4.2 | **Sanitize the FG304:** 80 °C water circulated ≥ 20 min, then discarded (FG304 manual, D-022) |
 | P4.3 | Cross-check the pressure sensor against the reference gauge at 0, 3, 6, 9 and 11 bar (D-061): catches gross errors (wrong range, divider, wiring). XDB401 factory calibration is used as-is, with ratiometric correction; only the zero offset is stored |
 | P4.4 | Set the relief valve at 11.0 bar, then verify it with the P2.8 self-test (3 runs) |
-| P4.5 | Check-valve hold test |
+| P4.5 | Check-valve hold test; measure its opening pressure (V-25) |
 | P4.6 | Flow calibration table: RPM × pressure → mL/s vs weighed output |
 | P4.7 | First-pass tune of the pressure and flow loops (final tuning on real pucks in P5.15); puck-erosion disturbance test (open the needle mid-shot) |
 | P4.8 | *(moved to P5.15, D-075: profile and pre-infusion variants are dialed in on real pucks)* |
-| P4.9 | Fault tests: empty bucket (L-13), tacho line cut (L-14), needle closed (L-01/L-02) |
+| P4.9 | Fault tests: empty bucket (L-13), tacho line cut (L-14), needle closed (L-01/L-02) Open outlet with no resistance: can it be told apart from an empty tank (V-27)? |
 | P4.10 | FG304 supply current, Fluke in series on the 24 V feed (10 A range): start-up, steady 9 bar, needle closed toward L-02 (V-17); low-speed running at and below 300 RPM (V-18) |
 | P4.11 | Compare the bench console with the 2026 ESP32 pressure tester (behavior, look, ease of use); notes in `docs/reference/pressure-tester.md`. The old tester is a reference only (D-075) |
 | P4.12 | `docs/machine/plumbing.md`: the as-built pump-side plumbing (fittings, materials, threads, torque/sealant notes), linking §3.2 and the thread register in `parts.md` instead of restating them |
@@ -856,11 +873,15 @@ flowchart LR
 | P5.9 | Earth continuity and insulation check **before first power** |
 | P5.10 | **Cold leak test** at 11 bar for 10 min, with the heater disabled |
 | P5.11 | First power with the heater disconnected, through the bench console: I/O checks, rockers, LEDs, pump, solenoid |
-| P5.12 | **Exercise every safety layer** (observed in the bench console): IWDG hang → heater off · TC unplug (F03) · over-temp via a test build with a lowered threshold (F01) · stuck-SSR injection in test mode (F04) · over-pressure (F06) · relief-valve self-test on the cold, installed machine (P2.8) |
+| P5.12 | **Exercise every safety layer**, one at a time, observed in the bench console. Heater disconnected until step 7: (1) forced panic and forced hang → all outputs off, F10 · (2) TC unplugged (F03) · (3) pressure sensor unplugged (F11) · (4) speed cap (L-24), then pump stall (F08) · (5) over-pressure (F06), then the relief-valve self-test on the cold, installed machine (P2.8) · (6) dry tank (F07) · (7) over-temperature via a test build with a lowered threshold (F01) · (8) stuck SSR (F04), TC implausible (F02), heater not heating (F05), injected in test mode |
 | P5.13 | Supervised first heat-up; tune the temperature loop on the real boiler |
 | P5.14 | **Puck-temperature calibration** with the basket probe (separate bead TC on TC channel 2 temporarily) |
 | P5.15 | First shots; dial in the default profile; record in the shot log; pre-infusion and profile variants (from P4.8, D-075); final pressure and flow loop tuning |
 | P5.16 | Tune boiler fill management on the machine (D-085): check speed, pressure-rise threshold, top-up interval; record the first leak-rate baseline |
+| P5.17 | **Solenoid hold (L-20):** 0.5, 1, 2 and 4 s after the pump stops, three shots each; weigh the puck, note taste. Try releasing as soon as the tacho reports stopped |
+| P5.18 | **Relief valve in a normal warm-up (D-088):** log where it opens; start shots with the boiler at that pressure and check that the puck isn't disturbed |
+| P5.19 | **Pump leakage check:** boiler cold, heater disabled, steam knob as the restriction; weigh the water at 3, 6 and 9 bar against the P4.6 table. Repeat about every 6 months |
+| P5.20 | Auto-off on the real machine: one full 45 min wait, one Standby request |
 
 | Go/no-go | Target |
 |---|---|
@@ -871,6 +892,7 @@ flowchart LR
 | Puck temperature | ±0.5 °C of setpoint through a 30 s shot, 3 consecutive shots |
 | Pressure tracking at 9 bar | ±0.2 bar |
 | Espresso | 5 dialed-in shots worth drinking (subjective, logged) |
+| Shot start | No puck disturbance with the boiler at relief-valve pressure (D-088) |
 | FG304 brown wire | Capped and insulated; black-to-brown continuity reads open (D-051) |
 | Rollback kit | Bagged and labeled |
 
@@ -884,17 +906,17 @@ flowchart LR
 | ID | Task |
 |---|---|
 | P6.1 | Tune steam pressure control (L-05) and the 155 °C cap |
-| P6.2 | Water injection: trigger on falling pressure (knob open), volume budget (L-16) |
-| P6.3 | Steam heat-up with a full boiler: hydraulic-lock handling (L-17) and "purge wand" status |
-| P6.4 | Cooldown: brew lockout (L-22), cooling flush on the brew rocker |
-| P6.5 | Hot water mode |
-| P6.6 | RGB status patterns for all states and faults |
+| P6.2 | Steam-used estimate and refill hint; decide whether automatic injection is needed (D-091) |
+| P6.3 | Steam heat-up with a full boiler: trapped-water signal on the steam LED (L-17, D-088) |
+| P6.4 | Steam → brew: cooling time on its own and with a manual flush |
+| P6.5 | Hot water: low-pressure hold with the knob closed; default and custom temperature |
+| P6.6 | Status LED patterns for all states and faults (D-090) |
 
 | Go/no-go | Target |
 |---|---|
 | Continuous steaming | Pressure ≥ target − 0.3 bar for 45 s |
-| Knob closed in steam mode, 15 min | Max temperature ≤ 155 °C; pressure ≤ P_sat(155 °C); no fault |
-| Boiler water | Injection within budget; no wet, spitting steam |
+| Knob closed in steam mode, 15 min | Max temperature ≤ 155 °C; pressure held by the relief valve, ≤ 11.6 bar; no fault |
+| Boiler water | Refill hint appears before the steam weakens |
 | Steam → brew | Ready within an agreed time with a cooling flush (measured, recorded) |
 | Milk | Latte-art-quality microfoam in a 600 mL pitcher (subjective) |
 
@@ -910,13 +932,14 @@ flowchart LR
 | P7.1 | `firmware/coproc`: Wi-Fi provisioning via its own setup access point; mDNS `gaggia.local` |
 | P7.2 | HTTP + WebSocket server; live status stream |
 | P7.3 | `web/` (vanilla, single bundle): status · profiles editor · settings · shot log · export/import |
-| P7.4 | **Roles:** owner (login, everything) · approved devices (warm-up, profiles, logs) · guests (time-limited: warm-up, status, shot guide). **No remote brewing for anyone** (D-044). |
-| P7.5 | Guest NFC sticker (NTAG) → guest page + "pull the perfect shot" guide written from P5 dial-in notes |
-| P7.6 | Time sync (NTP via Wi-Fi); schedules; remote wake with boiler-fill check |
+| P7.4 | **Roles:** owner (login, everything) · approved devices (warm-up, profiles, logs) · guests *(v1.1)*. **No remote brewing for anyone** (D-044). |
+| P7.5 | *(v1.1)* Guest NFC sticker (NTAG) → guest page + "pull the perfect shot" guide written from P5 dial-in notes |
+| P7.6 | Time sync (NTP via Wi-Fi); schedules *(v1.1)*; remote wake with boiler-fill check |
 | P7.7 | Shot log ring buffer (≈ 200 shots) with CSV export |
 | P7.8 | OTA: ESP32-C3 dual-slot with auto-rollback; Blackpill via its UART ROM bootloader driven by the C3 |
 | P7.9 | Nexus 7: Fully Kiosk as default launcher, pointed at `gaggia.local` |
 | P7.10 | **Ready notification (D-084)** on the channel chosen before P7; the same channel carries the D-062 stuck-SSR alert |
+| P7.11 | **Reminders (D-094)** and shot approval for learning (D-093) |
 
 | Go/no-go | Target |
 |---|---|
@@ -1070,7 +1093,10 @@ Open checks first, then closed ones, each in V-number order.
 | V-21 | Relief valve at full flow: the pressure at which it passes the worst-case pump flow at the L-24 cap (≈ 7.4 mL/s at 2800 rpm, 5 °C water) must be ≤ 12 bar (L-04). Only the opening pressure (L-03) is known | P4 rig with the reference gauge, cold water, needle valve closed, speed stepped up to the cap; above the L-23 self-test cap, so a supervised rig test. Stop at 11.7 bar on the gauge (12 bar less its ±0.3 bar error, D-087); if that comes before full speed, the check fails and L-24 is lowered | P4 | Open (2026-12-13), D-082 |
 | V-22 | Reservoir (pump inlet) water temperature over a session (shots + steam). Warm water raises slip: at 35 °C a 9 bar, 2 mL/s shot needs ≈ 2775 rpm; near 55 °C it exceeds the D-068 maximum | Reservoir water reading in the P3.3 temperature map (long steam session) | P3.3 | Open (2026-12-13), D-082. Owner, 2026-12-13: the reservoir is the stock tank, it can't be moved, and it is expected to stay at room temperature. The P3.3 reading closes this check |
 | V-23 | Third-party images in the public repo: `hardware/schematics/stock-operation/0-wiring.png` and `overview.jpg` contain Gaggia's product photo. Carried over from the P0.1 report | Owner: confirm they may be published, or replace them with own drawings or photos | P1 | Open (2026-12-13) |
-| V-24 | Boiler pressure during a cold brew heat-up with the check valve fitted. Water expands ≈ 3.6 % from 20 °C to 93 °C; a full boiler sealed by the check valve and the closed solenoid may push the pressure toward the relief valve (L-03, 11.0 bar) and past L-02 (10.8 bar), latching F06 in an ordinary heat-up. L-17 covers this only in steam heat-up. A trip is safe (heater off, pump 0) but would make the machine unusable | Log boiler pressure and TC through a cold heat-up: stock baseline in P3.2, then the first heat-up with the new plumbing (P5.13, supervised) | P5.13 | Open (2026-12-13), raised with D-085. If the pressure rises toward L-02, a fix (for example a short solenoid bleed when the pressure rises with the pump off) is decided then |
+| V-24 | Boiler pressure during a cold brew heat-up with the check valve fitted. Water expands ≈ 3.6 % from 20 °C to 93 °C; a full boiler sealed by the check valve and the closed solenoid may push the pressure toward the relief valve (L-03, 11.0 bar) and past L-02 (10.8 bar), latching F06 in an ordinary heat-up. L-17 covers this only in steam heat-up. A trip is safe (heater off, pump 0) but would make the machine unusable | Log boiler pressure and TC through a cold heat-up: stock baseline in P3.2, then the first heat-up with the new plumbing (P5.13, supervised) | P5.13 | Open (2026-12-13), raised with D-085. Fix decided 2026-12-18 (D-088): the relief valve releases it. Still to confirm: V-26, and the shot start (P5.18) |
+| V-25 | Check valve opening pressure. 1–5 psi (0.07–0.35 bar) is the order specification (§8.2 #1), not a measurement | Low-pressure gauge at the inlet, pressure raised slowly, on the P4 rig (P4.5) | P4 | Open (2026-12-18) |
+| V-26 | Boiler pressure rating and volume. With D-088 the boiler sits near 11 bar after most warm-ups. No rating is on file; ≈ 100 mL is a published figure, not measured | Data plate or Gaggia; the stock peak pressure in P3.2; volume by weight when the machine is open | P5 | Open (2026-12-18). If the rating is too low, D-088 falls back to opening the steam knob |
+| V-27 | Boiler-side pressure while flushing through an open group, and through the open wand, against L-13's 0.3 bar: can they be told apart from an empty tank? | P4 rig with an open outlet, then the installed machine | P4 / P5 | Open (2026-12-18). If not, D-089's water check and volume limit replace L-13 during a flush |
 
 ### Closed
 
@@ -1147,6 +1173,11 @@ Open checks first, then closed ones, each in V-number order.
 | Usage-learned pre-heat schedule | Backlog | |
 | Link UART reception by DMA + idle-line interrupt | Backlog | Only if P2.7 shows CPU load or latency needs it (D-079 link) |
 | Stock mode (easter egg) | Backlog | A profile that follows the stock machine's recorded temperature and pressure curves (owner, 2026-12-17), from the P3.2 logs. Every §5 limit still applies |
+| "Insist" reminders | v1.1 | An overdue job blocks new shots until done or postponed a day; never flushing, cleaning, steam or hot water; only while the phone link works (D-094) |
+| Maintenance routines chosen on the phone, started with the brew rocker | v1.1 / v2 | Backflush, descale. Cleaning with the rockers alone keeps working as on the stock machine |
+| Flow-led shots | After P4.6 | Once pump leakage by pressure and speed is modeled |
+| Refractometer support | Backlog | Optional TDS field in the shot log; extraction yield to compare profiles |
+| Clean puck release | Backlog | Only if easy and the shot doesn't change |
 | RGB status LEDs | Backlog | WS2812B + 74AHCT125 in hand; supersede D-076 if adopted |
 
 ---
@@ -1195,7 +1226,12 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-083 | **Safety supervisor rules** (owner decision, 2026-12-13; [record](docs/decisions/D-083.md)): a pressure reading invalid for 100 ms stops the pump and latches F11 (L-25); clearing a fault needs the brew rocker switched off → on after it latched, then held 3 s; in a fault the pump stops at once and the solenoid releases after L-20; the supervisor's gate also enforces L-06. Faults are not kept across a power cycle (a deliberate local action; SelfTest re-checks); a watchdog reset latches F10 at boot | §5.1 invariant 6 "brew rocker held 3 s" (refined) |
 | D-084 | **Ready notification** (owner decision, 2026-12-13): when the machine reaches Ready the ESP32-C3 notifies the owner, so a forgotten preheat is noticed; auto-off (L-19) still ends it after 45 min. Home network only, no cloud service (§2 out of scope). The same channel carries the D-062 stuck-SSR alert. The channel is chosen before P7 from: Home Assistant (local), Matter / HomeKit, self-hosted ntfy, tablet chime | — |
 | D-085 | **Boiler fill management** (owner decision, 2026-12-13; [record](docs/decisions/D-085.md)): with the solenoid closed the boiler is a sealed volume, so the pump (≈ 0.3 mL/rev, counted by the tacho) and the boiler-side pressure sensor measure any void: pump slowly until the pressure rises; the volume pumped first is the water that was missing. Used before every shot (the profile starts on a full boiler), as top-ups during Active idle, and as the D-041 wake check; the mL topped up per hour is logged as a leak-rate trend. Speeds, thresholds and the top-up interval are tuned in P5; L-01, L-02 and L-13 apply unchanged | — |
-| D-086 | **State machine refinements** (**provisional, owner review pending**, 2026-12-14; [record](docs/decisions/D-086.md)): hot water reachable from SteamHeat / Steaming by the brew rocker and left by either rocker; Cooldown → Heating below the brew band, → SteamHeat on the steam rocker; auto-off (L-19) also in SteamHeat and Steaming; brew rocker acts on an off → on edge; SelfTest runs for L-11's window, F04 on a rise, F09 on sanity failure, TC agreement deferred to P3. Details §3.6 | §3.6 transitions and SelfTest row (refined) |
+| D-086 | **State machine refinements** (owner decision, 2026-12-18; provisional since 2026-12-14; [record](docs/decisions/D-086.md)): `Adjusting` replaces Heating and Cooldown, `AtBrewTemp` replaces Ready; only `AtBrewTemp` starts a shot, at any other temperature the brew rocker flushes; hot water reachable from the steam states and left by either rocker, to `Adjusting` when steam goes off; the brew rocker acts on an off → on edge; auto-off (L-19) also in the steam states; SelfTest is a sanity check with no wait, and L-11 covers a stuck SSR in every state. Details §3.6 | §3.6 transitions and SelfTest row (refined) |
+| D-089 | **Flushing** (owner decision, 2026-12-18; [record](docs/decisions/D-089.md)): only a flick of the brew rocker moves water through the group, never the machine by itself; no pressure after ≈ 25 mL means no puck, so the start becomes a gentle flush and isn't logged; if V-27 shows L-13 can't be used, a fill check before and a stop after ≈ 100 mL replace it during a flush | Cooldown-only flush |
+| D-090 | **LED additions** (owner decision, 2026-12-18): brew LED blinks slowly while too hot; steam LED blinks slowly when hot but full of water, and is lit only while steam is really ready. A slow blink always means "not yet" | D-076 (refined: two more deviations from the stock lamps) |
+| D-091 | **No automatic water injection in v1** (owner decision, 2026-12-18): one 200 mL pitcher uses ≈ 18 g of steam, and the fill check refills before the next shot. The machine estimates steam used and suggests a refill; revisit after P6 | L-16 injection (unused in v1) |
+| D-093 | **Who changes which number** (owner decision, 2026-12-18): safety limits only through §0.2 and a new build; settings by the owner at any time; learned values are suggested, bounded, undoable and accepted by the owner. Only shots the owner approves count for learning; grind advice also needs a weighed dose, like-for-like shots, the median of five and three that agree | — |
+| D-094 | **Maintenance reminders** (owner decision, 2026-12-18): backflush, descale (every 2 months, Gaggia manual), relief valve and pump leakage (6 months), fresh water after 2 weeks unused. They remind and never block in v1. Never empty the pump: it must not run dry, so descaling leaves water in the tank, unlike Gaggia's steps | — |
 
 ### Hydraulics
 
@@ -1209,6 +1245,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-021 | *(Superseded by D-065)* Wetted path: metal fittings + PTFE; silicone suction-side only; stainless/plastic at FG304 ports; nothing new into the aluminium boiler | Barb + clamp test-rig plumbing |
 | D-022 | FG304 sanitized (80 °C, ≥ 20 min, discard) before food use | — |
 | D-087 | **Pressure never exceeds 12 bar, tests included** (owner decision, 2026-12-17). This is L-04 applied to every build, service mode and bench test. The relief-valve self-test keeps its lower cap (L-23); V-21 stops at 11.7 bar on the gauge. **Exception:** the unmodified stock machine, whose own pump and valve set its pressure, may exceed 12 bar while its baseline is logged (P3.2) | L-04 as a design constraint only |
+| D-088 | **The relief valve releases expanding water** (owner decision, 2026-12-18; [record](docs/decisions/D-088.md)): with the pump stopped, L-02 rises to 11.6 bar so the valve (L-03) can open without a fault; each opening is logged as a health check. For steam, heating continues and the steam LED asks for the knob (L-17). Subject to V-26 and P5.18 | L-02 single threshold; L-17 pause above 6 bar; V-24 solenoid bleed |
 
 ### Thermal, electrical and safety
 
@@ -1247,6 +1284,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-070 | Stock baseline (resolves D-069's open point; owner decision, 2026-12-10): after the leak fix the machine is reassembled semi-working to log data for the boiler model and the puck temperature offset (P3.1, P3.2, P3.4), before the cutover. Cold leak test first (D-069) | D-069 "owner decides" |
 | D-071 | **Machine power supply** (owner decision, 2026-12-12; parts ordered): Mean Well **IRM-90-24ST** (24 V 3.75 A, potted, Class II, 80–305 VAC, UL62368-1 / EN60335-1) on its own mains branch with a **T3.15A 250 V time-lag fuse** on Line after the rocker. Logic 5 V from a non-isolated **Traco TSR 1-2450E** behind a Schottky + 1000 µF hold-up, then a ferrite bead and capacitors; P6KE33A TVS across 24 V at the pump. Logic GND = PSU − = FG304 black (D-051 unchanged). Smallest adequate option for the prototype; heat derating checked against P3.3 (V-16), pump current measured in P4 (V-17) | D-028 supply choice (WX-DC2412S dual-output unit, failed V-15) |
 | D-076 | **Status LEDs: three red, on/off** (owner decision, 2026-12-13; [record](docs/decisions/D-076.md)) behind the power, brew and steam rocker windows, replacing the stock lamps. Patterns follow the stock lamps (D-073), with one deviation: Standby = slow power blink. Faults: blink count of the fault number on all three; F04 fast continuous blink. No WS2812B or level shifter in v1; RGB is a backlog item | D-030 (RGB addressable) |
+| D-092 | **Crash handling** (owner decision, 2026-12-18): the watchdog (L-18) starts before any output is enabled and is fed only after a full safety step; a panic resets at once; both latch F10 at boot. The panic message, or the last step started before a hang, survives the reset in RAM and is then stored and reported | — |
 
 ### Control and behavior
 
@@ -1344,6 +1382,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.33.0 | 2026-12-18 | Owner review finished (decisions queue). D-086 accepted and changed; D-088 to D-094. L-02, L-11, L-13, L-15, L-16, L-17. P1.13, P5.17–P5.20, P7.11; P5.12 order; V-25 to V-27. Guests and schedules moved to v1.1. |
 | 1.32.1 | 2026-12-18 | Tidy-up: P2 tasks, and the decisions inside each §13 group, are in ID order. Only rows moved. |
 | 1.32.0 | 2026-12-17 | Machine reassembled and running (Current status, P3, D-070). No longer leaks. D-087: pressure never above 12 bar, tests included (L-04, V-21), except the unmodified stock machine during baseline logging (P3.2). Backlog: stock mode follows the recorded stock curves. |
 | 1.31.4 | 2026-12-14 | §14: system review and research brainstorm (proposal, owner review). |
