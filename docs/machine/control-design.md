@@ -168,7 +168,8 @@ Placeholder boiler, puck offset 0, gains from the SIMC rule (`tools/sim/src/tuni
 | Go/no-go | Target | Simulated |
 |---|---|---|
 | Warm-up overshoot | ≤ 1.0 °C | **+1.7 °C, misses** |
-| Puck during a 30 s shot, fill at 3 mL/s | ±0.5 °C | **−2.6 / +0.9 °C, misses** |
+| Puck during a 30 s shot, default profile (fill at 2 mL/s) | ±0.5 °C | **−1.4 / +1.0 °C, misses** |
+| Puck during a 30 s shot, flat 9 bar (fill at 3 mL/s) | ±0.5 °C | **−2.6 / +0.9 °C, misses** |
 
 - "Puck" here is the boiler water minus the offset. The model has no puck, so the group's effect is missing.
 - The dip follows the fill flow (−0.6 °C at 1 mL/s): the element has to warm up before extra heat reaches the water.
@@ -202,11 +203,42 @@ Placeholder boiler, puck offset 0, gains from the SIMC rule (`tools/sim/src/tuni
 
 | Go/no-go | Target | Simulated |
 |---|---|---|
-| Steady pressure | ±0.2 bar | −0.01 / +0.03 bar |
-| Overshoot, shot | ≤ 0.5 bar | +0.05 bar |
+| Steady pressure, default profile | ±0.2 bar | −0.01 / +0.01 bar |
+| Steady pressure, flat 9 bar | ±0.2 bar | −0.01 / +0.03 bar |
+| Overshoot, default profile (3 s ramp) | ≤ 0.5 bar | +0.16 bar |
+| Overshoot, flat 9 bar | ≤ 0.5 bar | +0.05 bar |
 | Overshoot, 0 → 9 bar step into a soaked puck, 8 mL/s allowed | ≤ 0.5 bar | +0.42 bar |
 
+**Ramps.** Highest overshoot over eight puck fill volumes (0 to 35 mL), after a 5 s fill at 2 mL/s:
+
+| Ramp to 9 bar | At most 3 mL/s | 5 mL/s | 8 mL/s |
+|---|---|---|---|
+| None | +0.05 | +0.22 | +0.53 |
+| 0.5 s | +0.05 | **+0.71** | **+0.82** |
+| 1 s | +0.42 | +0.45 | +0.45 |
+| 2 s | +0.25 | +0.25 | +0.25 |
+| 3 s | +0.17 | +0.18 | +0.18 |
+
+So a ramp of 1 s or longer stays within 0.5 bar here. A shorter one with a high flow may not, and neither built-in profile uses one. Check again after P4.
+
 The simulated sensor has no noise or delay, and the controller's pump model is the simulator's own.
+
+---
+
+## Profile engine (P1.7)
+
+**Status:** implemented 2026-12-18 (`crates/control/src/profile/`, `crates/control/src/pour/`). The phase rules and the no-puck check are in the module docs. Starting values approved by the owner (D-098).
+
+| Value | Now | Re-derive from |
+|---|---|---|
+| Default profile, fill | 2 mL/s, at most 3 bar, 10 s | Real pucks, P5.15 |
+| Default profile, extraction | 3 s ramp to 9 bar, at most 3 mL/s | Real pucks, P5.15; the ramp table above after P4 |
+| Flat profile | 9 bar, at most 3 mL/s | D-082 brewing envelope |
+| Flush | 3 mL/s, at most 3 bar | Cup warming on the machine, P5 |
+| No puck: volume | 25 mL (D-089) | Volume at which pressure first rises in real shots, P5. **May be tight:** a basket with much space above the puck could take nearly this much |
+| No puck: pressure | below 0.5 bar | Open-group pressure, V-27. The simulator's open group gives 0.15 bar, which is a guess |
+
+**Shot record** (`proto::ShotRecord`): the Blackpill fills in profile, setpoint, duration, pumped volume, peak pressure and weight. The owner adds the weighed dose and the approval (D-093). Sending and storing it come with P7.
 
 ---
 
@@ -336,7 +368,7 @@ The equation is exact; the real uncertainty is trapped air, which adds pressure 
 | | Target | Simulated (provisional) |
 |---|---|---|
 | Steady pressure | ±0.2 bar | −0.01 / +0.03 bar |
-| Overshoot, shot | ≤ 0.5 bar | +0.05 bar |
+| Overshoot, shot (default / flat profile) | ≤ 0.5 bar | +0.16 / +0.05 bar |
 | Overshoot, direct 0 → 9 bar step | ≤ 0.5 bar | +0.42 bar |
 
 With the gains recalculated each time, the step stayed at or under 0.42 bar for every guess I tried (stretch 0.02–0.5 mL/bar, pump lag 50–400 ms). **Not tested:** gains that don't match the machine, and sensor noise.

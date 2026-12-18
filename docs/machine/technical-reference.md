@@ -100,7 +100,17 @@ If espflash finds no port, hold **BOOT** while plugging in the XIAO to force dow
 - **Fix:** no argument. The tool finds `deny.toml` at the repository root by itself. Run `cargo deny --manifest-path <workspace>/Cargo.toml check` locally before pushing a dependency change.
 - **Commit:** 8310a7f
 
+### A ramp made the pressure overshoot (P1.6, found in P1.7)
+
+- **Symptom:** in the simulator only. After a 2 mL/s fill, a 0.5 s ramp to 9 bar overshot by up to 0.75 bar at 3 mL/s and 1.76 bar at 8 mL/s. The go/no-go limit is 0.5 bar.
+- **Investigation:** the profile engine changes the ceilings in every step of a ramp. The controller's ramp test only covered pressure holding the pump, so ramps where flow holds it were scanned over ramp time, flow and puck size.
+- **Root cause:** while flow held the pump, any change of the ceilings restarted the pressure integral from the present flow. In a ramp that happened in every step, so water that was only building pressure was counted as flow through the puck.
+- **Fix:** the integral restarts only when the pressure ceiling comes down, the one case where the switch would jump. The same ramps now give 0.05 and 0.82 bar; the second still misses, so fast ramps at high flow stay a known limit (`control-design.md`). Tests: `a_ramp_while_flow_holds_the_pump_does_not_count_the_fill_as_puck_flow`, `a_constant_pressure_ceiling_does_not_count_the_rise_as_puck_flow`.
+- **Commits:** e8a61af, d51c971
+
 ## Known limitations and open items
+
+- A ramp shorter than 1 s with more than 3 mL/s allowed can overshoot 9 bar by more than 0.5 bar in simulation. No built-in profile does this.
 
 - L-11 can't see a stuck SSR while the controller keeps switching the heater on: it needs 20 s of commanded off to judge. When the boiler passes its target the controller stops asking, and the check starts.
 
