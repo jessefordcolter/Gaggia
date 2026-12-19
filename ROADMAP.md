@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.39.0** |
+| Version | **1.40.0** |
 | Status | Active |
 | Date | 2026-12-18 |
 | Owner | Jesse Smith |
@@ -174,7 +174,7 @@ A Gaggia Classic Pro that pulls **consistently excellent espresso** and **steams
 | Hot water from wand | Required | P6 |
 | Full safety stack (§5) including stuck-SSR detection and alarm (D-062) | Required | P1, P2, P5 |
 | Software dry-run detection | Required | P1, P4 |
-| Boiler fill management: fill check before every shot, top-ups during long preheats, leak-rate log (D-085) | Required | P1, P5 |
+| Boiler fill management: full before every shot, top-ups during long preheats, leak-rate log (D-085, D-103) | Required | P1, P5 |
 | Stealth operation with stock rockers + RGB status lights | Required | P2, P5 |
 | Standby / active modes, auto-off (45 min) | Required | P1 |
 | Settings in flash (versioned + CRC), export/import | Required | P2, P7 |
@@ -346,9 +346,10 @@ stateDiagram-v2
   SelfTest --> Fault: any check fails
   SelfTest --> Adjusting: pass
   Standby --> SelfTest: wake (phone · schedule · flick of either rocker)
-  Adjusting --> AtBrewTemp: puck temp in band
-  AtBrewTemp --> Adjusting: out of band
+  Adjusting --> AtBrewTemp: puck temp in band, boiler full
+  AtBrewTemp --> Adjusting: out of band · top-up due
   AtBrewTemp --> Brewing: brew rocker off → on
+  Adjusting --> Brewing: flick during a top-up
   Brewing --> AtBrewTemp: rocker off · target reached · timeout (L-15)
   Adjusting --> Flushing: brew rocker off → on
   Brewing --> Flushing: no puck (no pressure after ≈ 25 mL)
@@ -376,15 +377,16 @@ stateDiagram-v2
   }
 ```
 
-**D-086 (accepted 2026-12-18):** the brew rocker acts only on an off → on edge, so a rocker left on (after a fault clear, at boot, after a timeout) never moves water; the steam rocker is a level (a mode switch). Only `AtBrewTemp` starts a shot, which enforces L-22. `Adjusting` replaces Heating and Cooldown: the temperature controller heats or waits, and the state only says the puck temperature is out of band. Pre-infusion and extraction phases belong to the profile engine (P1.7). Steaming lasts until the steam rocker goes off. Idle = time since the latest rocker edge or state entry. A remote Standby request is accepted in Adjusting, AtBrewTemp, SteamHeat and Steaming. SelfTest only checks that the readings are sane (F09); L-11 then runs in every state with the heater off. A setting chooses what power-on does: heat (default) or Standby. Flushing rules: D-089.
+**D-086 (accepted 2026-12-18):** the brew rocker acts only on an off → on edge, so a rocker left on (after a fault clear, at boot, after a timeout) never moves water; the steam rocker is a level (a mode switch). Only `AtBrewTemp`, or a top-up in progress while in band (D-103), starts a shot, which enforces L-22. `Adjusting` replaces Heating and Cooldown: the temperature controller heats or waits, and the state says the machine isn't ready: puck temperature out of band, or boiler not full (D-103). Pre-infusion and extraction phases belong to the profile engine (P1.7). Steaming lasts until the steam rocker goes off. Idle = time since the latest rocker edge or state entry. A remote Standby request is accepted in Adjusting, AtBrewTemp, SteamHeat and Steaming. SelfTest only checks that the readings are sane (F09); L-11 then runs in every state with the heater off. A setting chooses what power-on does: heat (default) or Standby. Flushing rules: D-089.
 
 **Every state → `Fault`** on any §5.2 fault condition (not drawn, for readability). In `Fault`: heater SSR off, pump at 0, solenoid released after L-20 (D-083), status LEDs show the fault code, and the reason is recorded.
 
 | State | Heater | Pump | Solenoid | Notes |
 |---|---|---|---|---|
 | Standby | off | 0 | released | Electronics awake, Wi-Fi up, ≈ 1–3 W |
-| SelfTest | off | 0 | released | Sensor sanity only, a single valid reading of each (F09); boiler fill check before a remote wake (P1.12) |
+| SelfTest | off | 0 | released | Sensor sanity only, a single valid reading of each (F09). |
 | Adjusting / AtBrewTemp | PID (brew) | 0 | released | In band: ±1 °C at the puck. Leaves AtBrewTemp above +2 °C at once (L-22), below −2 °C after 5 s *(tune P5)* |
+| Adjusting, while filling | off | 3 mL/s, at most 3 bar | released | Only while the boiler isn't full (D-103). Boiler sealed; ends at L-13 at the latest |
 | Brewing | PID + feed-forward | profile | **energized** | Profile engine active |
 | HotWater | PID | low flow | released | Knob open. Knob closed: the pump slows to hold a low pressure *(set after V-10)*. Target temperature: a default and a custom setting (P6). Ends at L-15 |
 | SteamHeat / Steaming | 100 % below target; pressure control | 0 | released | 155 °C cap. Trapped water: L-17, D-088 |
@@ -551,9 +553,9 @@ Initial values: a value marked *(tune)* is finalized in the named phase and the 
 | L-10 | Boiler TC open (MAX6675 fault bit D2; D-064); frozen or slow readings caught by L-09 | any | Heater off, latch, immediately |
 | L-11 | Stuck SSR | SSR commanded off, temp rise > 10 °C in 20 s *(provisional; set from the P3.2 logs)*. A healthy element coasts up by ≈ 6 °C in the placeholder model | Latch; pump 0; fast-blink alarm + phone notification "switch the machine off" (D-062) |
 | L-12 | *(Retired 2026-12-18, D-102)* Heater not heating | Covered by L-09, which acts within about 30 s wherever the boiler should clearly warm up. The number isn't reused | — |
-| L-13 | Dry run | Pumped volume > expected fill + 40 mL with pressure < 0.3 bar *(tune P4)*. **Applies only where an open group is ruled out:** in the fill check (boiler sealed, P1.12), and in a shot once a puck has been recognized (D-101, V-27) | Pump 0, latch |
+| L-13 | Dry run | Pumped volume > expected fill + 40 mL with pressure < 0.3 bar *(tune P4)*. **Applies only where an open group is ruled out:** while filling in `Adjusting` (boiler sealed, D-103), where the expected fill is the steam-used estimate (D-091) or 0 and the fault comes if the boiler isn't full by then, whatever the pressure; and in a shot once a puck has been recognized (D-101, V-27) | Pump 0, latch |
 | L-14 | Pump stall / driver trip | Commanded ≥ 300 RPM, no tacho edge for 1 s | Speed 0 (manual: restart requires 0), latch |
-| L-15 | Shot, flush and hot-water timeout | 120 s from the rocker, fill check included. **To set later:** a volume limit for hot water, after the V-27 rig test (D-101) | End it; a new flick continues |
+| L-15 | Shot, flush and hot-water timeout | 120 s from the rocker. **To set later:** a volume limit for hot water, after the V-27 rig test (D-101) | End it; a new flick continues |
 | L-16 | Steam water-injection budget | 80 mL per steam session | Unused in v1: no automatic injection (D-091). Re-derive first: the boiler holds only ≈ 100 mL (V-26) |
 | L-17 | Trapped water or air (steam heat-up) | P > P_sat(T) + 1 bar | Keep heating to steam temperature (L-06 still caps); not "steam ready"; signal "open the knob briefly" (D-088) |
 | L-18 | Watchdog | IWDG ≈ 250 ms | Reset → safe state (invariant 4) |
@@ -726,7 +728,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P1.9 | *(written and in the simulator 2026-12-18; L-13 in the fill check comes with P1.12, values wait for P3.4 and P4)* **Estimators / detectors:** one module measures pumped volume for the fill check, dry run and flow; flow from tacho with slip table; stuck SSR (L-11); dry run (L-13); stall (L-14); heating check for a bad TC or a dead heater (L-09, D-102). Stop-at-weight prediction moved to P8.9 |
 | P1.10 | *(written 2026-12-18; values wait for P3.4 and P4)* `crates/model` (`no_std`, D-078): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
 | P1.11 | *(in progress: runner and twenty scenarios, 2026-12-18)* `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
-| P1.12 | **Boiler fill management (D-085):** fill check (solenoid closed, slow pump, volume until the pressure rises) before every shot and as the D-041 wake check; top-ups during Active idle; leak-rate log (mL/h). Shares the pumped-volume count with dry run (L-13); a leaky-boiler scenario joins the P1.11 library. Must also cover a shot after steaming: without the check, the boiler's empty space reads as "no puck" (D-089) |
+| P1.12 | **Boiler fill management (D-085, D-103):** part of `Adjusting` (solenoid closed, gentle pump, until the pressure rises): at start-up, after steam and as top-ups; the brew LED only with a full boiler; leak-rate log (mL/h). Shares the pumped-volume count with dry run (L-13). Scenarios: shot after steaming, leaky boiler, empty tank |
 | P1.13 | ✅ 2026-12-18 · **Review changes, before other code:** D-086 final (fixes a shot starting on a steam-hot boiler), D-088 to D-090; one `Machine::step` that runs the state machine and the supervisor, so no other code can build a permit; L-11 and L-02 values; simulator heater power ≈ 1325 W (V-01); `go_no_go_` test names; chosen clippy lints; `cargo-deny` in CI; `tools/check_limits.py` fails on a line it can't read |
 
 **Deliverables:** `crates/proto`, `crates/control`, `crates/model`, `tools/sim`, passing in CI · `docs/machine/control-design.md` (models, tuning rationale per §4.2).
@@ -1302,6 +1304,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-085 | **Boiler fill management** (owner decision, 2026-12-13; [record](docs/decisions/D-085.md)): with the solenoid closed the boiler is a sealed volume, so the pump (≈ 0.3 mL/rev, counted by the tacho) and the boiler-side pressure sensor measure any void: pump slowly until the pressure rises; the volume pumped first is the water that was missing. Used before every shot (the profile starts on a full boiler), as top-ups during Active idle, and as the D-041 wake check; the mL topped up per hour is logged as a leak-rate trend. Speeds, thresholds and the top-up interval are tuned in P5; L-01, L-02 and L-13 apply unchanged | — |
 | D-086 | **State machine refinements** (owner decision, 2026-12-18; provisional since 2026-12-14; [record](docs/decisions/D-086.md)): `Adjusting` replaces Heating and Cooldown, `AtBrewTemp` replaces Ready; only `AtBrewTemp` starts a shot, at any other temperature the brew rocker flushes; hot water reachable from the steam states and left by either rocker, to `Adjusting` when steam goes off; the brew rocker acts on an off → on edge; auto-off (L-19) also in the steam states; SelfTest is a sanity check with no wait, and L-11 covers a stuck SSR in every state. Details §3.6 | §3.6 transitions and SelfTest row (refined) |
 | D-089 | **Flushing** (owner decision, 2026-12-18; [record](docs/decisions/D-089.md)): only a flick of the brew rocker moves water through the group, never the machine by itself; no pressure after ≈ 25 mL means no puck, so the start becomes a gentle flush and isn't logged; if V-27 shows L-13 can't be used, a fill check before and a stop after ≈ 100 mL replace it during a flush | Cooldown-only flush |
+| D-103 | **How the boiler is kept full** (owner decision, 2026-12-18; [record](docs/decisions/D-103.md)): the brew LED lights only when the boiler is at temperature **and** full, so a flick starts the shot at once. `Adjusting` does both: while the boiler isn't full it pumps (solenoid released, heater off) until the pressure is 1 bar above steam pressure. It fills (1) at every start, before any heat; (2) after steam, once back in the brew band; (3) as a top-up: AtBrewTemp goes back to Adjusting when the pressure is below 0.5 bar and no water has moved for 10 min. A flick during a top-up still starts the shot; during any other fill it flushes. L-13 latches F07 (empty tank) if the boiler isn't full in time. A top-up doesn't restart the idle time (L-19). mL topped up per hour is the leak rate; other fills don't count. The steam knob is taken as closed. Starting values, tuned in P5.16 | D-085's check at every shot |
 | D-090 | **LED additions** (owner decision, 2026-12-18): brew LED blinks slowly while too hot; steam LED blinks slowly when hot but full of water, and is lit only while steam is really ready. A slow blink always means "not yet" | D-076 (refined: two more deviations from the stock lamps) |
 | D-091 | **No automatic water injection in v1** (owner decision, 2026-12-18): one 200 mL pitcher uses ≈ 18 g of steam, and the fill check refills before the next shot. The machine estimates steam used and suggests a refill; revisit after P6 | L-16 injection (unused in v1) |
 | D-093 | **Who changes which number** (owner decision, 2026-12-18): safety limits only through §0.2 and a new build; settings by the owner at any time; learned values are suggested, bounded, undoable and accepted by the owner. Only shots the owner approves count for learning; grind advice also needs a weighed dose, like-for-like shots, the median of five and three that agree | — |
@@ -1462,6 +1465,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.40.0 | 2026-12-18 | D-103: the brew LED means at temperature and full; `Adjusting` also fills the boiler, at start-up, after steam and for top-ups (§3.6 diagram, text and state table); L-13 while filling; L-15 wording; scope row, P1.12. |
 | 1.39.0 | 2026-12-18 | D-102: L-12 and F05 retired; L-09 and F02 cover a dead heater. §5.2, §5.3, P1.9, P5.12. Current status. |
 | 1.38.0 | 2026-12-18 | D-101: L-09, L-12 and L-13 apply only where a healthy machine can't trip them (measured in the simulator). New L-26: flush volume, from D-089. §3.6 flushing row. Hot water stays on L-15 alone until V-27, which now also tests pump effort and current. Stop-at-weight prediction moved from P1.9 to P8.9. P1.9 written. One open decision: L-12. P1.11 scenario count. Current status. |
 | 1.37.0 | 2026-12-18 | P1.8 written and in the simulator. D-099: phase exits, and hot water until V-10 (queue settled). D-100: steam starting values. V-29: where the group and wand draw from. P1.12 must cover a shot after steaming. P1.11 scenario count. Current status. |
