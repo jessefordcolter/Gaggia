@@ -155,6 +155,10 @@ The detail behind `ROADMAP.md` §9, moved here in roadmap 1.42.0. §9 says what 
 - *Method:* Look inside when the boiler is open
 - *Known so far:* Open (2026-12-18), raised by P1.8. Only the simulator depends on it
 
+**V-30: WeAct Mini Debugger: does its 3V3 pin supply power, or only sense the target's voltage?**
+- *Method:* Debugger on USB with nothing connected to its pins: multimeter from 3V3 to GND. About 3.3 V means it supplies power. No voltage isn't proof that it only senses: check the debugger's schematic too
+- *Known so far:* Open (2026-12-18). Until then the service cable leaves 3V3 unconnected while the machine is powered (D-109)
+
 ### Closed
 
 V-06, V-07, V-12, V-14 and V-20 are in `parts.md`, V-19 in `control-design.md`, V-23 in `gaggia-stock.md`.

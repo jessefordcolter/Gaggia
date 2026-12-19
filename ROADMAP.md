@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.42.0** |
+| Version | **1.43.0** |
 | Status | Active |
 | Date | 2026-12-18 |
 | Owner | Jesse Smith |
@@ -677,7 +677,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | Heater SSR · solenoid module | GPIO ×2 | Pull-downs |
 | Rockers (brew, steam) | GPIO + EXTI ×2 | Debounced; low-voltage after rewiring |
 | Status LEDs | GPIO ×3 | Red, on/off (D-076); drive chosen in P2.4 |
-| Debug | SWD + RTT | Port routed to an accessible spot (D-043) |
+| Debug | SWD + RTT, NRST, 2 spare GPIO | 8-pin rear service connector (D-109) |
 
 | Go/no-go | Target |
 |---|---|
@@ -708,7 +708,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | | Stock pressure may exceed 12 bar (D-087) and the XDB401 ends there: fit the 0–14 bar reference gauge beside it and note the peak |
 | P3.3 | Map temperatures during a long steam session: planned PSU, pump, fuse, controller and LED locations (V-16), the XDB401 body (V-02) and the reservoir water (V-22) |
 | P3.4 | Fit `crates/model` parameters; tune the L-09 heating-rate thresholds; measure the stock puck offset; tune the temperature controller to the fitted model (D-096, D-106); check L-27's upper end against the offset (D-105) |
-| P3.5 | Measure the chassis for CAD; place FG304, filter, PSU, controller, SSR and cutout; debug connector with SWD and spare I/O in a rear vent hole, 3D-printed (D-043) |
+| P3.5 | Measure the chassis for CAD; place FG304, filter, PSU, controller, SSR and cutout; 8-pin service connector in a rear vent hole, 3D-printed (D-109) |
 | P3.6 | Document the stock wiring as found in `gaggia-stock.md`, from the photos already taken; inspect the crimps |
 | P3.7 | **Group-head lag:** clamp the bead TC to the group during warm-ups and back-to-back shots; record how far the group trails the boiler once Ready (D-055) |
 | P3.8 | **Wear-part survey.** Checklist and findings: `gaggia-stock.md`. Still open when the machine is next apart: boiler gasket and solenoid valve trails, end fittings of the braided hose, how the top-port thermostat mounts (§8.2 #17) |
@@ -1023,6 +1023,7 @@ Open checks are answered by a measurement or an inspection. Methods and what is 
 | V-27 | Flushing or open wand against an empty tank: can pressure or pump effort tell them apart? | They can; if not, D-089's water check and volume limit stay | P4.9, P5 |
 | V-28 | XDB401 signal at 0 bar, under slight vacuum, and with the wire off, against L-25's 0.5 V | A healthy sensor reads valid, a cut wire invalid. The owner approves any new edge | P2.4 |
 | V-29 | Where the group and the wand draw from inside the boiler | Seen; only the simulator depends on it | P5 |
+| V-30 | WeAct Mini Debugger: does its 3V3 pin supply power or only sense the target? | Known; until then the cable leaves 3V3 unconnected while the machine is powered (D-109) | P2 |
 
 **Closed:** results that still matter. Evidence is in the document named.
 
@@ -1287,6 +1288,7 @@ This index is authoritative. The reasons, consequences and rejected alternatives
 | D-099 | **Phase exits and hot water**: a phase's time counts from the start of the phase; volume and weight count from the start of the shot. Hot water uses the flush values (D-098) until V-10 is measured |
 | D-100 | **Steam, starting values**: hot enough for steam = the boiler temperature makes at least the target less 0.5 bar; a refill is suggested after 40 g of steam (D-091), on the phone only (P7). Tuned in P6; P6.2 settles the 40 g |
 | D-105 | **Brew setpoint range:** L-27, 85 to 96 °C at the puck, checked where the Blackpill takes the setting, whoever sends it (P2.3, P7). P3.4 checks that at 96 °C plus the puck offset the boiler stays below boiling |
+| D-109 | **Rear service connector:** 8 pins: SWD with 3V3 and GND, NRST, two spare GPIO, a second GND. Keyed and covered, no actuator signals. 3V3 is never driven from both ends ↗ |
 
 ### Connectivity
 
@@ -1366,8 +1368,8 @@ The newest five versions. Older ones are in Git, tagged `roadmap-vX.Y.Z`.
 
 | Version | Date | Change |
 |---|---|---|
+| 1.43.0 | 2026-12-18 | D-109: 8-pin rear service connector (§7 P2 peripheral table, P3.5). New check V-30: the debugger's 3V3 pin. |
 | 1.42.0 | 2026-12-18 | Trimmed for printing (D-107): finished work, replaced decisions, part order status and §15 removed; §6, §8.2, §9 and §13 shortened; details moved to `bench.md`, `parts.md`, `gaggia-stock.md` and the decision records. D-108: only the stock braided silicone hose (P5.8, §3.2, §8.2). P5.5 removed, done in V-01. |
 | 1.41.0 | 2026-12-18 | P1 closed; its two temperature targets move to P3 (D-106); P2 is the current phase. D-104: L-09 not while filling. D-105: L-27, brew setpoint range; P2.3 and P3.4. Decisions queue empty. Current status. |
 | 1.40.0 | 2026-12-18 | D-103: the brew LED means at temperature and full; `Adjusting` also fills the boiler, at start-up, after steam and for top-ups (§3.6 diagram, text and state table); L-13 while filling; L-15 wording; scope row, P1.12. |
 | 1.39.0 | 2026-12-18 | D-102: L-12 and F05 retired; L-09 and F02 cover a dead heater. §5.2, §5.3, P1.9, P5.12. Current status. |
-| 1.38.0 | 2026-12-18 | D-101: L-09, L-12 and L-13 apply only where a healthy machine can't trip them (measured in the simulator). New L-26: flush volume, from D-089. §3.6 flushing row. Hot water stays on L-15 alone until V-27, which now also tests pump effort and current. Stop-at-weight prediction moved from P1.9 to P8.9. P1.9 written. One open decision: L-12. P1.11 scenario count. Current status. |
