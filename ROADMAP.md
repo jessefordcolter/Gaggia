@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.43.0** |
+| Version | **1.44.0** |
 | Status | Active |
 | Date | 2026-12-18 |
 | Owner | Jesse Smith |
@@ -283,6 +283,7 @@ flowchart LR
 | One 24 V PSU; logic 5 V comes from a **non-isolated** buck, so logic GND = PSU − = FG304 black. Star ground at PSU −; chassis earth is protective earth only, never a signal return | D-028, D-051, D-071 |
 | The PSU branch has its own **T3.15A 250 V time-lag** fuse on Line, after the rocker; the heater's thermal fuse (D-066) never covers it. The PSU is Class II and has no earth terminal; protective earth still goes to the chassis and boiler | D-071 |
 | 5 V buck input behind a Schottky + 1000 µF hold-up (rides through short 24 V dips and buffers pump-side spikes); P6KE33A TVS across 24 V at the pump connector; ferrite bead + capacitors on the 5 V output; keep the buck and its loops away from the ADS1015, XDB401 lines and TC leads | D-071 |
+| The ESP32-C3's 5 V feed has its own Schottky (cathode to the XIAO's 5 V pin), so USB power and the buck never feed each other | D-110 |
 | Stranded wire into screw terminals is twisted or ferruled, **never solder-tinned** (solder creeps under the screw and loosens with heat cycling) | D-026, D-071 |
 | FG304 `0V` (brown) is **left unconnected**, capped and insulated (connecting it to logic GND would join it to black) | D-051 |
 | Every MCU/ADC input stays ≤ 3.3 V: **10 kΩ / 20 kΩ** for 5 V signals (TACHO, 5 V rail sense), **10 kΩ / 27 kΩ** only for the XDB401 (4.5 V max) | D-052 |
@@ -706,9 +707,9 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P3.2 | Log: cold warm-up · idle cycling · ≥ 10 shots with the **basket probe** · ≥ 3 steam sessions incl. a **knob-closed steam heat-up** · back-to-back shots |
 | | With them: boiler pressure in the warm-up and after each shot (V-24), and the temperatures where the brew and steam thermostats switch |
 | | Stock pressure may exceed 12 bar (D-087) and the XDB401 ends there: fit the 0–14 bar reference gauge beside it and note the peak |
-| P3.3 | Map temperatures during a long steam session: planned PSU, pump, fuse, controller and LED locations (V-16), the XDB401 body (V-02) and the reservoir water (V-22) |
+| P3.3 | Map temperatures during a long steam session: planned PSU, pump, fuse, controller, ESP32-C3 (D-110) and LED locations (V-16), the XDB401 body (V-02) and the reservoir water (V-22) |
 | P3.4 | Fit `crates/model` parameters; tune the L-09 heating-rate thresholds; measure the stock puck offset; tune the temperature controller to the fitted model (D-096, D-106); check L-27's upper end against the offset (D-105) |
-| P3.5 | Measure the chassis for CAD; place FG304, filter, PSU, controller, SSR and cutout; 8-pin service connector in a rear vent hole, 3D-printed (D-109) |
+| P3.5 | Measure the chassis for CAD; place FG304, filter, PSU, controller, SSR and cutout; 8-pin service connector and, beside it, the ESP32-C3 with its USB-C reachable, each in a rear vent hole, 3D-printed (D-109, D-110); relocate the two vents |
 | P3.6 | Document the stock wiring as found in `gaggia-stock.md`, from the photos already taken; inspect the crimps |
 | P3.7 | **Group-head lag:** clamp the bead TC to the group during warm-ups and back-to-back shots; record how far the group trails the boiler once Ready (D-055) |
 | P3.8 | **Wear-part survey.** Checklist and findings: `gaggia-stock.md`. Still open when the machine is next apart: boiler gasket and solenoid valve trails, end fittings of the braided hose, how the top-port thermostat mounts (§8.2 #17) |
@@ -992,7 +993,7 @@ Order status, supplier and price: `docs/reference/orders.md`. Threads on the rig
 | 25 | RC snubber for the solenoid module | Used as supplied (D-067); values in `parts.md`. Upgrade: C1 as 0.1 µF X2, ≥ 275 VAC | P2 |
 | 26 | PSU branch fuse, Bel 5HT 3.15-R | 5 × 20 mm ceramic, 3.15 A 250 VAC. **Before fitting:** marked time-lag (V-16) | P5 |
 | 27 | Holder for #26, Littelfuse 01500274Z | Inline, enclosed, 350 V 10 A. Cool end of the slot, short leads: their temperature rating is unknown | P5 |
-| 28 | Hold-up diode, 1N5819 | Schottky 40 V 1 A, in front of the 5 V buck (D-071) | P2 |
+| 28 | Schottky diode 1N5819, 2 | 40 V 1 A: hold-up in front of the 5 V buck (D-071); ESP32-C3 5 V feed (D-110) | P2 |
 | 29 | Hold-up capacitor, Panasonic EEU-FR1H102 | 1000 µF 50 V 105 °C, at the buck input. Kit capacitors (16–25 V) never go on 24 V | P2 |
 | 30 | TVS diode, P6KE33A | 28.2 V standoff, 45.7 V clamp, across 24 V at the pump connector | P4 |
 | 31 | Ferrite bead, Laird 28C0236-0EW-10 | ≈ 1 kΩ at 100 MHz, 5 A, on the 5 V output; then 47–100 µF, and 100 nF per IC | P2 |
@@ -1203,6 +1204,7 @@ This index is authoritative. The reasons, consequences and rejected alternatives
 | D-079 | **Link UART:** 8N1; 115200 for bring-up, 1 Mbaud after P2.7; both chips on crystal clocks; ESP32-C3 on UART1, away from GPIO20/21; no hardware flow control ↗ |
 | D-080 | **Link CRC:** 16-bit Koopman 0xD175, parameters in `crates/proto`. CRC-16 or CRC-32 is settled with the P2.7 error model ↗ |
 | D-081 | Integer overflow is never silent: `firmware/machine` release builds keep overflow checks on, so an overflow resets to the safe state (§4.5) |
+| D-110 | **The ESP32-C3 mounts in a rear vent hole** beside the service connector, USB-C reachable from outside. The two vent holes used are relocated. A Schottky in its 5 V feed keeps USB power out of the machine ↗ |
 
 ### Hydraulics
 
@@ -1368,8 +1370,8 @@ The newest five versions. Older ones are in Git, tagged `roadmap-vX.Y.Z`.
 
 | Version | Date | Change |
 |---|---|---|
+| 1.44.0 | 2026-12-18 | D-110: the ESP32-C3 mounts in a second rear vent hole, with a Schottky in its 5 V feed (§3.3, P3.3, P3.5, §8.2 #28). |
 | 1.43.0 | 2026-12-18 | D-109: 8-pin rear service connector (§7 P2 peripheral table, P3.5). New check V-30: the debugger's 3V3 pin. |
 | 1.42.0 | 2026-12-18 | Trimmed for printing (D-107): finished work, replaced decisions, part order status and §15 removed; §6, §8.2, §9 and §13 shortened; details moved to `bench.md`, `parts.md`, `gaggia-stock.md` and the decision records. D-108: only the stock braided silicone hose (P5.8, §3.2, §8.2). P5.5 removed, done in V-01. |
 | 1.41.0 | 2026-12-18 | P1 closed; its two temperature targets move to P3 (D-106); P2 is the current phase. D-104: L-09 not while filling. D-105: L-27, brew setpoint range; P2.3 and P3.4. Decisions queue empty. Current status. |
 | 1.40.0 | 2026-12-18 | D-103: the brew LED means at temperature and full; `Adjusting` also fills the boiler, at start-up, after steam and for top-ups (§3.6 diagram, text and state table); L-13 while filling; L-15 wording; scope row, P1.12. |
-| 1.39.0 | 2026-12-18 | D-102: L-12 and F05 retired; L-09 and F02 cover a dead heater. §5.2, §5.3, P1.9, P5.12. Current status. |

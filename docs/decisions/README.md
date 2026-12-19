@@ -42,3 +42,4 @@ Records never restate limit values. They link to `L-##` in §5.2, which owns the
 | [D-101](D-101.md) | When the heating and dry-run checks apply |
 | [D-103](D-103.md) | How the boiler is kept full |
 | [D-109](D-109.md) | Rear service connector, 8 pins |
+| [D-110](D-110.md) | ESP32-C3 in a rear vent hole |

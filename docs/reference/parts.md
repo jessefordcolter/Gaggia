@@ -154,6 +154,8 @@ Sources: `ESP32/esp32-c3_datasheet_en.pdf` (ESP32-C3 Series Datasheet v2.5), `ES
 | XIAO header | TX = GPIO21 (D6), RX = GPIO20 (D7) | [XIAO ESP32-C3 datasheet, *Hardware Overview*, p.5] |
 | Boot messages | By default the ROM prints boot messages on **UART0** and USB Serial/JTAG during SPI boot; EFUSE_UART_PRINT_CONTROL and GPIO8 can disable UART0 printing | [ESP32-C3 DS v2.5, §3.2, Table 3-4, p.31–32] |
 | Power-up glitch | U0RXD (GPIO20): low-level output glitch, 5 ns typical | [ESP32-C3 DS v2.5, Table 2-2, p.18] |
+| 5 V pin (XIAO) | Connected to USB 5 V. As an input it needs a diode, anode to the supply, cathode to the pin (D-110) | [Seeed wiki, *Getting Started with XIAO ESP32C3*, read 2026-12-18] |
+| Working temperature (XIAO) | −40 to 85 °C | [Seeed wiki, *Getting Started with XIAO ESP32C3*, read 2026-12-18] |
 | Crystal (XIAO) | 40 MHz | [Measured 2026-12-10, espflash report; `docs/machine/technical-reference.md`] |
 
 ## Worldsemi WS2812B: addressable RGB LED (V-03)
@@ -190,7 +192,7 @@ These parts need a datasheet (or a label photo) in `hardware/datasheets/` before
 | SN74AHCT125N level shifter | RGB backlog only (D-076) |
 | Thermal fuse (15 A), manual-reset cutout (170 °C) | V-01, D-066 |
 | P6KE33A TVS (standoff and clamp voltages quoted in D-071) | D-071, P4 |
-| 1N5819 Schottky (hold-up diode) | D-071, P2 |
+| 1N5819 Schottky (hold-up diode; ESP32-C3 5 V feed) | D-071, D-110, P2 |
 | Panasonic EEU-FR1H102B 1000 µF 50 V | D-071, P2 |
 | Laird 28C0236-0EW-10 ferrite bead | D-071, P2 |
 | Bel 5HT 3.15-R fuse (time-lag marking) | D-071, V-16 |
