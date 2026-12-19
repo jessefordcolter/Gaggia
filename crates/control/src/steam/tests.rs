@@ -3,6 +3,7 @@
 use units::{Grams, JoulesPerKelvin, MlPerSec, Watts, WattsPerKelvin};
 
 use super::*;
+use crate::heat::BoilerEnergy;
 use crate::limits::STEAM_TARGET_DEFAULT;
 
 fn at(ms: u64) -> Instant {
@@ -148,7 +149,7 @@ fn an_ordinary_warm_up_of_a_full_boiler_is_not_trapped_water_yet() {
 
 /// 1 g of steam takes 1 s of heat; the boiler stores 1 g's worth per °C and
 /// loses nothing unless a test says so.
-const USED: UsedParams = UsedParams {
+const USED: BoilerEnergy = BoilerEnergy {
     heater_power: Watts::new(2_163.0),
     heat_capacity: JoulesPerKelvin::new(2_163.0),
     loss: WattsPerKelvin::new(0.0),
@@ -201,7 +202,7 @@ fn heat_that_warms_the_boiler_is_not_steam_and_cooling_gives_it_back() {
 #[test]
 fn losses_to_the_room_are_not_steam() {
     // 114 °C above the room at half the heater's power.
-    let lossy = UsedParams {
+    let lossy = BoilerEnergy {
         loss: WattsPerKelvin::new(2_163.0 / 228.0),
         ..USED
     };

@@ -138,6 +138,8 @@ pub struct Drive {
     pub boiler: Celsius,
     /// Reservoir water temperature.
     pub inlet: Celsius,
+    /// The reservoir is empty: the pump turns in air and moves no water.
+    pub tank_empty: bool,
 }
 
 /// The model's state. Read it through the accessors.
@@ -249,10 +251,14 @@ impl Hydraulics {
 
         let outlet = self.pressure + f64::from(p.check_valve_opens.get());
         // Never negative: the check valve.
-        self.inflow = (f64::from(PUMP_ML_PER_REV) * self.speed / S_PER_MIN
-            - f64::from(PUMP_OFFSET_ML_PER_S)
-            - slip * outlet)
-            .max(0.0);
+        self.inflow = if drive.tank_empty {
+            0.0
+        } else {
+            (f64::from(PUMP_ML_PER_REV) * self.speed / S_PER_MIN
+                - f64::from(PUMP_OFFSET_ML_PER_S)
+                - slip * outlet)
+                .max(0.0)
+        };
         let relief = f64::from(p.relief_flow_per_bar)
             * (self.pressure - f64::from(p.relief_opens.get())).max(0.0);
         // Never negative: air would enter instead of water.
@@ -367,6 +373,7 @@ mod tests {
             knob: false,
             boiler: ROOM,
             inlet: ROOM,
+            tank_empty: false,
         }
     }
 
@@ -412,6 +419,18 @@ mod tests {
         // Slip scales with 1/viscosity: 1.519 ÷ 1.002 more dead-head.
         assert!((b.pressure().get() - 10.24).abs() < 0.02, "{b:?}");
         assert!(b.pressure() > a.pressure());
+    }
+
+    #[test]
+    fn a_pump_on_an_empty_tank_turns_but_moves_no_water() {
+        let mut h = Hydraulics::at(ROOM);
+        let dry = Drive {
+            tank_empty: true,
+            ..drive(1_500.0, false)
+        };
+        run(&mut h, 5, &dry);
+        assert!(h.speed().get() > 1_499.0, "{h:?}");
+        assert_eq!((h.inflow().get(), h.pressure().get()), (0.0, 0.0));
     }
 
     #[test]

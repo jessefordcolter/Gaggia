@@ -19,7 +19,7 @@ import re
 import sys
 
 # Rust type of a limit constant → the unit §5.2 writes it in.
-UNIT_OF_TYPE = {"Bar": "bar", "BarDelta": "bar", "Celsius": "°C", "CelsiusDelta": "°C", "Millis": "ms", "Rpm": "rpm"}
+UNIT_OF_TYPE = {"Bar": "bar", "BarDelta": "bar", "Celsius": "°C", "CelsiusDelta": "°C", "Millis": "ms", "Millilitres": "ml", "Rpm": "rpm", "f32": "%"}
 # §5.2 time units, in ms.
 MS_PER = {"ms": 1, "s": 1_000, "min": 60_000}
 
@@ -30,7 +30,7 @@ def row_values(cell):
     # Case-insensitive: §5.2 writes both "rpm" and "RPM".
     # A range ("1.0–2.5 bar") gives both its ends.
     number = r"\d+(?:\.\d+)?"
-    for low, high, unit in re.findall(rf"(?:({number})–)?({number})\s*(bar|°C|ms|s|min|rpm)\b", cell, re.I):
+    for low, high, unit in re.findall(rf"(?:({number})–)?({number})\s*((?:bar|°C|ms|s|min|rpm|mL)\b|%)", cell, re.I):
         unit = unit if unit == "°C" else unit.lower()
         for num in filter(None, (low, high)):
             value = float(num)
@@ -65,14 +65,16 @@ def main():
         if line.strip().startswith("///"):
             exempt = exempt or "Not an `L-##`" in line
             continue
-        const = re.match(r"pub const (\w+): (\w+) = \w+::(?:new|from_millis)\((.+)\);", line.strip())
+        const = re.match(r"pub const (\w+): (\w+) = (?:\w+::(?:new|from_millis)\((.+)\)|([\d.]+));", line.strip())
         if not const:
             # Every other mention of a constant is one this script can't check.
             if re.search(r"\b(const|static)\b", line.split("//")[0]):
                 errors.append(f"can't read this line: {line.strip()}")
             limit, exempt = None, False
             continue
-        name, ty, expr = const.groups()
+        name, ty, expr, share = const.groups()
+        # A bare f32 is a share, which §5.2 writes in %.
+        expr = expr or f"{share} * 100"
         if limit is None:
             if not exempt:
                 errors.append(f"{name}: cites no L-## and doesn't say \"Not an `L-##`\"")

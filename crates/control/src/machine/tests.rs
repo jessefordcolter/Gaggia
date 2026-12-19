@@ -49,6 +49,7 @@ impl Rig {
                 trapped_water: false,
                 shot_done: false,
                 no_puck: false,
+                flush_done: false,
                 request: None,
             },
         }

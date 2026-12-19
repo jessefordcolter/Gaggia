@@ -164,6 +164,8 @@ pub struct Step {
     pub done: bool,
     /// There is no puck. Stays true.
     pub no_puck: bool,
+    /// There is a puck: the pressure rose. Stays true.
+    pub puck: bool,
 }
 
 /// One shot: a new one each time.
@@ -239,6 +241,7 @@ impl Shot {
             ceilings: self.ceilings(now),
             done: self.current().is_none(),
             no_puck: self.no_puck == Some(true),
+            puck: self.no_puck == Some(false),
         }
     }
 

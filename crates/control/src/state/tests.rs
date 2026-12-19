@@ -35,6 +35,7 @@ fn quiet() -> Inputs {
         trapped_water: false,
         shot_done: false,
         no_puck: false,
+        flush_done: false,
         request: None,
     }
 }
@@ -516,6 +517,23 @@ fn a_flush_stops_at_l15_and_needs_a_new_flick() {
     // The rocker is still on: no more water until it goes off and on.
     rig.step();
     assert_eq!(rig.kind(), M::Adjusting);
+    rig.inputs.brew_rocker = false;
+    rig.step();
+    rig.inputs.brew_rocker = true;
+    assert!(rig.step().permit.flow);
+}
+
+#[test]
+fn a_flush_stops_at_l26_and_needs_a_new_flick() {
+    let mut rig = flushing();
+    rig.inputs.brew_rocker = true;
+    rig.inputs.flush_done = true;
+    let stopped = rig.now;
+    assert_eq!(rig.step().permit, PUMP_STOPPED_SOLENOID_HELD);
+    rig.inputs.flush_done = false;
+    rig.step_at(stopped + ms(SOLENOID_RELEASE_DELAY));
+    rig.step();
+    assert_eq!(rig.kind(), M::Adjusting, "a rocker left on is not a flick");
     rig.inputs.brew_rocker = false;
     rig.step();
     rig.inputs.brew_rocker = true;

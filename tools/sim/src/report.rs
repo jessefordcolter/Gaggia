@@ -194,6 +194,22 @@ pub fn steam_ready() -> (Sim, Vec<Record>) {
     (sim, records)
 }
 
+/// One flick that flushes a steam-hot boiler until it reads the setpoint or
+/// L-26 (flush volume) ends the flush. Returns the records.
+///
+/// # Panics
+/// If neither happens.
+pub fn flush_after_steam(sim: &mut Sim) -> Vec<Record> {
+    sim.rockers.brew = true;
+    let flush = sim
+        .run_until(PATIENCE, |r| {
+            r.boiler_tc <= SETPOINT || r.state == MachineState::Adjusting
+        })
+        .expect("a flush cools the boiler or ends");
+    sim.rockers.brew = false;
+    flush
+}
+
 /// Steam figures.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Steam {
@@ -251,10 +267,7 @@ pub fn steam() -> Steam {
 
     sim.rockers.steam = false;
     let off = sim.step();
-    sim.rockers.brew = true;
-    sim.run_until(PATIENCE, |r| r.boiler_tc <= SETPOINT)
-        .expect("a flush cools the boiler");
-    sim.rockers.brew = false;
+    flush_after_steam(&mut sim);
     let back = sim
         .run_until(PATIENCE, |r| r.state == MachineState::AtBrewTemp)
         .expect("back at brew temperature");

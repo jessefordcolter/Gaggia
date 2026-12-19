@@ -6,9 +6,9 @@ use control::steam::saturation_pressure;
 use proto::MachineState as M;
 use units::{Bar, Celsius, Millis, Rpm};
 
-use crate::report::steam_ready;
+use crate::report::{flush_after_steam, steam_ready};
 use crate::standin::PLACEHOLDER_HYDRAULICS;
-use crate::{Record, Sim, PLACEHOLDER_BOILER, SETPOINT};
+use crate::{Record, Sim, PLACEHOLDER_BOILER};
 
 fn seconds(n: u64) -> Millis {
     Millis::from_millis(n * 1_000)
@@ -83,18 +83,16 @@ fn steam_mode_with_the_knob_never_opened_stays_within_the_limits() {
 }
 
 #[test]
-fn after_steam_a_flick_flushes_until_the_boiler_is_back_at_brew_temperature() {
+fn after_steam_one_flick_flushes_the_boiler_back_to_brew_temperature() {
     // L-22 (brew lockout after steam).
     let (mut sim, _) = steam_ready();
     sim.rockers.steam = false;
     sim.run(seconds(1));
-    sim.rockers.brew = true;
-    let flush = sim
-        .run_until(minutes(2), |r| r.boiler_tc <= SETPOINT)
-        .expect("the flush cools the boiler");
-    assert!(flush.iter().all(|r| r.state == M::Flushing));
+    let flush = flush_after_steam(&mut sim);
+    assert!(flush
+        .iter()
+        .all(|r| matches!(r.state, M::Flushing | M::Adjusting)));
     assert!(no_fault(&flush));
-    sim.rockers.brew = false;
     sim.run_until(minutes(5), |r| r.state == M::AtBrewTemp)
         .expect("back at brew temperature");
 }

@@ -39,7 +39,7 @@ pub use output::{TimeProportional, WINDOW};
 /// (CRC Handbook); under 1 % change from 20 °C to 95 °C. Same physical
 /// constant as `crates/model` uses; `crates/control` doesn't depend on the
 /// model crate (§3.5), so it is stated again here.
-const WATER_HEAT_PER_ML_K: f32 = 4.18;
+pub(crate) const WATER_HEAT_PER_ML_K: f32 = 4.18;
 
 /// PID gains. Duty is a fraction of full heater power, 0 to 1.
 #[derive(Debug, Clone, Copy, PartialEq)]

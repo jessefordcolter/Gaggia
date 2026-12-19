@@ -64,6 +64,8 @@ pub(crate) struct Inputs {
     /// Water has run without building pressure, so there is no puck (P1.7
     /// profile engine, D-089 flushing).
     pub no_puck: bool,
+    /// A flush has reached L-26 (flush volume).
+    pub flush_done: bool,
     /// A link request this step, if any.
     pub request: Option<Remote>,
 }
@@ -421,7 +423,7 @@ impl StateMachine {
                 started,
                 water: Water::Running,
             } => {
-                if !inputs.brew_rocker || now - started >= WATER_TIMEOUT {
+                if !inputs.brew_rocker || inputs.flush_done || now - started >= WATER_TIMEOUT {
                     self.state = State::Flushing {
                         started,
                         water: Water::Ending(now),

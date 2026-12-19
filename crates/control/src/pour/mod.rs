@@ -15,14 +15,22 @@
 //! A shot without a puck goes on as a flush (D-089 flushing): the controller
 //! and the volume carry on, the profile and the record are dropped.
 //!
+//! # Empty tank (L-13 dry run)
+//!
+//! An empty tank and an open group look the same: water counted, no pressure.
+//! So L-13 is judged only in a shot whose puck has been recognized (D-101).
+//! A flush instead ends by volume, L-26.
+//!
 //! The caller reads [`Pour::record`] in the step that reports
 //! [`proto::Event::ShotEnded`].
 
-use proto::{MachineState, ShotRecord};
+use proto::{FaultCode, MachineState, ShotRecord};
 use units::{Bar, Celsius, Grams, Instant, MlPerSec, Rpm};
 
 use crate::flow::Volume;
+use crate::limits::{DRY_RUN_PRESSURE, DRY_RUN_VOLUME, FLUSH_VOLUME};
 use crate::profile::{self, Profile, Shot};
+use crate::safety::FaultSet;
 use crate::water::{self, Ceilings};
 
 #[cfg(test)]
@@ -69,6 +77,11 @@ pub struct Output {
     pub shot_done: bool,
     /// There is no puck (D-089 flushing).
     pub no_puck: bool,
+    /// The flush has reached L-26 (flush volume).
+    pub flush_done: bool,
+    /// F07 (dry run) while L-13 finds it, for
+    /// [`crate::machine::Inputs::reported`].
+    pub reported: FaultSet,
 }
 
 impl Output {
@@ -78,6 +91,8 @@ impl Output {
         pressure_limit: Bar::new(0.0),
         shot_done: false,
         no_puck: false,
+        flush_done: false,
+        reported: FaultSet::EMPTY,
     };
 }
 
@@ -95,6 +110,9 @@ struct Run {
     began: Instant,
     last: Instant,
     volume: Volume,
+    /// Pumped since the pressure was last at L-13's level, or since the puck
+    /// was recognized.
+    without_pressure: Volume,
     weight: Option<Grams>,
     /// `None` for a flush or hot water.
     shot: Option<(Shot, Celsius)>,
@@ -107,6 +125,7 @@ impl Run {
             began: now,
             last: now,
             volume: Volume::new(now),
+            without_pressure: Volume::new(now),
             weight: None,
             shot: (i.state == MachineState::Brewing)
                 .then(|| (Shot::new(now, *i.profile), i.setpoint)),
@@ -138,6 +157,7 @@ impl Pour {
         run.last = now;
         run.weight = i.weight;
 
+        let mut puck = false;
         let (ceilings, shot_done, no_puck) = match &mut run.shot {
             Some((shot, _)) => {
                 let step = shot.step(
@@ -148,10 +168,18 @@ impl Pour {
                         weight: i.weight,
                     },
                 );
+                puck = step.puck;
                 (step.ceilings, step.done, step.no_puck)
             }
             None => (FLUSH, false, false),
         };
+        // An unusable pressure counts no flow, so it neither adds nor resets.
+        let mut reported = FaultSet::EMPTY;
+        if !puck || i.pressure.is_some_and(|p| p >= DRY_RUN_PRESSURE) {
+            run.without_pressure = Volume::new(now);
+        } else if run.without_pressure.add(now, i.flow) > DRY_RUN_VOLUME {
+            reported.insert(FaultCode::DryRun);
+        }
         let pump = run.controller.step(
             now,
             p,
@@ -166,6 +194,8 @@ impl Pour {
             pressure_limit: ceilings.clamped_pressure(),
             shot_done,
             no_puck,
+            flush_done: i.state == MachineState::Flushing && pumped >= FLUSH_VOLUME,
+            reported,
         }
     }
 

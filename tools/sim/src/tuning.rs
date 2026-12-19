@@ -13,7 +13,7 @@
 //! time constant, set to θ as the paper recommends. Its half rule splits the
 //! largest neglected lag equally between the lag before it and the delay.
 
-use control::steam::UsedParams;
+use control::heat::BoilerEnergy;
 use control::temperature::{Gains, WINDOW};
 use control::water::{self, PumpModel};
 use model::{boiler, hydraulics};
@@ -55,12 +55,12 @@ pub fn boiler_gains(p: &boiler::Params, heater: Watts) -> Gains {
     }
 }
 
-/// Steam-used parameters for a plant: what P3.4 will measure. The loss is the
+/// Energy balance of a plant: what P3.4 will measure. The loss is the
 /// steady one, with the group at its final temperature.
-pub fn steam_used_params(p: &boiler::Params, heater: Watts) -> UsedParams {
+pub fn boiler_energy(p: &boiler::Params, heater: Watts) -> BoilerEnergy {
     let (to_group, group_out) = (p.boiler_to_group.get(), p.group_to_ambient.get());
     let through_group = to_group * group_out / (to_group + group_out);
-    UsedParams {
+    BoilerEnergy {
         heater_power: heater,
         heat_capacity: JoulesPerKelvin::new(p.element.get() + p.boiler.get()),
         loss: WattsPerKelvin::new(p.boiler_to_ambient.get() + through_group),

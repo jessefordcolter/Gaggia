@@ -47,8 +47,8 @@ mod tests;
 
 pub use ready::SteamReady;
 pub use saturation::saturation_pressure;
+pub use used::SteamUsed;
 pub(crate) use used::UsedInputs;
-pub use used::{SteamUsed, UsedParams};
 
 /// Hot enough for steam: the boiler temperature makes at least the target
 /// less this. Starting value approved by the owner 2026-12-18, ≈ 5 °C at

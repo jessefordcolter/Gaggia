@@ -48,6 +48,8 @@ pub struct Inputs {
     /// Water has run without building pressure, so there is no puck (P1.7
     /// profile engine, D-089 flushing).
     pub no_puck: bool,
+    /// A flush has reached L-26 (flush volume).
+    pub flush_done: bool,
     /// A link request this step, if any.
     pub request: Option<Remote>,
 }
@@ -112,6 +114,7 @@ impl Machine {
             trapped_water: inputs.trapped_water,
             shot_done: inputs.shot_done,
             no_puck: inputs.no_puck,
+            flush_done: inputs.flush_done,
             request: inputs.request,
         };
         let allowed = self.state.step(now, &state_inputs);

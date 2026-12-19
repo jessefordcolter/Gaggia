@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 CHECKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_limits.py")
-ROADMAP = "| L-02 | Over-pressure | > **10.8 bar** for 200 ms |\n| L-05 | Steam | **2.0 bar** default, settable 1.0–2.5 bar |\n"
+ROADMAP = "| L-02 | Over-pressure | > **10.8 bar** for 200 ms |\n| L-05 | Steam | **2.0 bar** default, settable 1.0–2.5 bar |\n| L-09 | TC | ≥ 50 % for 30 s, 40 mL |\n"
 GOOD = "/// L-02: over-pressure.\npub const A: Bar = Bar::new(10.8);\n"
 
 
@@ -45,13 +45,23 @@ class CheckLimits(unittest.TestCase):
             code, output = check(GOOD + f"/// L-05: x.\npub const B: BarDelta = BarDelta::new({value});\n")
             self.assertEqual(code == 0, ok, output)
 
+    def test_a_share_is_checked_in_percent_and_a_volume_in_ml(self):
+        for line, ok in [
+            ("pub const B: f32 = 0.5;", True),
+            ("pub const B: f32 = 0.3;", False),
+            ("pub const B: Millilitres = Millilitres::new(40.0);", True),
+            ("pub const B: Millilitres = Millilitres::new(50.0);", False),
+        ]:
+            code, output = check(GOOD + f"/// L-09: x.\n{line}\n")
+            self.assertEqual(code == 0, ok, output)
+
     def test_an_unknown_limit_fails(self):
         self.assert_fails("/// L-99: x.\npub const B: Bar = Bar::new(10.8);\n", "L-99 is not in §5.2")
 
     def test_unreadable_constants_fail(self):
         for line in [
             "pub const B: Bar = OTHER;",
-            "pub const B: f32 = 10.8;",
+            "pub const B: u32 = OTHER;",
             "pub const B: Bar =\n    Bar::new(10.8);",
             "const B: Bar = Bar::new(10.8);",
             "pub(crate) const B: Bar = Bar::new(10.8);",

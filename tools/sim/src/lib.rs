@@ -102,6 +102,8 @@ pub struct Record {
     pub latched: FaultSet,
     /// The boiler TC reading the step used.
     pub boiler_tc: Celsius,
+    /// The real boiler water temperature, no sensor in between.
+    pub boiler: Celsius,
     /// The puck temperature the boiler water gives, through the same offset
     /// the controller uses. No sensor lag or rounding.
     pub puck: Celsius,
@@ -128,6 +130,29 @@ pub struct Rockers {
     pub steam: bool,
 }
 
+/// What is broken, set by the scenario.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Broken {
+    /// The boiler TC.
+    pub boiler_tc: Option<TcFault>,
+    /// The heater gets no power: blown fuse, tripped cutout, open element.
+    pub heater_dead: bool,
+    /// The pump doesn't turn.
+    pub pump_stalled: bool,
+    /// The tank is empty.
+    pub tank_empty: bool,
+}
+
+/// How the boiler TC fails while still giving a reading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TcFault {
+    /// Out of its port: it cools to room temperature, as slowly as it
+    /// followed the boiler.
+    Loose,
+    /// Stuck on its last reading.
+    Frozen,
+}
+
 /// One simulated machine.
 pub struct Sim {
     now: Instant,
@@ -140,10 +165,14 @@ pub struct Sim {
     boiler_params: boiler::Params,
     hydraulics: Hydraulics,
     hydraulic_params: hydraulics::Params,
+    /// The boiler TC, as the amplifier sees it.
+    tc: Celsius,
     /// The command applied since the previous step.
     command: Command,
     /// Set by the scenario.
     pub rockers: Rockers,
+    /// Set by the scenario.
+    pub broken: Broken,
     /// The selected profile. Set by the scenario.
     pub profile: Profile,
     /// The steam knob is open. Set by the scenario.
@@ -166,7 +195,7 @@ impl Sim {
                     heater_power: HEATER_POWER,
                     puck_offset: PLACEHOLDER_PUCK_OFFSET,
                 },
-                used: tuning::steam_used_params(&boiler, HEATER_POWER),
+                energy: tuning::boiler_energy(&boiler, HEATER_POWER),
             },
             pour: Pour::new(),
             water_params: tuning::water_params(&hydraulics),
@@ -174,7 +203,9 @@ impl Sim {
             boiler_params: boiler,
             hydraulics: Hydraulics::at(ROOM),
             hydraulic_params: hydraulics,
+            tc: ROOM,
             command: Command::SAFE,
+            broken: Broken::default(),
             rockers: Rockers::default(),
             profile: profile::DEFAULT,
             knob: false,
@@ -190,7 +221,15 @@ impl Sim {
     /// One control step, then the plant runs for one period under the new
     /// command.
     pub fn step(&mut self) -> Record {
-        let boiler_tc = quantized(self.boiler.boiler_tc());
+        self.tc = match self.broken.boiler_tc {
+            None => self.boiler.boiler_tc(),
+            Some(TcFault::Frozen) => self.tc,
+            Some(TcFault::Loose) => {
+                let part = PERIOD.as_secs_f32() / self.boiler_params.boiler_tc_lag.as_secs_f32();
+                self.tc + (ROOM - self.tc) * part
+            }
+        };
+        let boiler_tc = quantized(self.tc);
         let pressure = self.hydraulics.pressure();
         let speed = self.hydraulics.speed();
         let flow = flow::estimate(&self.water_params.pump, Some(speed), Some(pressure));
@@ -240,12 +279,13 @@ impl Sim {
                     pressure_limit: pour.pressure_limit,
                     solenoid: true,
                 },
-                reported: FaultSet::EMPTY,
+                reported: heat.reported.union(pour.reported),
                 brew_temp: heat.brew_temp,
                 steam_ready: heat.steam_ready,
                 trapped_water: heat.trapped_water,
                 shot_done: pour.shot_done,
                 no_puck: pour.no_puck,
+                flush_done: pour.flush_done,
                 request: None,
             },
         );
@@ -255,7 +295,7 @@ impl Sim {
             &self.boiler_params,
             PERIOD,
             &boiler::Drive {
-                heater: if self.command.heater() {
+                heater: if self.command.heater() && !self.broken.heater_dead {
                     HEATER_POWER
                 } else {
                     Watts::new(0.0)
@@ -271,7 +311,12 @@ impl Sim {
             &self.hydraulic_params,
             PERIOD,
             &hydraulics::Drive {
-                pump: self.command.pump(),
+                pump: if self.broken.pump_stalled {
+                    Rpm::new(0.0)
+                } else {
+                    self.command.pump()
+                },
+                tank_empty: self.broken.tank_empty,
                 solenoid: self.command.solenoid(),
                 knob: self.knob,
                 boiler: self.boiler.boiler(),
@@ -285,6 +330,7 @@ impl Sim {
             command: self.command,
             latched: self.machine.latched(),
             boiler_tc,
+            boiler: self.boiler.boiler(),
             puck: PLACEHOLDER_PUCK_OFFSET.puck(self.boiler.boiler()),
             pressure,
             leds: step.leds,
@@ -332,6 +378,8 @@ fn quantized(t: Celsius) -> Celsius {
     Celsius::new((t.get() / TC_STEP).round() * TC_STEP)
 }
 
+#[cfg(test)]
+mod fault_scenarios;
 #[cfg(test)]
 mod scenarios;
 #[cfg(test)]

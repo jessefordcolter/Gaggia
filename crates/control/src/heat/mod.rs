@@ -9,25 +9,34 @@
 //! in time, and the brew controller's anti-windup holds its integral while
 //! the boiler is at steam temperature.
 //!
+//! It also checks that the boiler TC follows the heat ([`check`], L-09).
+//!
 //! The state machine still decides whether heat is allowed and the supervisor
 //! gates it: what comes from here is only a wish.
 
-use proto::MachineState;
+use proto::{FaultCode, MachineState};
 use units::{Bar, Celsius, Grams, Instant, MlPerSec};
 
-use crate::steam::{self, SteamUsed, UsedParams};
+use crate::safety::FaultSet;
+use crate::steam::{self, SteamUsed};
 use crate::temperature::{self, BrewBand, BrewTemp};
 
+mod check;
+mod energy;
 #[cfg(test)]
 mod tests;
+
+pub use energy::BoilerEnergy;
+
+use check::HeatingCheck;
 
 /// Parameters of everything that heats.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Params {
     /// Brew temperature controller.
     pub brew: temperature::Params,
-    /// Steam-used estimate.
-    pub used: UsedParams,
+    /// Steam-used estimate and heating check.
+    pub energy: BoilerEnergy,
 }
 
 /// What heating reads in one step.
@@ -67,6 +76,9 @@ pub struct Output {
     pub steam_used: Grams,
     /// Suggest a refill.
     pub refill_hint: bool,
+    /// F02 (TC implausible) while L-09 finds it, for
+    /// [`crate::machine::Inputs::reported`].
+    pub reported: FaultSet,
 }
 
 /// Runs the heating. One per machine; step it every control step.
@@ -76,6 +88,7 @@ pub struct Heat {
     band: BrewBand,
     steam: steam::Controller,
     used: SteamUsed,
+    check: HeatingCheck,
 }
 
 impl Heat {
@@ -86,6 +99,7 @@ impl Heat {
             band: BrewBand::new(),
             steam: steam::Controller::new(),
             used: SteamUsed::new(),
+            check: HeatingCheck::new(),
         }
     }
 
@@ -112,7 +126,7 @@ impl Heat {
         );
         self.used.step(
             now,
-            &p.used,
+            &p.energy,
             &steam::UsedInputs {
                 steaming,
                 heated: i.heated,
@@ -120,6 +134,20 @@ impl Heat {
                 flow: i.flow,
             },
         );
+        let mut reported = FaultSet::EMPTY;
+        if self.check.step(
+            now,
+            &p.energy,
+            &check::Inputs {
+                boiler_tc: i.boiler_tc,
+                heated: i.heated,
+                flow: i.flow,
+                inlet: i.inlet,
+                excused: steaming && check::steam_explains(i.boiler_tc, i.pressure),
+            },
+        ) {
+            reported.insert(FaultCode::TcImplausible);
+        }
         Output {
             heater: if steaming { steam.heater } else { brew_heat },
             brew_temp: self.band.step(
@@ -131,6 +159,7 @@ impl Heat {
             trapped_water: steam.trapped_water,
             steam_used: self.used.used(),
             refill_hint: self.used.refill_hint(),
+            reported,
         }
     }
 }

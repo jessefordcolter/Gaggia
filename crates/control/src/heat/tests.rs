@@ -16,7 +16,7 @@ const PARAMS: Params = Params {
         heater_power: Watts::new(2_163.0),
         puck_offset: PuckOffset(CelsiusDelta::new(2.0)),
     },
-    used: UsedParams {
+    energy: BoilerEnergy {
         heater_power: Watts::new(2_163.0),
         heat_capacity: JoulesPerKelvin::new(0.0),
         loss: WattsPerKelvin::new(0.0),
@@ -126,4 +126,34 @@ fn the_heater_s_own_command_counts_toward_the_steam_used() {
     pour.flow = MlPerSec::new(2.0);
     let out = heat.step(at(50_000), &PARAMS, &pour);
     assert_eq!(out.steam_used, Grams::new(20.0));
+}
+
+#[test]
+fn a_boiler_tc_that_ignores_the_heat_is_reported_unless_steam_explains_it() {
+    let plant = Params {
+        energy: BoilerEnergy {
+            heat_capacity: JoulesPerKelvin::new(2_163.0),
+            ..PARAMS.energy
+        },
+        ..PARAMS
+    };
+    let reported = |state, boiler, pressure| {
+        let mut heat = Heat::new();
+        let i = Inputs {
+            heated: true,
+            ..inputs(state, boiler, pressure)
+        };
+        (0..40)
+            .map(|s| heat.step(at(s * 1_000), &plant, &i).reported)
+            .fold(FaultSet::EMPTY, FaultSet::union)
+    };
+    let f02 = FaultSet::of(FaultCode::TcImplausible);
+    assert_eq!(reported(MachineState::Adjusting, 60.0, 0.0), f02);
+    // Steaming milk: hot, at steam pressure, and not getting hotter.
+    for state in [MachineState::SteamHeat, MachineState::Steaming] {
+        assert_eq!(reported(state, 133.7, 2.0), FaultSet::EMPTY);
+        assert_eq!(reported(state, 60.0, 2.0), f02, "a loose TC");
+    }
+    // Only the steam states are excused.
+    assert_eq!(reported(MachineState::Adjusting, 133.7, 2.0), f02);
 }
