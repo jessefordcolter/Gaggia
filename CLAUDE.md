@@ -6,7 +6,7 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
 
 - **`ROADMAP.md` (this folder) governs everything.** Any other doc, comment or memory that disagrees is wrong and gets fixed.
 - **Change control (§0.2):** a change to a decision (`D-###`), limit (`L-##`), scope or phase is made in `ROADMAP.md` first: new or superseding decision, version bump, changelog entry, commit `docs(roadmap): …`. Then implement.
-- Older `ROADMAP.md`, `soul.md` and `state_machine.md` copies are **superseded** (D-001) and were removed in P0.1 (§15). If one turns up, don't follow it.
+- Older `ROADMAP.md`, `soul.md` and `state_machine.md` copies are **superseded** (D-001) and were removed in P0.1. If one turns up, don't follow it.
 
 ## Roles (§0.3)
 
@@ -54,7 +54,7 @@ Read this first, every session. Then read `ROADMAP.md` → *Current status* and 
 
 ## Current layout
 
-- This folder is the git repo root (`github.com/jessefordcolter/Gaggia`), laid out per §3.7. P0.1 is done (§15).
+- This folder is the git repo root (`github.com/jessefordcolter/Gaggia`), laid out per §3.7.
 - Builds: `cargo check` / `cargo test` at the root (host workspace: `crates/`); `cargo build` inside `firmware/machine`, `firmware/scale` (own workspaces, `thumbv7em-none-eabihf`) and `firmware/coproc` (`riscv32imc-unknown-none-elf`). Flash: `cargo run --release` (probe-rs for the machine, espflash for the coproc).
 - Git-ignored and local only: `hardware/datasheets/*` (listed in its `README.md`), `media/`, `_to_delete/`, `target/`.
 - Reading datasheet PDFs: no poppler on this Mac; extract text with a small PDFKit Swift tool (`swiftc`), cite "PDF p. N".

@@ -16,8 +16,8 @@ Built 2026-12-11 from §8.2 (roadmap v1.18.0). The docs record no supplier, link
 | 4 | Reference pressure gauge, 0–200 psi, 1/8" NPT | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
 | 5 | PTFE thread paste, NSF-61 | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
 | 6a | XDB401 adapter, 1/8" NPT M × G1/4 F | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | Seal held airtight at 12 bar (owner, 2026-12-12) |
-| 6 | Compression fittings | — | — | — | — | Not needed (D-065) | — | — | — | Braided-hose end adapters are identified in P3.8; a part may be needed then |
-| 6b | Spring hose clamps, SS, 11–13.5 mm | plenty (owner) | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
+| 6 | Compression fittings (dropped); #6 is now the stock braided silicone hose | — | — | — | — | Stock hose on the machine | — | — | — | D-108: every hose. More length, a new OEM hose or end adapters may be needed; settled in P3.8 |
+| 6b | Spring hose clamps, SS, 11–13.5 mm | plenty (owner) | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | Bought for TSI-6, no longer used (D-108): check the fit on the braided hose |
 | 7 | MAX6675 board (+ K-type probe) | 1 in hand + 1 ordered | AliExpress | | $3.31 | Ordered | 2026-12-10 | | | Final: 2 in total (boiler TC, bead TC; D-060), no spare (owner accepts, 2026-12-12) |
 | 8 | Bead K-type TC, 30 AWG, PTFE | 1 | | | | In hand | 2026-12-09 | | ✅ by 2026-12-12 | |
 | 12 | 74AHCT125 level shifter | — | — | — | — | In hand (SN74AHCT125N ×6) | — | — | — | |

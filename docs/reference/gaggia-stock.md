@@ -46,3 +46,17 @@ This is a 2025 sketch, not a decision. The roadmap's state machine and decisions
 ## As-found wiring (P3.6)
 
 *To be written from the owner's 2026-12-11 teardown photos once they are in `media/`.*
+
+## Wear-part survey (P3.8)
+
+What to look for and what was found, moved from `ROADMAP.md` in 1.42.0.
+
+**Wear-part survey** (known symptoms: leak around the group during shots, hiss in steam mode with the knob closed, history of blown fuses, and a 185 °C thermostat used in the steam circuit): locate each leak (portafilter seam vs boiler/group joint; wand tip, drip tray, tank return, boiler joint); inspect the boiler gasket for mineral trails; refit the stock 145 °C steam thermostat until cutover *(fitted, owner 2026-12-10)*.
+
+**Teardown checklist (D-069; leak re-reported 2026-12-10 as coming from above the group during brew):** photograph and label all wiring first (P3.6); look for scale trails at the boiler–group joint, the 3-way solenoid valve (seal, fittings, exhaust), the pump hose's boiler fitting and the steam valve; confirm by continuity that the fuse sits between the thermostat-side wire and the element splice (V-09); identify the braided hose end fittings (§8.2 #6); note how the top-port thermostat mounts, so the 170 °C cutout fits (§8.2 #17); measure the group gasket thickness (§8.2 #14); drain and dry the boiler while apart (aluminium).
+
+**Found 2026-12-11 (owner):** the leak was the steam wand–boiler O-ring; fixed by stacking a spare white silicone O-ring with the old black one, which now seals. Stopgap: two rings in one groove overfill it and the white ring's material and temperature rating are unknown, so it is replaced by one correct O-ring at P5.6a and passes the cold leak test (D-069, P5.10 method) before heat. Wiring photographed (P3.6). Group gasket replaced within the last year: not measured, not replaced
+
+## Picture rights (V-23)
+
+Closed 2026-12-18 (owner): left as they are, no permission on file. Remove them if anyone asks.

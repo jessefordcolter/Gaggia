@@ -81,7 +81,7 @@ Limits, divider values, wiring rules and pass criteria live in `ROADMAP.md`; thi
 - **SPD1168X:** the analog bench supply. The 10 µs/div figure (2.8 mVpp) is within the 3 mVpp spec; the 1 ms/div RMS (0.448 mV) is above the 350 µV spec, raised by the isolated spike pairs. Likely pickup on the clip-lead ground; a spring tip would settle it. Not worth chasing: it is still the quietest supply by 30×.
 - **Tacklife MDC01:** fine for logic and pump-side bench work, not for analog measurements.
 - **WX-DC2412S 24 V:** 1 % ripple, acceptable for the pump.
-- **WX-DC2412S 5 V:** ≈ 6 % ripple, not acceptable for the XDB401 + ADS1015 chain without filtering. The supply fails V-15 on other grounds too (`ROADMAP.md` §9).
+- **WX-DC2412S 5 V:** ≈ 6 % ripple, not acceptable for the XDB401 + ADS1015 chain without filtering. The supply fails V-15 on other grounds too (closed checks, below).
 - **The 2.76 ms bursts:** the worksheet called them "not mains", but 362 Hz is within cursor error of 360 Hz (3 × the 120 Hz rectified ripple), so a mains link is not ruled out. Cause not established; moot if the unit is replaced.
 - **The 2026-06-09 SPD1168X record** (72 mVpp at ≈ 72 MHz, no BW limit) was ground-lead pickup, as suspected: on this method the same supply reads 2.8 mVpp.
 
@@ -89,14 +89,108 @@ Limits, divider values, wiring rules and pass criteria live in `ROADMAP.md`; thi
 
 **History, kept for the record.** SPD1168X 2026-06-09: 72 mVpp, 16.26 mV RMS, AC coupled, 6.2 Ω load, noise at ≈ 72 MHz; no low-frequency ripple at 2 mV/div. Not recorded: output voltage, probe factor, bandwidth limit, ground lead. Source: owner's bench notes (retired in P0.1). Tacklife MDC01 2026-06-09 (partial): no low-frequency ripple at 2 mV/div. Both superseded by the 2026-12-12 session.
 
+## Verification checks: methods and evidence
+
+The detail behind `ROADMAP.md` §9, moved here in roadmap 1.42.0. §9 says what is open and when it passes; this section says how to do it and what is known so far.
+
+### Open
+
+**V-02: XDB401 media/operating temperature rating**
+- *Method:* Datasheet
+- *Known so far:* Rating found 2026-12-10: maker's product page (XDB401 Pro SS316L) gives operating temperature **−40 to 105 °C**, compensated range −20 to 80 °C; no separate media temperature and no PDF datasheet (`docs/reference/parts.md`). Open: measure the sensor body in steam mode in P3 and keep it ≤ 105 °C (R-04). Needs the machine heating: scheduled for the P3 window (Dec 30 – Jan 4), after the D-070 reassembly
+
+**V-04: DAC model, interface, output range**
+- *Method:* Part marking
+- *Known so far:* Deferred (D-068): needed only for the DAC upgrade
+
+**V-08: ESP32-C3 antenna solder bridge set to external**
+- *Method:* Inspection
+- *Known so far:* Open. Owner has several ESP32 boards; the board is chosen in P2 (2026-12-10). Applies if the XIAO ESP32-C3 (D-010) is kept. The maker's page (Seeed wiki, 2026-12-11) mentions only the U.FL external antenna and doesn't say whether a selection bridge exists, so inspect: owner bench check (`bench.md`) at P2 start, 2026-12-15
+
+**V-10: Hot-water behavior on the stock machine (rocker combination)**
+- *Method:* Observe in P3
+- *Known so far:* Open. Expected (third-party diagram, `gaggia-stock.md` state 7): brew + steam rockers on, solenoid off, pump on, water to the wand. Needs the machine assembled: scheduled with the D-070 semi-working reassembly, P3 window (Dec 30 – Jan 4)
+
+**V-16: D-071 supply parts: IRM-90-24ST, TSR 1-2450E, branch fuse**
+- *Method:* **On arrival:** IRM label reads 80–305 VAC and UL62368-1; fuse body or datasheet marked time-lag (T). **P2:** 5 V ripple at the ADS1015 with all 5 V loads running (P0.9 method); worst-case 5 V current (Fluke in series, Wi-Fi transmitting, LEDs on; the ≈ 650 mA estimate assumed RGB full white and drops with D-076); the IRM-90 starts cleanly into the hold-up capacitor. **P3.3:** PSU slot and logic-board temperatures vs IRM-90 derating (p.3) and TSR derating above 61 °C
+- *Known so far:* Open (ordered 2026-12-12). Scheduled: arrival checks on delivery; P2 items by 2026-12-29; P3.3 by 2027-01-04
+
+**V-17: FG304 real supply current (start-up, steady 9 bar, choked) vs the IRM-90-24ST rating; the typical-shot 0.3–0.6 A pump figure is an estimate. The V-19 derivation puts 9 bar at ≈ 80–95 mNm and ≈ 2000–2500 rpm, so expect ≈ 1–1.5 A (`control-design.md` §5)**
+- *Method:* Fluke in series on the 24 V feed, P4 rig (P4.10)
+- *Known so far:* Open, scheduled in the P4 window (by 2027-01-09). If the peak trips the IRM-90's hiccup or exceeds its derated rating, the owner decides on a pump-speed cap and ramped changes (new `L-##`)
+
+**V-18: FG304 below its 300 RPM rated minimum (§8.1): a typical shot was estimated at ≈ 330–430 RPM, pre-infusion and low-flow lower. Corrected 2026-12-13 by the V-19 derivation: with slip, 9 bar runs at ≈ 2000–2500 rpm, so below 300 rpm matters mainly at start and stop. Affects smooth running, speed resolution and the L-14 threshold (≥ 300 RPM commanded)**
+- *Method:* Run at 300 RPM and below on the P4 rig; tacho stability and flow (P4.10)
+- *Known so far:* Open: owner question raised 2026-12-12; scheduled in the P4 window (by 2027-01-09)
+
+**V-21: Relief valve at full flow: the pressure at which it passes the worst-case pump flow at the L-24 cap (≈ 7.4 mL/s at 2800 rpm, 5 °C water) must be ≤ 12 bar (L-04). Only the opening pressure (L-03) is known**
+- *Method:* P4 rig with the reference gauge, cold water, needle valve closed, speed stepped up to the cap; above the L-23 self-test cap, so a supervised rig test. Stop at 11.7 bar on the gauge (12 bar less its ±0.3 bar error, D-087); if that comes before full speed, the check fails and L-24 is lowered
+- *Known so far:* Open (2026-12-13), D-082
+
+**V-22: Reservoir (pump inlet) water temperature over a session (shots + steam). Warm water raises slip: at 35 °C a 9 bar, 2 mL/s shot needs ≈ 2775 rpm; near 55 °C it exceeds the D-068 maximum**
+- *Method:* Reservoir water reading in the P3.3 temperature map (long steam session)
+- *Known so far:* Open (2026-12-13), D-082. Owner, 2026-12-13: the reservoir is the stock tank, it can't be moved, and it is expected to stay at room temperature. The P3.3 reading closes this check
+
+**V-24: Boiler pressure during a cold brew heat-up with the check valve fitted. Water expands ≈ 3.6 % from 20 °C to 93 °C; a full boiler sealed by the check valve and the closed solenoid may push the pressure toward the relief valve (L-03, 11.0 bar) and past L-02 (10.8 bar), latching F06 in an ordinary heat-up. L-17 covers this only in steam heat-up. A trip is safe (heater off, pump 0) but would make the machine unusable**
+- *Method:* Log boiler pressure and TC through a cold heat-up: stock baseline in P3.2, then the first heat-up with the new plumbing (P5.13, supervised)
+- *Known so far:* Open (2026-12-13), raised with D-085. Fix decided 2026-12-18 (D-088): the relief valve releases it. Still to confirm: V-26, and the shot start (P5.18)
+
+**V-25: Check valve opening pressure. 1–5 psi (0.07–0.35 bar) is the order specification (§8.2 #1), not a measurement**
+- *Method:* Low-pressure gauge at the inlet, pressure raised slowly, on the P4 rig (P4.5)
+- *Known so far:* Open (2026-12-18)
+
+**V-26: Boiler pressure rating and volume. With D-088 the boiler sits near 11 bar after most warm-ups. No rating is on file; ≈ 100 mL is a published figure, not measured**
+- *Method:* Data plate or Gaggia; the stock peak pressure in P3.2; volume by weight when the machine is open
+- *Known so far:* Open (2026-12-18). If the rating is too low, D-088 falls back to opening the steam knob
+
+**V-27: Boiler-side pressure while flushing through an open group, and through the open wand, against L-13's 0.3 bar: can they be told apart from an empty tank? If not by pressure, then by pump effort: the speed command needed to hold the same tacho speed, or the supply current**
+- *Method:* P4 rig with an open outlet, then the installed machine
+- *Known so far:* Open (2026-12-18). If not, D-089's water check and volume limit replace L-13 during a flush. The result also sets a hot-water volume limit, or shows none is needed (D-101)
+
+**V-28: XDB401 signal at 0 bar and under slight vacuum, against L-25's 0.5 V lower edge. 0.5 V is exactly 0 bar, so a healthy sensor at rest, or on a sealed boiler that cools (down to ≈ −0.23 bar at 93 °C), could latch F11**
+- *Method:* Log the signal at 0 bar and under slight vacuum on the bench; also with the signal wire disconnected, which must still read as invalid
+- *Known so far:* Open (2026-12-18). Then the owner approves a new lower edge for L-25, for example 0.3 V; the limit is unchanged until then
+
+**V-29: Where the group and the steam wand draw from inside the boiler: top or lower down. The simulator assumes the top, so both pass steam as soon as there is room for it**
+- *Method:* Look inside when the boiler is open
+- *Known so far:* Open (2026-12-18), raised by P1.8. Only the simulator depends on it
+
+### Closed
+
+V-06, V-07, V-12, V-14 and V-20 are in `parts.md`, V-19 in `control-design.md`, V-23 in `gaggia-stock.md`.
+
+**V-01: Heater resistance → current (120 V ÷ R) vs 10 A fuse rating**
+- *Method:* Multimeter, machine unplugged
+- *Result:* ✅ Closed 2026-12-11 (P0.5; the fuse action is D-066, §8.2 #16). **Measured 2026-12-10** (owner, cold): two elements, 22.0 Ω and 21.5 Ω. Only a parallel connection matches the 1350 W rating: 10.87 Ω → **11.0 A at 120 V** (11.5 A at 125 V), 1.32 kW; each element alone 5.5 / 5.6 A. The single fuse carries both elements (V-09), so 15 A (D-066)
+
+**V-05: Which PSUs exist; bench vs machine**
+- *Method:* Inventory
+- *Result:* ✅ Closed 2026-12-12 (owner): bench supplies are the SPD1168X and Tacklife MDC01 (`bench.md`); machine supply is the IRM-90-24ST (D-071). No other supply is used
+
+**V-09: Stock fuse location and wiring; cause of prior fuse failures**
+- *Method:* Stock schematic (`hardware/datasheets/gaggia/GAGGIA_CLASSIC_2019_Wiring_Schematic.pdf`, p. 6/8) + inspection in P3
+- *Result:* ✅ Closed 2026-12-12: one inline 184 °C fuse in the **common feed** after the brew (107 °C) / steam (145 °C) thermostats, carrying the full 11.0 A (V-01; stock schematic p. 6/8). Cause of the prior failures: the **underrated 10 A fuse** (owner, teardown); no second cause found. Fixed by the 15 A part (D-066, §8.2 #16)
+
+**V-11: FG304 food certification**
+- *Method:* Confirmed by owner
+- *Result:* ✅ Closed
+
+**V-13: NPT fittings engage only ~1.5–2 turns in the pump ports (all brands; port likely cut tight), but the joints held **20 bar static with no leaks****
+- *Method:* Accepted as-is: no tapping (chips would go into the pump); PTFE paste on any refit; minimize remove/refit cycles; support the fittings; re-test at the P5 leak test; never exceed 20 bar static on the pump body
+- *Result:* ✅ Closed
+
+**V-15: 24 V 4 A / 5 V 1 A supply: model, certification, enclosure, common ground between outputs (expected: yes, so the brown-wire rule D-051 still applies), and whether 4 A holds up with the inside-the-machine temperatures from P3.3 (FG304 peaks at 3.5 A)**
+- *Method:* Label / datasheet; P3.3 temperature map
+- *Result:* ❌ **Failed** 2026-12-12; unit retired by the owner, not used anywhere in the project (owner bench session; ripple in `bench.md` P0.9). WX-DC2412S: label reads "AC 220V" only, no input range, **no certification marks**; two AC terminals, no earth terminal; **open board, no enclosure**. On 120 V it regulates at light load (5.0 V, 23.7 V) but is out of its rating. Input → output open on a DMM (not a hipot test). 24 V− and 5 V− are one node (common ground; D-051 applies to this unit). 5 V ripple 296 mVpp / 22.8 mV RMS (≈ 6 %); 24 V 240 mVpp (1 %); radiates 50 mVpp into a nearby probe. Heat check not run: moot for this unit. The replacement (§8.2 #13, #15) needs its own check of these points, and its heat derating against P3.3. Replaced by D-071 (2026-12-12); those checks are V-16
+
 ## Owner bench checks (P0.5)
 
-The §9 checks that need no new parts and can't be closed from documents. Status and due dates live in `ROADMAP.md` §9; results go there (and into `parts.md` for part specs). Everything here is done **unplugged** except where noted; nothing here touches the mains side.
+The §9 checks that need no new parts and can't be closed from documents. What is open is in `ROADMAP.md` §9; results go into the section above (and into `parts.md` for part specs). Everything here is done **unplugged** except where noted; nothing here touches the mains side.
 
 | Check | Tool | Steps | Expected result | Record |
 |---|---|---|---|---|
 | §8.2 #25 snubber R2 *(✅ done 2026-12-12: R2 = 220.5 Ω, C1 = 99 nF)* | Multimeter, Ω (20 kΩ range) | Snubber off any circuit. Probes on R2's two leads only (C1 blocks DC, so the reading is R2 alone). Let it settle; don't hold both leads with your fingers | **≈ 10.0 kΩ** (9.8–10.2 kΩ) or **≈ 220 Ω** (217.8–222.2 Ω), plus the meter's own error. Anything else: report it | Value, date → §8.2 #25 and P2.5 |
-| V-15 label *(✅ done 2026-12-12: "AC 220V" only, no marks, open board; results in §9 V-15)* | Eyes, phone camera | Photograph the WX-DC2412S label and every side. Note: input voltage range, each output's rating, certification marks with any file number (UL / ETL / cUL / CE / FCC / CCC, or none), enclosure type (open-frame board, perforated metal case, sealed) | Readable label; marks or "none" | Photos in `media/`; text → V-15 |
+| V-15 label *(✅ done 2026-12-12: "AC 220V" only, no marks, open board; results under V-15 above)* | Eyes, phone camera | Photograph the WX-DC2412S label and every side. Note: input voltage range, each output's rating, certification marks with any file number (UL / ETL / cUL / CE / FCC / CCC, or none), enclosure type (open-frame board, perforated metal case, sealed) | Readable label; marks or "none" | Photos in `media/`; text → V-15 |
 | V-15 common ground *(✅ done 2026-12-12: common)* | Multimeter, continuity then Ω | Supply **unplugged from mains**. Measure between the 24 V output's − terminal and the 5 V output's − terminal | **< 1 Ω** = common ground (expected; D-051 rule applies). **Open (> 1 MΩ)** = isolated outputs: stop and report, the D-051 analysis changes | Ω, date → V-15 |
 | V-03 LED model *(✅ done 2026-12-12: WS2812B)* | Eyes, magnifier | Read the text printed on the strip or reel (e.g. "WS2812B", "SK6812", "5V", LEDs/m); count the pads on one LED package; photograph both. Note the order listing name if you have it | A chip family name and a supply voltage | Model → V-03; Claude then finds the datasheet (data-in high threshold, temperature rating) |
 | V-08 antenna (if the XIAO ESP32-C3 is kept, decided at P2 start) | Magnifier | Look for a PCB or ceramic antenna on the board, and for a 0 Ω resistor or solder pads near the U.FL connector marked for antenna selection; photograph the area | Either "U.FL only" (closes V-08) or the bridge position | Photo + finding → V-08 |

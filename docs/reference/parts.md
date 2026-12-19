@@ -1,7 +1,7 @@
 # Parts: specifications and datasheet citations
 
 Owner of: part specs and where each comes from (§14), and the thread register (D-057).
-What is in hand or on order is in `ROADMAP.md` §8; open questions are in §9. Wiring rules (grounding, dividers, brown wire) are in §3.3 and are not repeated here.
+What is in hand or on order is in `ROADMAP.md` §8; open questions are in §9, with their methods in `bench.md`. Wiring rules (grounding, dividers, brown wire) are in §3.3 and are not repeated here.
 
 **Citations** follow §4.4: `[Datasheet Table X, p.Y]` or `[Measured, date, conditions]`. Page numbers are PDF pages of the files in `hardware/datasheets/` (git-ignored; listed with document IDs in its `README.md`); a table number is given where the datasheet numbers its tables. A value with no citation is marked *unverified* and must not be used in code until it is cited.
 
@@ -170,6 +170,14 @@ Source: `WS2812B.pdf` (Worldsemi; no revision printed, Adafruit-hosted copy).
 | Operating junction temperature | −25 to +80 °C; electrical characteristics given for TA −20 to +70 °C | [WS2812B, p.2–3] |
 | Full-white current | Not stated in this datasheet; ≈ 60 mA per LED used as the budget estimate (*unverified*) | — |
 
+## Solenoid RC snubber (D-067, §8.2 #25)
+
+The RobotDyn module has none (owner, 2026-12-10; D-059). **Used as supplied (D-067).** Future upgrade: replace C1 with a 0.1 µF X2 capacitor rated ≥ 275 VAC. **Measured 2026-12-12 (owner, off-circuit, multimeter):** R2 = **220.5 Ω** (the 220 Ω ±1 % reading: brown is the tolerance band), C1 = **99 nF** (within 0.1 µF ±5 %). **Markings read 2026-12-10 (owner):** C1 `CBB22 104J630V` = polypropylene film, 0.1 µF ±5 %, 630 V DC, **not X2-marked**; R1 `10D471K` = 10 mm varistor (MOV), 470 V ±10 %; R2 5-band brown-black-black-red-red: read red-red-black-black-brown = 220 Ω ±1 % (confirmed by measurement)
+
+## Manual-reset cutout, KSD301 (D-066, §8.2 #17)
+
+KSD301, M4, 16 A / 250 V, NC, manual reset, 170 °C variant (D-066). **On arrival:** the body marking must read 170 °C (the listing title says 185 °C) and 16 A; the listing gives no trip tolerance, and the lowest trip point must stay above the 155 °C steam cap (L-06). Trips at ≈7 bar vs ≈10 bar for the 185 °C part in hand
+
 ## Not yet on file
 
 These parts need a datasheet (or a label photo) in `hardware/datasheets/` before their numbers are used:
@@ -190,7 +198,7 @@ These parts need a datasheet (or a label photo) in `hardware/datasheets/` before
 
 ## Thread register (D-057)
 
-Measured, never assumed. Method: §9 V-14.
+Measured, never assumed. Method (V-14): thread gauge and calipers, plus order records.
 
 | Port | Thread | How identified |
 |---|---|---|

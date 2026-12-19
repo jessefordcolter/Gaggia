@@ -1,6 +1,6 @@
 # Decision records
 
-`ROADMAP.md` §13 is the authoritative index of every decision (`D-###`). A decision gets a record here only when its rationale is longer than one line (§13 rule, roadmap v1.10.3). If this folder and §13 disagree, §13 wins and the record is fixed.
+`ROADMAP.md` §13 is the authoritative index of every decision (`D-###`). A decision gets a record here only when its rationale is longer than one line (§13 rule, roadmap v1.10.3). If this folder and §13 disagree, §13 wins and the record is fixed. §13 holds a one- or two-line summary; since roadmap 1.42.0 the full text is in the record, under *In full*. Replaced decisions leave §13, except for the line that says what replaced them (D-107).
 
 Each record has: **Status** (accepted, amended, superseded, with dates and roadmap versions) · **Decision** (pointer to §13) · **Context** · **Rationale** · **Consequences** (where it shows up: sections, limits `L-##`, tasks) · **Alternatives rejected**.
 
