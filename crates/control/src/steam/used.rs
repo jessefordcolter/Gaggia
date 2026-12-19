@@ -14,7 +14,8 @@
 //! early, which is the harmless side.
 //!
 //! Water pumped in afterwards (a flush, a shot, hot water) refills the boiler
-//! and takes the estimate back down.
+//! and takes the estimate back down. A fill (P1.12) ends the count once the
+//! boiler is proven full, and not before.
 
 use units::{Celsius, Grams, Instant, MlPerSec};
 

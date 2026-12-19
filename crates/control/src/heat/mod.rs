@@ -136,7 +136,13 @@ impl Heat {
                 full: i.full,
                 heated: i.heated,
                 boiler_tc: i.boiler_tc,
-                flow: i.flow,
+                // A fill counts only once it's proven full: with an empty tank
+                // the pump turns and moves nothing.
+                flow: if i.filling {
+                    MlPerSec::new(0.0)
+                } else {
+                    i.flow
+                },
             },
         );
         let mut reported = FaultSet::EMPTY;

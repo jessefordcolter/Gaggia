@@ -136,6 +136,31 @@ fn an_empty_tank_latches_f07_before_the_machine_says_ready() {
 }
 
 #[test]
+fn once_the_tank_is_full_again_one_clear_is_enough_to_fill() {
+    // Long steaming: more is missing than L-13's 40 mL.
+    let mut sim = steamed();
+    sim.rockers.steam = true;
+    sim.run(seconds(60));
+    sim.knob = true;
+    sim.run(seconds(100));
+    sim.knob = false;
+    sim.rockers.steam = false;
+    assert!(sim.hydraulics.steam_space().get() > 40.0);
+    sim.broken.tank_empty = true;
+    sim.run_until(minutes(44), |r| !r.latched.is_empty())
+        .expect("F07");
+    sim.broken.tank_empty = false;
+    sim.rockers.brew = true;
+    sim.run_until(seconds(5), |r| r.latched.is_empty())
+        .expect("cleared by the brew rocker");
+    sim.rockers.brew = false;
+    let filled = sim
+        .run_until(minutes(1), |r| r.pressure >= Bar::new(1.0))
+        .expect("fills");
+    assert!(no_fault(&filled));
+}
+
+#[test]
 fn a_remote_wake_fills_before_any_heat() {
     let mut sim = Sim::cold(PLACEHOLDER_BOILER, PLACEHOLDER_HYDRAULICS);
     ready(&mut sim);

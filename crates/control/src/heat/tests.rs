@@ -175,3 +175,22 @@ fn a_boiler_cooled_by_filling_is_not_in_the_band() {
         assert_eq!(out.brew_temp, expected, "filling: {filling}");
     }
 }
+
+#[test]
+fn a_fill_takes_nothing_off_the_steam_used_until_the_boiler_is_full() {
+    let mut heat = Heat::new();
+    let mut i = inputs(MachineState::Steaming, 133.7, 2.0);
+    i.heated = true;
+    heat.step(at(0), &PARAMS, &i);
+    heat.step(at(10_000), &PARAMS, &i);
+    i.state = MachineState::Adjusting;
+    i.filling = true;
+    i.flow = MlPerSec::new(3.0);
+    let used = heat.step(at(10_010), &PARAMS, &i).steam_used;
+    assert!(used > Grams::new(1.0), "{used:?}");
+    // An empty tank: 60 s of pumping and still not full.
+    assert_eq!(heat.step(at(70_000), &PARAMS, &i).steam_used, used);
+    i.full = true;
+    let full = heat.step(at(70_010), &PARAMS, &i).steam_used;
+    assert_eq!(full, Grams::new(0.0));
+}

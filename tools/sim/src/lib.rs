@@ -110,7 +110,7 @@ pub struct Record {
     /// The puck temperature the boiler water gives, through the same offset
     /// the controller uses. No sensor lag or rounding.
     pub puck: Celsius,
-    /// The boiler-side pressure reading the step used.
+    /// The real boiler-side pressure; the reading, unless that is broken.
     pub pressure: Bar,
     /// The status LEDs.
     pub leds: Leds,
@@ -138,6 +138,8 @@ pub struct Rockers {
 pub struct Broken {
     /// The boiler TC.
     pub boiler_tc: Option<TcFault>,
+    /// The pressure sensor gives no valid reading.
+    pub pressure_sensor: bool,
     /// The heater gets no power: blown fuse, tripped cutout, open element.
     pub heater_dead: bool,
     /// The heater stays on whatever the command: the SSR failed closed.
@@ -156,6 +158,7 @@ impl Default for Broken {
     fn default() -> Self {
         Self {
             boiler_tc: None,
+            pressure_sensor: false,
             heater_dead: false,
             ssr_stuck: false,
             pump_stalled: false,
@@ -263,15 +266,16 @@ impl Sim {
         let boiler_tc = quantized(self.tc);
         let reading = (self.broken.boiler_tc != Some(TcFault::Open)).then_some(boiler_tc);
         let pressure = self.hydraulics.pressure();
+        let pressure_reading = (!self.broken.pressure_sensor).then_some(pressure);
         let speed = self.hydraulics.speed();
-        let flow = flow::estimate(&self.water_params.pump, Some(speed), Some(pressure));
+        let flow = flow::estimate(&self.water_params.pump, Some(speed), pressure_reading);
         let fill = self.fill.step(
             self.now,
             &fill::Inputs {
                 state: self.machine.state(),
                 filling: self.machine.filling(),
                 boiler_tc: reading,
-                pressure: Some(pressure),
+                pressure: pressure_reading,
                 flow,
             },
         );
@@ -283,7 +287,7 @@ impl Sim {
                 setpoint: self.setpoint,
                 steam_target: STEAM_TARGET_DEFAULT,
                 boiler_tc: reading,
-                pressure: Some(pressure),
+                pressure: pressure_reading,
                 flow,
                 inlet: ROOM,
                 heated: self.command.heater(),
@@ -298,7 +302,7 @@ impl Sim {
                 state: self.machine.state(),
                 profile: &self.profile,
                 setpoint: self.setpoint,
-                pressure: Some(pressure),
+                pressure: pressure_reading,
                 speed: Some(speed),
                 flow,
                 filling: self.machine.filling(),
@@ -312,7 +316,7 @@ impl Sim {
             &Inputs {
                 readings: Readings {
                     boiler: reading,
-                    pressure: Some(pressure),
+                    pressure: pressure_reading,
                     // The last edge is forgotten once the pump stands still,
                     // which reads the same as an old one.
                     last_tacho_edge: (speed > TURNING).then_some(self.now),

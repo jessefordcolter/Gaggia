@@ -181,8 +181,9 @@ fn a_stuck_ssr_raises_the_alarm_before_the_boiler_overheats() {
             .skip_while(|r| r.latched.is_empty())
             .collect();
         assert_boiler_stayed_below_l07(&records[..records.len() - alarm.len() + 1]);
-        // Only the fuse (L-08, 184 °C) or the owner can stop the heat. Until
-        // then the LEDs blink and the relief valve keeps L-04.
+        // Only the 170 °C cutout (D-066), the fuse (L-08, 184 °C) or the owner
+        // can stop the heat. Until then the LEDs blink and the relief valve
+        // keeps L-04, checked up to the fuse.
         for on in [true, false] {
             let leds = Leds {
                 power: on,
@@ -191,6 +192,10 @@ fn a_stuck_ssr_raises_the_alarm_before_the_boiler_overheats() {
             };
             assert!(alarm.iter().any(|r| r.leds == leds));
         }
+        // L-07 latches too.
+        assert!(alarm[alarm.len() - 1]
+            .latched
+            .contains(FaultCode::OverTemperature));
         for r in alarm.iter().take_while(|r| r.boiler < Celsius::new(184.0)) {
             assert!(r.pressure < Bar::new(12.0), "{r:?}");
         }
@@ -206,6 +211,19 @@ fn an_open_tc_latches_f03_at_once() {
             FaultCode::TcOpen,
             PERIOD,
         );
+    }
+}
+
+#[test]
+fn a_pressure_sensor_without_a_reading_latches_f11_within_l25() {
+    for mut sim in [cold(), brewing(), steam_ready().0] {
+        let blind = Broken {
+            pressure_sensor: true,
+            ..Broken::default()
+        };
+        // L-25's 100 ms and the step that sees it.
+        let deadline = Millis::from_millis(110);
+        assert_faults(&mut sim, blind, FaultCode::PressureSensor, deadline);
     }
 }
 
