@@ -154,7 +154,7 @@ impl Heat {
                 heated: i.heated,
                 flow: i.flow,
                 inlet: i.inlet,
-                excused: steaming && check::steam_explains(i.boiler_tc, i.pressure),
+                excused: i.filling || (steaming && check::steam_explains(i.boiler_tc, i.pressure)),
             },
         ) {
             reported.insert(FaultCode::TcImplausible);

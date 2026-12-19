@@ -194,3 +194,32 @@ fn a_fill_takes_nothing_off_the_steam_used_until_the_boiler_is_full() {
     let full = heat.step(at(70_010), &PARAMS, &i).steam_used;
     assert_eq!(full, Grams::new(0.0));
 }
+
+#[test]
+fn filling_starts_the_heating_check_over() {
+    // 1 °C/s.
+    let plant = Params {
+        energy: BoilerEnergy {
+            heat_capacity: JoulesPerKelvin::new(2_163.0),
+            ..PARAMS.energy
+        },
+        ..PARAMS
+    };
+    // Heating with a reading that never moves, filling from 10 to 12 s.
+    let trips = |fills: bool| {
+        let mut heat = Heat::new();
+        (0..120).find(|s| {
+            let filling = fills && (10..12).contains(s);
+            let i = Inputs {
+                heated: !filling,
+                filling,
+                ..inputs(MachineState::Adjusting, 60.0, 0.0)
+            };
+            let out = heat.step(at(s * 1_000), &plant, &i);
+            out.reported == FaultSet::of(FaultCode::TcImplausible)
+        })
+    };
+    // 15 s of heat, counted from the start or from the end of the fill.
+    assert_eq!(trips(false), Some(15));
+    assert_eq!(trips(true), Some(26));
+}

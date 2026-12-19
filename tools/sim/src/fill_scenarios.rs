@@ -136,7 +136,7 @@ fn an_empty_tank_latches_f07_before_the_machine_says_ready() {
 }
 
 #[test]
-fn once_the_tank_is_full_again_one_clear_is_enough_to_fill() {
+fn once_the_tank_is_full_again_one_clear_is_enough() {
     // Long steaming: more is missing than L-13's 40 mL.
     let mut sim = steamed();
     sim.rockers.steam = true;
@@ -154,10 +154,26 @@ fn once_the_tank_is_full_again_one_clear_is_enough_to_fill() {
     sim.run_until(seconds(5), |r| r.latched.is_empty())
         .expect("cleared by the brew rocker");
     sim.rockers.brew = false;
-    let filled = sim
-        .run_until(minutes(1), |r| r.pressure >= Bar::new(1.0))
-        .expect("fills");
-    assert!(no_fault(&filled));
+    // Nor does the cold water look like a broken TC (D-104).
+    assert!(no_fault(&ready(&mut sim)));
+}
+
+#[test]
+fn a_cold_wake_after_steaming_is_not_taken_for_a_broken_tc() {
+    // D-104: 28 mL or more of cold water, then full heat.
+    for steam in [10, 90] {
+        let mut sim = steamed();
+        sim.rockers.steam = true;
+        sim.knob = true;
+        sim.run(seconds(steam));
+        sim.knob = false;
+        sim.rockers.steam = false;
+        sim.run(seconds(1));
+        sim.request = Some(Remote::Standby);
+        sim.run(minutes(15));
+        sim.request = Some(Remote::Wake);
+        assert!(no_fault(&ready(&mut sim)), "{steam} s more");
+    }
 }
 
 #[test]

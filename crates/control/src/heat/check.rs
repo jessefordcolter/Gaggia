@@ -23,6 +23,13 @@
 //! sensed. While steam explains the readings ([`steam_explains`]) nothing is
 //! judged, and the windows start over afterwards. In a window that is not yet
 //! full the missing seconds count as heater off.
+//!
+//! # Filling (D-104)
+//!
+//! The same while the boiler is being filled (P1.12). The cold water is in the
+//! prediction, but the thermocouple lags behind it: after a large refill the
+//! reading still falls while the heater already runs. The heater is off while
+//! filling, so nothing goes unchecked.
 
 use units::{Bar, Celsius, Instant, MlPerSec};
 
@@ -52,7 +59,7 @@ pub(super) struct Inputs {
     pub flow: MlPerSec,
     /// …and its temperature.
     pub inlet: Celsius,
-    /// [`steam_explains`] a missing rise.
+    /// [`steam_explains`] a missing rise, or the boiler is being filled.
     pub excused: bool,
 }
 
