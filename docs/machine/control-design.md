@@ -303,8 +303,17 @@ Placeholder boiler and knob. The temperature is the real boiler water, which the
 | Heater dead while steaming | F02 | 58 s | — |
 | Tank runs empty 20 s into a shot | F07 | 15 s | — |
 | Pump stalls 20 s into a shot | F08 | 0.5 s | — |
+| TC open (broken wire) | F03 | at once | — |
+| Pump runs at full speed whatever the command | F06 | 0.4–0.5 s | — |
+| SSR stuck on at brew temperature | F04 | 14 s | 107 °C at the alarm, 184 °C 64 s later |
+| SSR stuck on in steam, knob closed | F04 | 13 s | 148 °C at the alarm, 184 °C 32 s later |
+| SSR stuck on 20 s into a shot that runs to L-15 | F04 | 110 s, after the shot | 124 °C at the alarm |
 
 - **Close to the limit:** 162 °C is 3 °C below L-07 (over-temperature fault). A stronger heater or a lighter boiler than the placeholder would pass it, so P3.4 must repeat this table with the fitted model.
+- **Stuck SSR:** the software can't stop this heat, only raise the alarm. The thermal fuse (L-08, 184 °C) ends it; until then the relief valve keeps the pressure below 12 bar (L-04). The alarm leaves about 30–65 s to switch the machine off first.
+- **Stuck SSR, not detected:** while steam is drawn, because the heater is meant to be on and the steam takes the heat (hottest 141 °C). A running shot can hide it too, because the cold water takes the heat.
+- **Runaway pump:** the relief valve passes the full flow at 11.3 bar, below L-04.
+- **Closed needle (rig) or choked puck:** no fault. The pressure peaks at 10.3 bar when the flow is cut off at once, then expansion takes it to the relief valve at 11 bar with the pump stopped.
 - **Healthy margin:** with exactly 15 s of heat the TC lag alone hides about 40 % of the rise, against a limit of 50 %. A slower real sensor would trip it. P3.4 checks this first.
 - **After steam:** one flick flushes the boiler back to the brew band, just within L-26.
 
