@@ -108,6 +108,14 @@ If espflash finds no port, hold **BOOT** while plugging in the XIAO to force dow
 - **Fix:** the integral restarts only when the pressure ceiling comes down, the one case where the switch would jump. The same ramps now give 0.05 and 0.82 bar; the second still misses, so fast ramps at high flow stay a known limit (`control-design.md`). Tests: `a_ramp_while_flow_holds_the_pump_does_not_count_the_fill_as_puck_flow`, `a_constant_pressure_ceiling_does_not_count_the_rise_as_puck_flow`.
 - **Commits:** e8a61af, d51c971
 
+### F02 on a healthy machine after a large refill (L-09, found in P1.12)
+
+- **Symptom:** in the simulator only. After long steaming, the boiler was refilled, the heater ran at full power, and F02 (TC implausible) latched about 16 s later.
+- **Investigation:** 21 combinations of steaming time and cooling were tried: 11 tripped. The smallest refill was 28 mL after 15 min in Standby, or 60 mL after cooling without a flush.
+- **Root cause:** the 30 s window covered the fill as well. The prediction counts the cold water at once, but the thermocouple lags, so its reading was still falling while the heater already ran. The measured rise came out below half the prediction.
+- **Fix:** nothing is judged while the boiler is being filled, and the window starts over afterwards (D-104). Tests: `filling_starts_the_heating_check_over`, `a_cold_wake_after_steaming_is_not_taken_for_a_broken_tc`.
+- **Commit:** f1d6a62
+
 ## Known limitations and open items
 
 - **An empty tank isn't detected in a flush or in hot water.** It looks like an open group or knob (D-101, V-27). A flush stops after L-26, hot water only after L-15.
