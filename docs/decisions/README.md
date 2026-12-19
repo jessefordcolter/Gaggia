@@ -39,3 +39,4 @@ Records never restate limit values. They link to `L-##` in §5.2, which owns the
 | [D-086](D-086.md) | State machine refinements |
 | [D-088](D-088.md) | The relief valve releases expanding water |
 | [D-089](D-089.md) | Flushing |
+| [D-101](D-101.md) | When the heating and dry-run checks apply |
