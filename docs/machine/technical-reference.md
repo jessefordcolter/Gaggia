@@ -112,7 +112,6 @@ If espflash finds no port, hold **BOOT** while plugging in the XIAO to force dow
 
 - **An empty tank isn't detected in a flush or in hot water.** It looks like an open group or knob (D-101, V-27). A flush stops after L-26, hot water only after L-15.
 - **A boiler with air in it looks full.** Compressed air gives pressure too. After the boiler was open or drained, fill it with a flush or hot water first (D-103).
-- **F07 can come twice after long steaming with an empty tank.** The pump turns without moving water, and the machine counts that as refilled. With more than 40 mL missing (over two pitchers), the fill after the tank is full again can stop once more at L-13. Clear it again, or flush.
 - A ramp shorter than 1 s with more than 3 mL/s allowed can overshoot 9 bar by more than 0.5 bar in simulation. No built-in profile does this.
 
 - L-11 can't see a stuck SSR while the controller keeps switching the heater on: it needs 20 s of commanded off to judge. When the boiler passes its target the controller stops asking, and the check starts.

@@ -171,9 +171,9 @@ Placeholder boiler, puck offset 0, gains from the SIMC rule (`tools/sim/src/tuni
 
 | Go/no-go | Target | Simulated |
 |---|---|---|
-| Warm-up overshoot | ≤ 1.0 °C | **+1.7 °C, misses** |
-| Puck during a 30 s shot, default profile (fill at 2 mL/s) | ±0.5 °C | **−1.4 / +1.0 °C, misses** |
-| Puck during a 30 s shot, flat 9 bar (fill at 3 mL/s) | ±0.5 °C | **−2.6 / +0.9 °C, misses** |
+| Warm-up overshoot | ≤ 1.0 °C | **+1.2 °C, misses** |
+| Puck during a 30 s shot, default profile (fill at 2 mL/s) | ±0.5 °C | **−1.5 / +1.0 °C, misses** |
+| Puck during a 30 s shot, flat 9 bar (fill at 3 mL/s) | ±0.5 °C | **−2.5 / +1.2 °C, misses** |
 
 - "Puck" here is the boiler water minus the offset. The model has no puck, so the group's effect is missing.
 - The dip follows the fill flow (−0.6 °C at 1 mL/s): the element has to warm up before extra heat reaches the water.
@@ -211,7 +211,7 @@ Placeholder boiler, puck offset 0, gains from the SIMC rule (`tools/sim/src/tuni
 | Steady pressure, flat 9 bar | ±0.2 bar | −0.01 / +0.03 bar |
 | Overshoot, default profile (3 s ramp) | ≤ 0.5 bar | +0.16 bar |
 | Overshoot, flat 9 bar | ≤ 0.5 bar | +0.05 bar |
-| Overshoot, 0 → 9 bar step into a soaked puck, 8 mL/s allowed | ≤ 0.5 bar | +0.42 bar |
+| Overshoot, 0 → 9 bar step into a soaked puck, 8 mL/s allowed | ≤ 0.5 bar | +0.38 bar |
 
 **Ramps.** Highest overshoot over eight puck fill volumes (0 to 35 mL), after a 5 s fill at 2 mL/s:
 
@@ -304,13 +304,14 @@ Placeholder boiler and knob. The temperature is the real boiler water, which the
 | Tank runs empty 20 s into a shot | F07 | 15 s | — |
 | Pump stalls 20 s into a shot | F08 | 0.5 s | — |
 | TC open (broken wire) | F03 | at once | — |
+| Pressure sensor without a reading | F11 | 0.1 s | — |
 | Pump runs at full speed whatever the command | F06 | 0.4–0.5 s | — |
-| SSR stuck on at brew temperature | F04 | 14 s | 107 °C at the alarm, 184 °C 64 s later |
-| SSR stuck on in steam, knob closed | F04 | 13 s | 148 °C at the alarm, 184 °C 32 s later |
+| SSR stuck on at brew temperature | F04 | 14 s | 107 °C at the alarm, 170 °C 52 s later |
+| SSR stuck on in steam, knob closed | F04 | 13 s | 148 °C at the alarm, 170 °C 19 s later |
 | SSR stuck on 20 s into a shot that runs to L-15 | F04 | 110 s, after the shot | 124 °C at the alarm |
 
 - **Close to the limit:** 162 °C is 3 °C below L-07 (over-temperature fault). A stronger heater or a lighter boiler than the placeholder would pass it, so P3.4 must repeat this table with the fitted model.
-- **Stuck SSR:** the software can't stop this heat, only raise the alarm. The thermal fuse (L-08, 184 °C) ends it; until then the relief valve keeps the pressure below 12 bar (L-04). The alarm leaves about 30–65 s to switch the machine off first.
+- **Stuck SSR:** the software can't stop this heat, only raise the alarm. The 170 °C manual-reset cutout (D-066) ends it, or the thermal fuse (L-08, 184 °C) after that. Up to the fuse temperature the relief valve keeps the pressure below 12 bar (L-04). The alarm leaves about 20–50 s to switch the machine off before the cutout trips.
 - **Stuck SSR, not detected:** while steam is drawn, because the heater is meant to be on and the steam takes the heat (hottest 141 °C). A running shot can hide it too, because the cold water takes the heat.
 - **Runaway pump:** the relief valve passes the full flow at 11.3 bar, below L-04.
 - **Closed needle (rig) or choked puck:** no fault. The pressure peaks at 10.3 bar when the flow is cut off at once, then expansion takes it to the relief valve at 11 bar with the pump stopped.
@@ -346,6 +347,7 @@ Placeholder boiler and knob. The temperature is the real boiler water, which the
 
 - **The leak reads low,** because a top-up stops when the pressure is back and the last part of a leak isn't replaced yet. Good for seeing a change, not for an exact figure.
 - **The brew band is stricter while filling.** It normally tolerates a 5 s dip. With cold water going in, that lit the brew LED with the boiler at 86.5 °C. Now the dip counts at once.
+- **Large refills and L-09:** the heating check pauses while filling and starts over afterwards (D-104). Without that, F02 latched on a healthy machine after refills of 28 mL and more.
 - **Not covered:** the boiler TC lags by ≈ 3 s. A fill too short for it to notice (≈ 12 mL or less) can end with the boiler up to ≈ 3 °C colder than it reads, for a few seconds. P5.16 checks it on the machine.
 
 ---
@@ -477,7 +479,7 @@ The equation is exact; the real uncertainty is trapped air, which adds pressure 
 |---|---|---|
 | Steady pressure | ±0.2 bar | −0.01 / +0.03 bar |
 | Overshoot, shot (default / flat profile) | ≤ 0.5 bar | +0.16 / +0.05 bar |
-| Overshoot, direct 0 → 9 bar step | ≤ 0.5 bar | +0.42 bar |
+| Overshoot, direct 0 → 9 bar step | ≤ 0.5 bar | +0.38 bar |
 
 With the gains recalculated each time, the step stayed at or under 0.42 bar for every guess I tried (stretch 0.02–0.5 mL/bar, pump lag 50–400 ms). **Not tested:** gains that don't match the machine, and sensor noise.
 
