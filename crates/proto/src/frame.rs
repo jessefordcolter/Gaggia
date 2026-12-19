@@ -7,7 +7,7 @@ use serde::{de::DeserializeOwned, Serialize};
 ///
 /// Bump it on any change to a message type. Both firmwares are rebuilt from
 /// this crate, so a mismatch means one chip runs an old image.
-pub const VERSION: u8 = 2;
+pub const VERSION: u8 = 3;
 
 /// Largest postcard payload, in bytes.
 ///

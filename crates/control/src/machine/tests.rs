@@ -150,9 +150,9 @@ fn a_reported_fault_cuts_the_outputs_and_shows_in_the_same_step() {
     m.step_at(0);
     m.inputs.brew_rocker = true;
     m.step_at(10);
-    m.inputs.reported = FaultSet::of(FaultCode::HeaterNotHeating);
+    m.inputs.reported = FaultSet::of(FaultCode::Internal);
     let step = m.step_at(20);
-    assert!(step.newly_latched.contains(FaultCode::HeaterNotHeating));
+    assert!(step.newly_latched.contains(FaultCode::Internal));
     assert!(!step.command.heater());
     assert_eq!(step.command.pump(), Rpm::new(0.0));
     assert!(step.leds.power && step.leds.brew && step.leds.steam);

@@ -131,14 +131,14 @@ pub enum MachineState {
 pub enum FaultCode {
     /// L-07 (over-temperature fault).
     OverTemperature = 1,
-    /// L-09 (TC implausible).
+    /// L-09 (TC implausible): the boiler doesn't follow the heat. Check the
+    /// fuse, the cutout and the thermocouple (D-102).
     TcImplausible = 2,
     /// L-10 (boiler TC open).
     TcOpen = 3,
     /// L-11 (stuck SSR).
     StuckSsr = 4,
-    /// L-12 (heater not heating): check the fuse.
-    HeaterNotHeating = 5,
+    // 5 is retired (D-102) and not reused: the number is the blink count.
     /// L-02 (over-pressure fault).
     OverPressure = 6,
     /// L-13 (dry run).
@@ -154,13 +154,12 @@ pub enum FaultCode {
 }
 
 impl FaultCode {
-    /// Every fault, in number order: `ALL[i]` is F(i + 1).
-    pub const ALL: [FaultCode; 11] = [
+    /// Every fault, in number order.
+    pub const ALL: [FaultCode; 10] = [
         FaultCode::OverTemperature,
         FaultCode::TcImplausible,
         FaultCode::TcOpen,
         FaultCode::StuckSsr,
-        FaultCode::HeaterNotHeating,
         FaultCode::OverPressure,
         FaultCode::DryRun,
         FaultCode::PumpStall,
@@ -324,9 +323,9 @@ mod tests {
         assert_eq!(FaultCode::OverPressure as u8, 6);
         assert_eq!(FaultCode::Internal as u8, 10);
         assert_eq!(FaultCode::PressureSensor as u8, 11);
-        for (i, fault) in FaultCode::ALL.iter().enumerate() {
-            assert_eq!(usize::from(*fault as u8), i + 1, "{fault:?}");
-        }
+        // F05 is retired (D-102).
+        let numbers = FaultCode::ALL.map(|fault| fault as u8);
+        assert_eq!(numbers, [1, 2, 3, 4, 6, 7, 8, 9, 10, 11]);
     }
 
     /// Longest data word (version byte + payload) with Hamming distance 6
@@ -369,12 +368,12 @@ mod tests {
         };
         let mut out = [0u8; MAX_WIRE];
         let n = encode(&msg, &mut out).expect("fits");
-        // Body: version 02 · seq 01 · variant 04 (SetBrewSetpoint) ·
-        // 93.0 f32 LE 00 00 BA 42 · CRC 0xEAAD LE AD EA (D-080 link CRC; computed
-        // independently). COBS blocks: 04|02 01 04, 01, 05|BA 42 AD EA; then 00.
+        // Body: version 03 · seq 01 · variant 04 (SetBrewSetpoint) ·
+        // 93.0 f32 LE 00 00 BA 42 · CRC 0x6E7D LE 7D 6E (D-080 link CRC; computed
+        // independently). COBS blocks: 04|03 01 04, 01, 05|BA 42 7D 6E; then 00.
         assert_eq!(
             &out[..n],
-            &[0x04, 0x02, 0x01, 0x04, 0x01, 0x05, 0xBA, 0x42, 0xAD, 0xEA, 0x00]
+            &[0x04, 0x03, 0x01, 0x04, 0x01, 0x05, 0xBA, 0x42, 0x7D, 0x6E, 0x00]
         );
     }
 }

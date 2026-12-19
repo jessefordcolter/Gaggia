@@ -795,12 +795,12 @@ fn a_new_fault_during_the_hold_needs_a_fresh_press() {
     sup.step(at(10), &with_rocker(false)(at(10)));
     run(&mut sup, 20, 1_000, with_rocker(true));
     let mut inputs = with_rocker(true)(at(1_010));
-    inputs.reported = FaultSet::of(FaultCode::HeaterNotHeating);
+    inputs.reported = FaultSet::of(FaultCode::Internal);
     sup.step(at(1_010), &inputs);
     for (_, step) in run(&mut sup, 1_020, 10_000, with_rocker(true)) {
         assert_safe(step);
     }
-    assert!(sup.latched().contains(FaultCode::HeaterNotHeating));
+    assert!(sup.latched().contains(FaultCode::Internal));
 }
 
 // ---- What the LEDs show (D-076 three red status LEDs) ----
@@ -809,7 +809,7 @@ fn a_new_fault_during_the_hold_needs_a_fresh_press() {
 fn leds_show_f04_over_any_other_fault_otherwise_the_first() {
     let mut sup = latched_with(FaultCode::TcImplausible);
     let mut inputs = brewing(at(10));
-    inputs.reported = FaultSet::of(FaultCode::HeaterNotHeating);
+    inputs.reported = FaultSet::of(FaultCode::Internal);
     sup.step(at(10), &inputs);
     assert_eq!(sup.shown_fault(), Some(FaultCode::TcImplausible));
     inputs.reported = FaultSet::of(FaultCode::StuckSsr);
