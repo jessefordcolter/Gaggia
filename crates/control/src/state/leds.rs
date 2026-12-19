@@ -94,7 +94,7 @@ impl StateMachine {
                 brew: in_band,
                 steam: false,
             },
-            State::Adjusting => Leds {
+            State::Adjusting(_) => Leds {
                 power: true,
                 brew: inputs.brew_temp == BrewTemp::Above && slow_blink,
                 steam: false,

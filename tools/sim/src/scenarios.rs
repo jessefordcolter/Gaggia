@@ -51,9 +51,13 @@ fn cold_warm_up_reaches_brew_temperature_with_no_fault_and_no_heat_before_self_t
         records.iter().all(|r| r.latched.is_empty()),
         "no fault latched"
     );
+    // D-103: the boiler is filled first, then heated.
+    let heated = records.iter().position(|r| r.command.heater());
     assert!(
-        records.iter().all(|r| r.command.pump() == Rpm::new(0.0)),
-        "no pumping"
+        records[heated.expect("heats")..]
+            .iter()
+            .all(|r| r.command.pump() == Rpm::new(0.0)),
+        "no pumping once it heats"
     );
     assert!(
         records.iter().all(|r| !r.command.solenoid()),

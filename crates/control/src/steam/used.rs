@@ -39,6 +39,8 @@ const G_PER_ML: f32 = 1.0;
 pub(crate) struct UsedInputs {
     /// A steam state is active.
     pub steaming: bool,
+    /// The boiler is full ([`crate::fill`]).
+    pub full: bool,
     /// The heater has been on since the previous step.
     pub heated: bool,
     /// Boiler TC; `None` when invalid.
@@ -89,6 +91,10 @@ impl SteamUsed {
             let refill = i.flow.get() * dt_s * G_PER_ML;
             if refill.is_finite() {
                 self.before = (self.before - refill).max(0.0);
+            }
+            // Proven full: whatever is left was an estimation error.
+            if i.full {
+                self.before = 0.0;
             }
             return;
         }

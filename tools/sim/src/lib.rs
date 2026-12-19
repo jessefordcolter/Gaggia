@@ -27,6 +27,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+use control::fill::{self, Fill, FillTracker, Leak};
 use control::flow;
 use control::heat::{self, Heat};
 use control::limits::STEAM_TARGET_DEFAULT;
@@ -34,14 +35,15 @@ use control::machine::{Inputs, Machine};
 use control::pour::{self, Pour};
 use control::profile::{self, Profile};
 use control::safety::{Command, Demand, FaultSet, Readings};
-use control::state::Leds;
+use control::state::{Leds, Remote};
 use control::temperature::{self, PuckOffset};
 use control::water;
 use model::boiler::{self, Boiler};
 use model::hydraulics::{self, Hydraulics, Puck};
 use proto::{Event, MachineState, ShotRecord};
 use units::{
-    Bar, Celsius, CelsiusDelta, Grams, Instant, JoulesPerKelvin, Millis, Rpm, Watts, WattsPerKelvin,
+    Bar, Celsius, CelsiusDelta, Grams, Instant, JoulesPerKelvin, Millis, MlPerSec, Rpm, Watts,
+    WattsPerKelvin,
 };
 
 pub mod report;
@@ -131,7 +133,7 @@ pub struct Rockers {
 }
 
 /// What is broken, set by the scenario.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub struct Broken {
     /// The boiler TC.
     pub boiler_tc: Option<TcFault>,
@@ -141,6 +143,20 @@ pub struct Broken {
     pub pump_stalled: bool,
     /// The tank is empty.
     pub tank_empty: bool,
+    /// Water lost through a bad seal.
+    pub leak: MlPerSec,
+}
+
+impl Default for Broken {
+    fn default() -> Self {
+        Self {
+            boiler_tc: None,
+            heater_dead: false,
+            pump_stalled: false,
+            tank_empty: false,
+            leak: MlPerSec::new(0.0),
+        }
+    }
 }
 
 /// How the boiler TC fails while still giving a reading.
@@ -160,6 +176,7 @@ pub struct Sim {
     heat: Heat,
     heat_params: heat::Params,
     pour: Pour,
+    fill: FillTracker,
     water_params: water::Params,
     boiler: Boiler,
     boiler_params: boiler::Params,
@@ -173,6 +190,8 @@ pub struct Sim {
     pub rockers: Rockers,
     /// Set by the scenario.
     pub broken: Broken,
+    /// A request from the phone for the next step. Set by the scenario.
+    pub request: Option<Remote>,
     /// The selected profile. Set by the scenario.
     pub profile: Profile,
     /// The steam knob is open. Set by the scenario.
@@ -198,6 +217,7 @@ impl Sim {
                 energy: tuning::boiler_energy(&boiler, HEATER_POWER),
             },
             pour: Pour::new(),
+            fill: FillTracker::new(now),
             water_params: tuning::water_params(&hydraulics),
             boiler: Boiler::at(ROOM),
             boiler_params: boiler,
@@ -206,6 +226,7 @@ impl Sim {
             tc: ROOM,
             command: Command::SAFE,
             broken: Broken::default(),
+            request: None,
             rockers: Rockers::default(),
             profile: profile::DEFAULT,
             knob: false,
@@ -233,6 +254,16 @@ impl Sim {
         let pressure = self.hydraulics.pressure();
         let speed = self.hydraulics.speed();
         let flow = flow::estimate(&self.water_params.pump, Some(speed), Some(pressure));
+        let fill = self.fill.step(
+            self.now,
+            &fill::Inputs {
+                state: self.machine.state(),
+                filling: self.machine.filling(),
+                boiler_tc: Some(boiler_tc),
+                pressure: Some(pressure),
+                flow,
+            },
+        );
         let heat = self.heat.step(
             self.now,
             &self.heat_params,
@@ -245,6 +276,8 @@ impl Sim {
                 flow,
                 inlet: ROOM,
                 heated: self.command.heater(),
+                full: fill == Fill::Full,
+                filling: self.machine.filling(),
             },
         );
         let pour = self.pour.step(
@@ -257,6 +290,8 @@ impl Sim {
                 pressure: Some(pressure),
                 speed: Some(speed),
                 flow,
+                filling: self.machine.filling(),
+                missing: heat.steam_used,
                 weight: None,
             },
         );
@@ -281,12 +316,13 @@ impl Sim {
                 },
                 reported: heat.reported.union(pour.reported),
                 brew_temp: heat.brew_temp,
+                fill,
                 steam_ready: heat.steam_ready,
                 trapped_water: heat.trapped_water,
                 shot_done: pour.shot_done,
                 no_puck: pour.no_puck,
                 flush_done: pour.flush_done,
-                request: None,
+                request: self.request.take(),
             },
         );
         self.command = step.command;
@@ -317,6 +353,7 @@ impl Sim {
                     self.command.pump()
                 },
                 tank_empty: self.broken.tank_empty,
+                leak: self.broken.leak,
                 solenoid: self.command.solenoid(),
                 knob: self.knob,
                 boiler: self.boiler.boiler(),
@@ -345,6 +382,11 @@ impl Sim {
         };
         self.now = self.now + PERIOD;
         record
+    }
+
+    /// The machine's leak measurement so far.
+    pub fn leak(&self) -> Leak {
+        self.fill.leak()
     }
 
     /// Steps for `duration`, returning every record.
@@ -380,6 +422,8 @@ fn quantized(t: Celsius) -> Celsius {
 
 #[cfg(test)]
 mod fault_scenarios;
+#[cfg(test)]
+mod fill_scenarios;
 #[cfg(test)]
 mod scenarios;
 #[cfg(test)]

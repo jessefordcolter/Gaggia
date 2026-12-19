@@ -157,6 +157,7 @@ const USED: BoilerEnergy = BoilerEnergy {
 };
 
 const STEAMING: UsedInputs = UsedInputs {
+    full: false,
     steaming: true,
     heated: true,
     boiler_tc: Some(Celsius::new(134.0)),
@@ -164,6 +165,7 @@ const STEAMING: UsedInputs = UsedInputs {
 };
 
 const IDLE: UsedInputs = UsedInputs {
+    full: false,
     steaming: false,
     heated: false,
     ..STEAMING
@@ -265,4 +267,13 @@ fn an_invalid_reading_leaves_the_estimate_where_it_was() {
         let used = run(&[(0, STEAMING), (10, STEAMING), (11, no_flow)]);
         assert_eq!(used.used(), Grams::new(10.0));
     }
+}
+
+#[test]
+fn a_boiler_proven_full_ends_the_count() {
+    let full = UsedInputs { full: true, ..IDLE };
+    let steamed = [(0, STEAMING), (10, STEAMING), (11, IDLE)];
+    assert_eq!(run(&steamed).used(), Grams::new(10.0));
+    let [a, b, c] = steamed;
+    assert_eq!(run(&[a, b, c, (12, full)]).used(), Grams::new(0.0));
 }

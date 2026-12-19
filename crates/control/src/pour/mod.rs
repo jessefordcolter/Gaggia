@@ -1,5 +1,5 @@
-//! Moving water (P1.7): one [`Pour`] runs every shot, flush and hot-water
-//! draw, so the firmware and the simulator share the logic.
+//! Moving water (P1.7): one [`Pour`] runs every shot, flush, hot-water draw
+//! and boiler fill (P1.12), so the firmware and the simulator share the logic.
 //!
 //! In each control step, before [`crate::machine::Machine::step`]:
 //!
@@ -19,13 +19,14 @@
 //!
 //! An empty tank and an open group look the same: water counted, no pressure.
 //! So L-13 is judged only in a shot whose puck has been recognized (D-101).
-//! A flush instead ends by volume, L-26.
+//! A flush instead ends by volume, L-26. While filling, the boiler is sealed
+//! (D-103): L-13 counts until it is full.
 //!
 //! The caller reads [`Pour::record`] in the step that reports
 //! [`proto::Event::ShotEnded`].
 
 use proto::{FaultCode, MachineState, ShotRecord};
-use units::{Bar, Celsius, Grams, Instant, MlPerSec, Rpm};
+use units::{Bar, Celsius, Grams, Instant, Millilitres, MlPerSec, Rpm};
 
 use crate::flow::Volume;
 use crate::limits::{DRY_RUN_PRESSURE, DRY_RUN_VOLUME, FLUSH_VOLUME};
@@ -39,8 +40,8 @@ mod tests;
 /// A flush: gentle and steady (§3.6, D-089 flushing). Starting values
 /// approved by the owner 2026-12-18. The flow warms a cup in reasonable time;
 /// the low pressure spares a puck that is in place by mistake. Both are
-/// judged again on the machine in P5. Hot water uses them too, until V-10
-/// (stock hot-water behavior) is measured.
+/// judged again on the machine in P5. Filling the boiler uses them too (D-103),
+/// and hot water until V-10 (stock hot-water behavior) is measured.
 pub const FLUSH: Ceilings = Ceilings {
     pressure: Bar::new(3.0),
     flow: MlPerSec::new(3.0),
@@ -57,6 +58,11 @@ pub struct Inputs<'a> {
     pub setpoint: Celsius,
     /// Boiler-side pressure; `None` when invalid.
     pub pressure: Option<Bar>,
+    /// [`crate::machine::Machine::filling`].
+    pub filling: bool,
+    /// Water missing from the boiler, as far as known
+    /// ([`crate::heat::Output::steam_used`]). Read only when filling starts.
+    pub missing: Grams,
     /// Pump speed from the tacho; `None` when unknown.
     pub speed: Option<Rpm>,
     /// Water going into the boiler now ([`crate::flow::estimate`]).
@@ -114,7 +120,9 @@ struct Run {
     /// was recognized.
     without_pressure: Volume,
     weight: Option<Grams>,
-    /// `None` for a flush or hot water.
+    /// Filling the sealed boiler: the water that was missing at the start.
+    filling: Option<Millilitres>,
+    /// `None` unless it is a shot.
     shot: Option<(Shot, Celsius)>,
 }
 
@@ -127,6 +135,8 @@ impl Run {
             volume: Volume::new(now),
             without_pressure: Volume::new(now),
             weight: None,
+            // 1 g of steam was 1 mL of water.
+            filling: i.filling.then(|| Millilitres::new(i.missing.get())),
             shot: (i.state == MachineState::Brewing)
                 .then(|| (Shot::new(now, *i.profile), i.setpoint)),
         }
@@ -141,12 +151,21 @@ impl Pour {
 
     /// One control step.
     pub fn step(&mut self, now: Instant, p: &water::Params, i: &Inputs) -> Output {
-        if !matches!(
+        let pouring = matches!(
             i.state,
             MachineState::Brewing | MachineState::Flushing | MachineState::HotWater
-        ) {
+        );
+        if !pouring && !i.filling {
             self.run = None;
             return Output::IDLE;
+        }
+        // A flick during a fill starts a new count.
+        if self
+            .run
+            .as_ref()
+            .is_some_and(|r| r.filling.is_some() != i.filling)
+        {
+            self.run = None;
         }
         let run = self.run.get_or_insert_with(|| Run::new(now, i));
         if i.state != MachineState::Brewing {
@@ -175,6 +194,12 @@ impl Pour {
         };
         // An unusable pressure counts no flow, so it neither adds nor resets.
         let mut reported = FaultSet::EMPTY;
+        let dry_fill = run
+            .filling
+            .is_some_and(|missing| pumped > missing + DRY_RUN_VOLUME);
+        if dry_fill {
+            reported.insert(FaultCode::DryRun);
+        }
         if !puck || i.pressure.is_some_and(|p| p >= DRY_RUN_PRESSURE) {
             run.without_pressure = Volume::new(now);
         } else if run.without_pressure.add(now, i.flow) > DRY_RUN_VOLUME {

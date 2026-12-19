@@ -39,6 +39,8 @@ fn inputs(state: MachineState, boiler: f32, pressure: f32) -> Inputs {
         flow: MlPerSec::new(0.0),
         inlet: Celsius::new(20.0),
         heated: false,
+        full: false,
+        filling: false,
     }
 }
 
@@ -141,6 +143,8 @@ fn a_boiler_tc_that_ignores_the_heat_is_reported_unless_steam_explains_it() {
         let mut heat = Heat::new();
         let i = Inputs {
             heated: true,
+            full: false,
+            filling: false,
             ..inputs(state, boiler, pressure)
         };
         (0..40)
@@ -156,4 +160,18 @@ fn a_boiler_tc_that_ignores_the_heat_is_reported_unless_steam_explains_it() {
     }
     // Only the steam states are excused.
     assert_eq!(reported(MachineState::Adjusting, 133.7, 2.0), f02);
+}
+
+#[test]
+fn a_boiler_cooled_by_filling_is_not_in_the_band() {
+    // The boiler target is 95.0 °C.
+    for (filling, expected) in [(false, BrewTemp::InBand), (true, BrewTemp::Below)] {
+        let mut heat = Heat::new();
+        let mut i = inputs(MachineState::Adjusting, 95.0, 0.0);
+        heat.step(at(0), &PARAMS, &i);
+        i.boiler_tc = Some(Celsius::new(93.5));
+        i.filling = filling;
+        let out = heat.step(at(10), &PARAMS, &i);
+        assert_eq!(out.brew_temp, expected, "filling: {filling}");
+    }
 }

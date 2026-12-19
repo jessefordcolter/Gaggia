@@ -47,6 +47,16 @@ impl BrewBand {
         }
     }
 
+    /// Call before [`step`](Self::step) while cold water fills the boiler: too
+    /// cold leaves the band at once, at the limit for entering it. The dip is
+    /// real and the heater is off, so waiting it out would call a cold boiler
+    /// ready.
+    pub fn filling(&mut self, target: Celsius, measured: Option<Celsius>) {
+        if measured.is_some_and(|t| t < target - ENTER) {
+            *self = Self::new();
+        }
+    }
+
     /// Classifies one reading against the setpoint. Both must be at the same
     /// place (the boiler TC and its target). An invalid reading is `Below`:
     /// no shot.
@@ -140,6 +150,20 @@ mod tests {
         band.step(at(1_000), TARGET, cold);
         band.step(at(5_000), TARGET, Some(Celsius::new(91.0)));
         assert_eq!(band.step(at(6_000), TARGET, cold), BrewTemp::InBand);
+    }
+
+    #[test]
+    fn while_filling_too_cold_leaves_at_the_entry_limit_and_too_hot_as_usual() {
+        for (t, expected) in [
+            (91.75, BrewTemp::Below),
+            (92.0, BrewTemp::InBand),
+            (95.0, BrewTemp::InBand),
+        ] {
+            let t = Some(Celsius::new(t));
+            let mut band = entered();
+            band.filling(TARGET, t);
+            assert_eq!(band.step(at(10), TARGET, t), expected, "{t:?}");
+        }
     }
 
     #[test]

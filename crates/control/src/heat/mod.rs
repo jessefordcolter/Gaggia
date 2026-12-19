@@ -58,6 +58,10 @@ pub struct Inputs {
     pub inlet: Celsius,
     /// The supervisor's latest command had the heater on.
     pub heated: bool,
+    /// The boiler is full ([`crate::fill::Fill::Full`]).
+    pub full: bool,
+    /// [`crate::machine::Machine::filling`].
+    pub filling: bool,
 }
 
 /// One step's result. The first four go into [`crate::machine::Inputs`].
@@ -129,6 +133,7 @@ impl Heat {
             &p.energy,
             &steam::UsedInputs {
                 steaming,
+                full: i.full,
                 heated: i.heated,
                 boiler_tc: i.boiler_tc,
                 flow: i.flow,
@@ -148,13 +153,13 @@ impl Heat {
         ) {
             reported.insert(FaultCode::TcImplausible);
         }
+        let target = p.brew.puck_offset.boiler_target(i.setpoint);
+        if i.filling {
+            self.band.filling(target, i.boiler_tc);
+        }
         Output {
             heater: if steaming { steam.heater } else { brew_heat },
-            brew_temp: self.band.step(
-                now,
-                p.brew.puck_offset.boiler_target(i.setpoint),
-                i.boiler_tc,
-            ),
+            brew_temp: self.band.step(now, target, i.boiler_tc),
             steam_ready: steam.ready,
             trapped_water: steam.trapped_water,
             steam_used: self.used.used(),

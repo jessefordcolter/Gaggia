@@ -16,6 +16,7 @@
 use proto::{Event, FaultCode, MachineState, Outcome, RefusalReason};
 use units::{Celsius, Instant};
 
+use crate::fill::Fill;
 use crate::limits::{
     AUTO_OFF, OVER_TEMPERATURE, PLAUSIBLE_BOILER_MIN, SOLENOID_RELEASE_DELAY, WATER_TIMEOUT,
 };
@@ -54,6 +55,8 @@ pub(crate) struct Inputs {
     pub faulted: bool,
     /// Brew temperature against its band (P1.5 temperature controller).
     pub brew_temp: BrewTemp,
+    /// How full the boiler is (P1.12 boiler fill management).
+    pub fill: Fill,
     /// Steam pressure reached (P1.8 steam controller).
     pub steam_ready: bool,
     /// The boiler is hot enough for steam but full of water or air (L-17
@@ -102,6 +105,31 @@ impl Water {
     }
 }
 
+/// What Adjusting is doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Prepare {
+    /// Heating or waiting to cool; the temperature controller decides.
+    Temperature,
+    /// Filling a boiler not known to be full.
+    Filling,
+    /// Replacing a little leaked water. The brew LED was lit just before, so
+    /// a flick still starts the shot.
+    ToppingUp,
+}
+
+impl Prepare {
+    /// Water comes first, so the heater never runs on an empty boiler; but
+    /// never cold water into a boiler above the brew band.
+    fn next(inputs: &Inputs) -> Self {
+        match inputs.fill {
+            _ if inputs.brew_temp == BrewTemp::Above => Prepare::Temperature,
+            Fill::Full => Prepare::Temperature,
+            Fill::TopUp => Prepare::ToppingUp,
+            Fill::Unknown => Prepare::Filling,
+        }
+    }
+}
+
 /// A state (§3.6) and the data only it needs. Permits per state:
 /// [`State::permit`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -110,11 +138,11 @@ pub(crate) enum State {
     SelfTest,
     /// Electronics awake, heater off (D-041, Standby / Active modes).
     Standby,
-    /// Outside the brew band, too cold or too hot. The temperature controller
-    /// heats or waits; the state allows either.
-    Adjusting,
-    /// In the brew band: the only state that starts a shot, which is what
-    /// enforces L-22 (brew lockout after steam).
+    /// Getting ready: the right temperature and a full boiler (D-103).
+    Adjusting(Prepare),
+    /// In the brew band with a full boiler. Only this state, or a top-up in
+    /// the band, starts a shot, which is what enforces L-22 (brew lockout
+    /// after steam).
     AtBrewTemp,
     /// A shot.
     Brewing {
@@ -150,7 +178,7 @@ impl State {
         match self {
             State::SelfTest => MachineState::SelfTest,
             State::Standby => MachineState::Standby,
-            State::Adjusting => MachineState::Adjusting,
+            State::Adjusting(_) => MachineState::Adjusting,
             State::AtBrewTemp => MachineState::AtBrewTemp,
             State::Brewing { .. } => MachineState::Brewing,
             State::Flushing { .. } => MachineState::Flushing,
@@ -186,7 +214,16 @@ impl State {
         };
         match self {
             State::SelfTest | State::Standby | State::Fault => NONE,
-            State::Adjusting | State::AtBrewTemp | State::SteamHeat | State::Steaming => HEAT,
+            State::Adjusting(Prepare::Temperature)
+            | State::AtBrewTemp
+            | State::SteamHeat
+            | State::Steaming => HEAT,
+            // The sealed boiler: solenoid released, and no heat yet.
+            State::Adjusting(Prepare::Filling | Prepare::ToppingUp) => Permit {
+                heat: false,
+                flow: true,
+                solenoid: false,
+            },
             State::Brewing { water, .. } | State::Flushing { water, .. } => match water {
                 Water::Running => ALL,
                 Water::Ending(_) => ENDING,
@@ -206,7 +243,7 @@ impl State {
     const fn may_sleep(self) -> bool {
         matches!(
             self,
-            State::Adjusting | State::AtBrewTemp | State::SteamHeat | State::Steaming
+            State::Adjusting(_) | State::AtBrewTemp | State::SteamHeat | State::Steaming
         )
     }
 }
@@ -221,6 +258,7 @@ pub(crate) const TRANSITIONS: &[(MachineState, MachineState)] = {
         (SelfTest, Fault),
         (Standby, SelfTest),
         (Adjusting, AtBrewTemp),
+        (Adjusting, Brewing),
         (Adjusting, Flushing),
         (Adjusting, SteamHeat),
         (Adjusting, Standby),
@@ -263,6 +301,9 @@ pub(crate) struct StateMachine {
     entered: Instant,
     /// The latest rocker edge or state entry: idle (L-19 auto-off) counts from here.
     active: Instant,
+    /// Topped up since it was last used. That's the machine's own doing, so
+    /// `active` then only follows the rockers.
+    top_up: bool,
     /// Rocker positions in the previous step; `None` before the first.
     rockers: Option<(bool, bool)>,
 }
@@ -274,6 +315,7 @@ impl StateMachine {
             state: State::SelfTest,
             entered: now,
             active: now,
+            top_up: false,
             rockers: None,
         }
     }
@@ -355,6 +397,11 @@ impl StateMachine {
             water: Water::Running,
         };
         let hot_water = State::HotWater { started: now };
+        let shot = State::Brewing {
+            started: now,
+            water: Water::Running,
+        };
+        let adjusting = State::Adjusting(Prepare::next(inputs));
 
         let next = match self.state {
             State::Fault if !inputs.faulted => Some(State::SelfTest),
@@ -362,7 +409,7 @@ impl StateMachine {
 
             State::SelfTest => match self_test(inputs.boiler, inputs.pressure_valid) {
                 Check::Pending => None,
-                Check::Pass => Some(State::Adjusting),
+                Check::Pass => Some(adjusting),
                 Check::Fail(fault) => {
                     out.reported.insert(fault);
                     Some(State::Fault)
@@ -372,25 +419,30 @@ impl StateMachine {
             State::Standby if edges.any() => Some(State::SelfTest),
             State::Standby => None,
 
-            State::Adjusting if steam => Some(State::SteamHeat),
-            State::Adjusting if edges.brew_on => Some(flush),
-            State::Adjusting if in_band => Some(State::AtBrewTemp),
-            State::Adjusting if idle => Some(State::Standby),
-            State::Adjusting => None,
+            State::Adjusting(_) if steam => Some(State::SteamHeat),
+            State::Adjusting(Prepare::ToppingUp) if in_band && edges.brew_on => {
+                out.event = Some(Event::ShotStarted);
+                Some(shot)
+            }
+            State::Adjusting(_) if edges.brew_on => Some(flush),
+            State::Adjusting(_) if in_band && inputs.fill == Fill::Full => Some(State::AtBrewTemp),
+            State::Adjusting(_) if idle => Some(State::Standby),
+            State::Adjusting(_) => {
+                self.state = adjusting;
+                None
+            }
 
             // Both rockers on in one sample: hot water, not a shot.
             State::AtBrewTemp if steam && edges.brew_on => Some(hot_water),
             State::AtBrewTemp if steam => Some(State::SteamHeat),
             // Out of band: never a shot (L-22 brew lockout after steam).
             State::AtBrewTemp if !in_band && edges.brew_on => Some(flush),
-            State::AtBrewTemp if !in_band => Some(State::Adjusting),
+            State::AtBrewTemp if !in_band => Some(adjusting),
             State::AtBrewTemp if edges.brew_on => {
                 out.event = Some(Event::ShotStarted);
-                Some(State::Brewing {
-                    started: now,
-                    water: Water::Running,
-                })
+                Some(shot)
             }
+            State::AtBrewTemp if inputs.fill != Fill::Full => Some(adjusting),
             State::AtBrewTemp if idle => Some(State::Standby),
             State::AtBrewTemp => None,
 
@@ -431,10 +483,10 @@ impl StateMachine {
                 }
                 None
             }
-            State::Flushing { water, .. } if water.released(now) => Some(State::Adjusting),
+            State::Flushing { water, .. } if water.released(now) => Some(adjusting),
             State::Flushing { .. } => None,
 
-            State::HotWater { .. } if !steam => Some(State::Adjusting),
+            State::HotWater { .. } if !steam => Some(adjusting),
             State::HotWater { started }
                 if !inputs.brew_rocker || now - started >= WATER_TIMEOUT =>
             {
@@ -442,7 +494,7 @@ impl StateMachine {
             }
             State::HotWater { .. } => None,
 
-            State::SteamHeat | State::Steaming if !steam => Some(State::Adjusting),
+            State::SteamHeat | State::Steaming if !steam => Some(adjusting),
             State::SteamHeat | State::Steaming if edges.brew_on => Some(hot_water),
             State::SteamHeat | State::Steaming if idle => Some(State::Standby),
             State::SteamHeat if inputs.steam_ready && !inputs.trapped_water => {
@@ -479,9 +531,16 @@ impl StateMachine {
             self.state.kind(),
             next.kind()
         );
+        // The cold water can make the temperature leave the band and return.
+        let waits = |s| matches!(s, State::Adjusting(_) | State::AtBrewTemp);
+        self.top_up = waits(self.state)
+            && waits(next)
+            && (self.top_up || next == State::Adjusting(Prepare::ToppingUp));
+        if !self.top_up {
+            self.active = now;
+        }
         self.state = next;
         self.entered = now;
-        self.active = now;
     }
 }
 

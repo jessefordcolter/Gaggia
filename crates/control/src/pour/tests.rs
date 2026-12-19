@@ -35,6 +35,8 @@ fn inputs(state: MachineState) -> Inputs<'static> {
         pressure: Some(Bar::new(0.25)),
         speed: Some(Rpm::new(5.5)),
         flow: MlPerSec::new(5.0),
+        filling: false,
+        missing: Grams::new(0.0),
         weight: None,
     }
 }
@@ -248,4 +250,51 @@ fn a_flush_that_began_as_a_shot_counts_from_the_rocker() {
     let flushing = inputs(MachineState::Flushing);
     assert!(!pour.step(at(19_900), &PARAMS, &flushing).flush_done);
     assert!(pour.step(at(20_000), &PARAMS, &flushing).flush_done);
+}
+
+/// Filling, 0.9 bar: not full, though above L-13's pressure in a shot.
+fn filling(missing: f32) -> Inputs<'static> {
+    Inputs {
+        filling: true,
+        missing: Grams::new(missing),
+        pressure: Some(Bar::new(0.9)),
+        ..inputs(MachineState::Adjusting)
+    }
+}
+
+#[test]
+fn filling_runs_the_pump_to_the_flush_ceilings() {
+    let out = Pour::new().step(at(0), &PARAMS, &filling(0.0));
+    assert!(out.pump > Rpm::new(0.0));
+    assert_eq!(out.pressure_limit, FLUSH.pressure);
+}
+
+#[test]
+fn a_boiler_that_does_not_fill_is_a_dry_run_past_the_missing_water_and_l13() {
+    for missing in [0.0, 20.0] {
+        let mut pour = Pour::new();
+        // 0.5 mL per step. What was missing is read once, at the start.
+        let dry = (0..=400).find(|n| {
+            let i = filling(if *n == 0 { missing } else { 99.0 });
+            pour.step(at(n * 100), &PARAMS, &i).reported == FaultSet::of(FaultCode::DryRun)
+        });
+        let ml = dry.map(|n| n as f32 * 0.5);
+        assert_eq!(ml, Some(missing + 40.5), "{missing}");
+    }
+}
+
+#[test]
+fn a_flush_started_during_a_fill_counts_from_its_own_flick() {
+    let mut pour = Pour::new();
+    let flushing = inputs(MachineState::Flushing);
+    pour.step(at(0), &PARAMS, &filling(0.0));
+    pour.step(at(8_000), &PARAMS, &filling(0.0));
+    pour.step(at(8_010), &PARAMS, &flushing);
+    // 40 mL filled and 60 mL flushed: neither L-13 nor L-26 yet.
+    let out = pour.step(at(20_010), &PARAMS, &flushing);
+    assert_eq!(out.reported, FaultSet::EMPTY);
+    assert!(!out.flush_done);
+    // And a fill after it starts over again.
+    let out = pour.step(at(20_020), &PARAMS, &filling(0.0));
+    assert_eq!(out.reported, FaultSet::EMPTY);
 }

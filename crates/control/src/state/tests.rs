@@ -31,6 +31,7 @@ fn quiet() -> Inputs {
         pressure_valid: true,
         faulted: false,
         brew_temp: BrewTemp::Below,
+        fill: Fill::Full,
         steam_ready: false,
         trapped_water: false,
         shot_done: false,
@@ -613,6 +614,161 @@ fn fault_goes_to_self_test_once_the_supervisor_has_cleared_it() {
     assert_eq!(rig.kind(), M::SelfTest);
 }
 
+// ---- Filling (D-103) ----
+
+const PUMP_ONLY: Permit = Permit {
+    heat: false,
+    flow: true,
+    solenoid: false,
+};
+
+/// Topping up at brew temperature.
+fn topping_up() -> Rig {
+    let mut rig = at_brew_temp();
+    rig.inputs.fill = Fill::TopUp;
+    let out = rig.step();
+    assert_eq!(rig.kind(), M::Adjusting);
+    assert_eq!(out.permit, PUMP_ONLY);
+    rig
+}
+
+#[test]
+fn a_start_fills_before_any_heat() {
+    let mut rig = Rig::new();
+    rig.inputs.fill = Fill::Unknown;
+    for _ in 0..3 {
+        assert_eq!(rig.step().permit, PUMP_ONLY);
+        assert_eq!(rig.kind(), M::Adjusting);
+    }
+    rig.inputs.fill = Fill::Full;
+    assert_eq!(rig.step().permit, HEAT_ONLY);
+}
+
+#[test]
+fn after_steam_it_fills_only_once_cooled_and_is_ready_only_when_full() {
+    let mut rig = steam_heat();
+    rig.inputs.steam_rocker = false;
+    rig.inputs.brew_temp = BrewTemp::Above;
+    rig.inputs.fill = Fill::Unknown;
+    for _ in 0..3 {
+        // No cold water into a steam-hot boiler.
+        assert_eq!(rig.step().permit, HEAT_ONLY);
+    }
+    rig.inputs.brew_temp = BrewTemp::InBand;
+    for _ in 0..3 {
+        assert_eq!(rig.step().permit, PUMP_ONLY);
+        assert_eq!(rig.kind(), M::Adjusting);
+    }
+    rig.inputs.fill = Fill::Full;
+    rig.step();
+    assert_eq!(rig.kind(), M::AtBrewTemp);
+}
+
+#[test]
+fn a_flick_during_a_fill_flushes_even_in_band() {
+    let mut rig = heating();
+    rig.inputs.fill = Fill::Unknown;
+    rig.inputs.brew_temp = BrewTemp::InBand;
+    rig.step();
+    rig.inputs.brew_rocker = true;
+    let out = rig.step();
+    assert_eq!(rig.kind(), M::Flushing);
+    assert_eq!(out.event, None);
+}
+
+#[test]
+fn a_flick_during_a_top_up_starts_the_shot_only_in_band() {
+    let mut rig = topping_up();
+    rig.inputs.brew_rocker = true;
+    let out = rig.step();
+    assert_eq!(rig.kind(), M::Brewing);
+    assert_eq!(out.event, Some(Event::ShotStarted));
+    assert_eq!(out.permit, EVERYTHING);
+    // L-22 (brew lockout after steam).
+    for brew_temp in [BrewTemp::Below, BrewTemp::Above] {
+        let mut rig = topping_up();
+        rig.inputs.brew_temp = brew_temp;
+        rig.inputs.brew_rocker = true;
+        rig.step();
+        assert_eq!(rig.kind(), M::Flushing, "{brew_temp:?}");
+    }
+}
+
+#[test]
+fn a_flick_in_the_step_a_top_up_is_due_starts_the_shot() {
+    let mut rig = at_brew_temp();
+    rig.inputs.fill = Fill::TopUp;
+    rig.inputs.brew_rocker = true;
+    rig.step();
+    assert_eq!(rig.kind(), M::Brewing);
+}
+
+#[test]
+fn reaching_brew_temperature_restarts_the_idle_time() {
+    let mut rig = heating();
+    rig.step_at(600_000);
+    rig.inputs.brew_temp = BrewTemp::InBand;
+    rig.step();
+    let ready = rig.entered();
+    rig.step_at(ready + ms(AUTO_OFF) - PERIOD_MS);
+    assert_eq!(rig.kind(), M::AtBrewTemp);
+    rig.step_at(ready + ms(AUTO_OFF));
+    assert_eq!(rig.kind(), M::Standby);
+}
+
+#[test]
+fn leaving_the_band_restarts_the_idle_time_without_a_top_up() {
+    let mut rig = at_brew_temp();
+    rig.inputs.brew_temp = BrewTemp::Below;
+    rig.step_at(600_000);
+    assert_eq!(rig.kind(), M::Adjusting);
+    rig.step_at(600_000 + ms(AUTO_OFF) - PERIOD_MS);
+    assert_eq!(rig.kind(), M::Adjusting);
+    rig.step_at(600_000 + ms(AUTO_OFF));
+    assert_eq!(rig.kind(), M::Standby);
+}
+
+#[test]
+fn use_after_a_top_up_restarts_the_idle_time() {
+    let mut rig = topping_up();
+    rig.inputs.brew_rocker = true;
+    rig.step_at(600_000);
+    rig.inputs.brew_rocker = false;
+    rig.inputs.fill = Fill::Full;
+    rig.step();
+    rig.step_at(700_000);
+    assert_eq!(rig.kind(), M::AtBrewTemp);
+    rig.step_at(700_000 + ms(AUTO_OFF) - PERIOD_MS);
+    assert_eq!(rig.kind(), M::AtBrewTemp);
+    rig.step_at(700_000 + ms(AUTO_OFF));
+    assert_eq!(rig.kind(), M::Standby);
+}
+
+#[test]
+fn a_top_up_does_not_restart_the_idle_time() {
+    // L-19 (auto-off), even when the cold water takes it out of the band.
+    for cooled in [false, true] {
+        let mut rig = at_brew_temp();
+        let idle_since = rig.entered();
+        rig.inputs.fill = Fill::TopUp;
+        rig.step_at(idle_since + 600_000);
+        assert_eq!(rig.kind(), M::Adjusting);
+        if cooled {
+            rig.inputs.brew_temp = BrewTemp::Below;
+            rig.step();
+        }
+        rig.inputs.fill = Fill::Full;
+        rig.step();
+        rig.inputs.brew_temp = BrewTemp::InBand;
+        rig.step();
+        assert_eq!(rig.kind(), M::AtBrewTemp);
+        rig.step_at(idle_since + ms(AUTO_OFF) - PERIOD_MS);
+        assert_eq!(rig.kind(), M::AtBrewTemp);
+        rig.step_at(idle_since + ms(AUTO_OFF));
+        assert_eq!(rig.kind(), M::Standby, "cooled: {cooled}");
+    }
+}
+
 // ---- L-19 auto-off ----
 
 /// Idle for exactly L-19 (auto-off) goes to Standby; one period less does not.
@@ -981,6 +1137,11 @@ const COVERED: &[(M, M, fn())] = &[
         M::AtBrewTemp,
         M::Brewing,
         a_brew_rocker_edge_at_brew_temp_starts_a_shot_with_everything_permitted,
+    ),
+    (
+        M::Adjusting,
+        M::Brewing,
+        a_flick_during_a_top_up_starts_the_shot_only_in_band,
     ),
     (
         M::AtBrewTemp,

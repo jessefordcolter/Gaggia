@@ -58,9 +58,10 @@ pub const STUCK_SSR_RISE: CelsiusDelta = CelsiusDelta::new(10.0);
 /// L-11 (stuck SSR): …within this window.
 pub const STUCK_SSR_WINDOW: Millis = Millis::from_millis(20_000);
 
-/// L-13: dry run (F07): more than this pumped in a shot with a puck…
+/// L-13: dry run (F07): more than this pumped while filling, past what was
+/// missing (D-103), or in a shot with a puck…
 pub const DRY_RUN_VOLUME: Millilitres = Millilitres::new(40.0);
-/// L-13 (dry run): …without the pressure reaching this.
+/// L-13 (dry run): …the shot without the pressure reaching this.
 pub const DRY_RUN_PRESSURE: Bar = Bar::new(0.3);
 
 /// L-14: pump stall (F08): commanded at or above this speed…

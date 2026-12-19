@@ -140,6 +140,8 @@ pub struct Drive {
     pub inlet: Celsius,
     /// The reservoir is empty: the pump turns in air and moves no water.
     pub tank_empty: bool,
+    /// Water lost through a bad seal.
+    pub leak: MlPerSec,
 }
 
 /// The model's state. Read it through the accessors.
@@ -275,7 +277,8 @@ impl Hydraulics {
         };
 
         // 1 g of steam was 1 mL of water.
-        let out = relief + self.group_flow + knob_flow + self.steam_flow;
+        let out =
+            relief + self.group_flow + knob_flow + self.steam_flow + f64::from(drive.leak.get());
         let net = (self.inflow + expansion - out) * SUBSTEP_S;
         let compliance = f64::from(p.compliance_ml_per_bar);
         if full {
@@ -374,6 +377,7 @@ mod tests {
             boiler: ROOM,
             inlet: ROOM,
             tank_empty: false,
+            leak: MlPerSec::new(0.0),
         }
     }
 
@@ -431,6 +435,21 @@ mod tests {
         run(&mut h, 5, &dry);
         assert!(h.speed().get() > 1_499.0, "{h:?}");
         assert_eq!((h.inflow().get(), h.pressure().get()), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_leak_takes_the_pressure_and_then_leaves_room() {
+        let mut h = Hydraulics::at(ROOM);
+        run(&mut h, 10, &drive(1_500.0, false));
+        let leaking = Drive {
+            leak: MlPerSec::new(0.1),
+            ..drive(0.0, false)
+        };
+        run(&mut h, 100, &leaking);
+        // 10 mL lost, less the 0.1 mL per bar that only took the pressure.
+        let space = h.steam_space().get();
+        assert!((space - 9.2).abs() < 0.2, "{h:?}");
+        assert!(h.pressure() < Bar::new(0.0));
     }
 
     #[test]

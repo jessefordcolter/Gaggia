@@ -45,6 +45,7 @@ impl Rig {
                 },
                 reported: FaultSet::EMPTY,
                 brew_temp: BrewTemp::Below,
+                fill: Fill::Full,
                 steam_ready: false,
                 trapped_water: false,
                 shot_done: false,
@@ -166,4 +167,19 @@ fn a_non_finite_pressure_does_not_pass_the_self_test() {
     m.inputs.readings.pressure = Some(Bar::new(f32::NAN));
     m.step_at(0);
     assert_eq!(m.machine.state(), M::SelfTest);
+}
+
+#[test]
+fn filling_runs_the_pump_with_the_heater_off_and_the_solenoid_released() {
+    let mut m = Rig::new();
+    m.inputs.fill = Fill::Unknown;
+    let step = m.step_at(0);
+    assert!(m.machine.filling());
+    assert_eq!(step.command.pump(), Rpm::new(2_000.0));
+    assert!(!step.command.heater() && !step.command.solenoid());
+    m.inputs.fill = Fill::Full;
+    let step = m.step_at(10);
+    assert!(!m.machine.filling());
+    assert_eq!(step.command.pump(), Rpm::new(0.0));
+    assert!(step.command.heater());
 }

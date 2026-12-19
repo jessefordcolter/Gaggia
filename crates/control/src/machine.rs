@@ -17,8 +17,9 @@
 use proto::{Event, MachineState, Outcome};
 use units::Instant;
 
+use crate::fill::Fill;
 use crate::safety::{self, Command, Demand, FaultSet, Readings, Supervisor};
-use crate::state::{self, Leds, Remote, StateMachine};
+use crate::state::{self, Leds, Prepare, Remote, State, StateMachine};
 use crate::temperature::BrewTemp;
 
 /// Everything the machine reads in one step.
@@ -38,6 +39,8 @@ pub struct Inputs {
     pub reported: FaultSet,
     /// Brew temperature against its band ([`crate::temperature::BrewBand`]).
     pub brew_temp: BrewTemp,
+    /// How full the boiler is ([`crate::fill::FillTracker`]).
+    pub fill: Fill,
     /// Steam is ready ([`crate::steam::SteamReady`]).
     pub steam_ready: bool,
     /// The boiler is hot enough for steam but full of water or air (L-17
@@ -91,6 +94,14 @@ impl Machine {
         self.state.state().kind()
     }
 
+    /// The pump may run to fill the sealed boiler (D-103).
+    pub const fn filling(&self) -> bool {
+        matches!(
+            self.state.state(),
+            State::Adjusting(Prepare::Filling | Prepare::ToppingUp)
+        )
+    }
+
     /// The faults latched now.
     pub const fn latched(&self) -> FaultSet {
         self.supervisor.latched()
@@ -110,6 +121,7 @@ impl Machine {
             pressure_valid: matches!(inputs.readings.pressure, Some(p) if p.get().is_finite()),
             faulted: !self.supervisor.latched().is_empty(),
             brew_temp: inputs.brew_temp,
+            fill: inputs.fill,
             steam_ready: inputs.steam_ready,
             trapped_water: inputs.trapped_water,
             shot_done: inputs.shot_done,
