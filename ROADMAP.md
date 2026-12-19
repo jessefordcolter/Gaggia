@@ -6,7 +6,7 @@
 | Field | Value |
 |---|---|
 | Document | `ROADMAP.md` (repository root) |
-| Version | **1.38.0** |
+| Version | **1.39.0** |
 | Status | Active |
 | Date | 2026-12-18 |
 | Owner | Jesse Smith |
@@ -18,8 +18,8 @@
 
 ## Current status
 
-- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14, P1.7 and P1.13 done 2026-12-18. P1.5, P1.6, P1.8, P1.9 and P1.10 are written and run in the simulator; their values wait for P3.4, P4 and P6. P1.9 waits for one decision (L-12)
-- **Open decisions:** 1, in [`decisions-queue.md`](docs/machine/decisions-queue.md) (D-095)
+- **Current phase:** P1: Control core (host + simulation). P0 closed 2026-12-12. P1.1–P1.3 done 2026-12-13, P1.4 done 2026-12-14, P1.7 and P1.13 done 2026-12-18. P1.5, P1.6, P1.8, P1.9 and P1.10 are written and run in the simulator; their values wait for P3.4, P4 and P6.
+- **Open decisions:** 0, in [`decisions-queue.md`](docs/machine/decisions-queue.md) (D-095)
 - **Machine:** reassembled and running (owner, 2026-12-17; D-070). It stays together until one teardown for the full install (P5). Steam wand–boiler O-ring is still the stopgap (P3.8). No longer leaks (owner, 2026-12-17). Next: temporary temperature and pressure logging (P3.1, P3.2)
 - **Next action:**
   - **Owner:** empty `_to_delete/`; choose and order the red status LEDs (§8.2 #32); teardown survey (P3.5, P3.8); V-16 arrival checks; V-18; the D-084 notification channel before P7.
@@ -550,7 +550,7 @@ Initial values: a value marked *(tune)* is finalized in the named phase and the 
 | L-09 | TC implausible (heating-rate check) | Heater ≥ 50 % for 30 s and measured rise < 50 % of the boiler model's prediction; or reading frozen (no change) for 20 s with the heater ≥ 50 %. **Applies only while** the model predicts a rise of at least 5 °C over that window, pumped water and losses included. **Not while steam explains it:** in SteamHeat or Steaming, steam at the TC's temperature makes at least 0.5 bar and the measured pressure is within 1 bar of it (D-101) *(tune P3, P6)* | Heater off, latch |
 | L-10 | Boiler TC open (MAX6675 fault bit D2; D-064); frozen or slow readings caught by L-09 | any | Heater off, latch, immediately |
 | L-11 | Stuck SSR | SSR commanded off, temp rise > 10 °C in 20 s *(provisional; set from the P3.2 logs)*. A healthy element coasts up by ≈ 6 °C in the placeholder model | Latch; pump 0; fast-blink alarm + phone notification "switch the machine off" (D-062) |
-| L-12 | Heater not heating | SSR 100 % for 90 s, rise < 1 °C. Applies under the same conditions as L-09 (D-101) | Fault "check fuse" |
+| L-12 | *(Retired 2026-12-18, D-102)* Heater not heating | Covered by L-09, which acts within about 30 s wherever the boiler should clearly warm up. The number isn't reused | — |
 | L-13 | Dry run | Pumped volume > expected fill + 40 mL with pressure < 0.3 bar *(tune P4)*. **Applies only where an open group is ruled out:** in the fill check (boiler sealed, P1.12), and in a shot once a puck has been recognized (D-101, V-27) | Pump 0, latch |
 | L-14 | Pump stall / driver trip | Commanded ≥ 300 RPM, no tacho edge for 1 s | Speed 0 (manual: restart requires 0), latch |
 | L-15 | Shot, flush and hot-water timeout | 120 s from the rocker, fill check included. **To set later:** a volume limit for hot water, after the V-27 rig test (D-101) | End it; a new flick continues |
@@ -573,10 +573,10 @@ Each fault maps to a blink code on the status LEDs (§3.6, D-076) and a reason s
 | Code | Fault | Source |
 |---|---|---|
 | F01 | Over-temperature | L-07 |
-| F02 | TC implausible | L-09 |
+| F02 | TC implausible: the boiler doesn't follow the heat. Check the fuse, the cutout and the thermocouple | L-09 |
 | F03 | TC open / short | L-10 |
 | F04 | Stuck SSR | L-11 |
-| F05 | Heater not heating (check fuse) | L-12 |
+| F05 | *(Retired, D-102: now F02. The number isn't reused, so the others keep their blink counts)* | — |
 | F06 | Over-pressure | L-02 |
 | F07 | Dry run / empty tank | L-13 |
 | F08 | Pump stall / driver protection | L-14 |
@@ -723,7 +723,7 @@ A phase is complete only when every go/no-go row passes. A failed row is either 
 | P1.6 | *(written and in the simulator 2026-12-18; gains wait for P4)* **Pressure / flow controller:** PI with feed-forward from a pump model; every phase has a pressure and a flow ceiling, and the lower pump speed wins; bumpless phase changes; L-01 clamp |
 | P1.7 | ✅ 2026-12-18 · **Profile engine:** every phase is a pressure ceiling and a flow ceiling, with a ramp and exit conditions (time · volume · weight · pressure); the ceiling that holds the pump is the target, the other the limit. Default profile: flow-limited pre-infusion → 9 bar; also flat 9 bar. A start with no pressure after ≈ 25 mL becomes a flush (D-089). The shot record has "approved" and "dose weighed" fields (D-093). Starting values: D-098, dialed in at P5.15 |
 | P1.8 | *(written and in the simulator 2026-12-18; values wait for P3.4 and P6)* **Steam controller:** boiler-pressure target (L-05), 155 °C cap, 100 % heat below target, trapped-water detection (L-17), steam-used estimate with a refill hint (D-091) using a saturation table |
-| P1.9 | *(written and in the simulator 2026-12-18; L-12 waits for a decision, L-13 in the fill check comes with P1.12, values wait for P3.4 and P4)* **Estimators / detectors:** one module measures pumped volume for the fill check, dry run and flow; flow from tacho with slip table; stuck SSR (L-11); heater dead (L-12); dry run (L-13); stall (L-14); TC heating-rate plausibility (L-09). Stop-at-weight prediction moved to P8.9 |
+| P1.9 | *(written and in the simulator 2026-12-18; L-13 in the fill check comes with P1.12, values wait for P3.4 and P4)* **Estimators / detectors:** one module measures pumped volume for the fill check, dry run and flow; flow from tacho with slip table; stuck SSR (L-11); dry run (L-13); stall (L-14); heating check for a bad TC or a dead heater (L-09, D-102). Stop-at-weight prediction moved to P8.9 |
 | P1.10 | *(written 2026-12-18; values wait for P3.4 and P4)* `crates/model` (`no_std`, D-078): lumped boiler thermal model (element, two sensor nodes with lag, group losses, flow cooling); hydraulics (pump curve + slip, puck resistance with erosion, compliance); steam saturation |
 | P1.11 | *(in progress: runner and twenty scenarios, 2026-12-18)* `tools/sim` scenario library in CI: cold warm-up · single shot · 5 back-to-back shots · steam session · knob-closed steam 15 min · stuck SSR · TC detached · TC open · dry tank · pump stall · over-pressure (needle closed) |
 | P1.12 | **Boiler fill management (D-085):** fill check (solenoid closed, slow pump, volume until the pressure rises) before every shot and as the D-041 wake check; top-ups during Active idle; leak-rate log (mL/h). Shares the pumped-volume count with dry run (L-13); a leaky-boiler scenario joins the P1.11 library. Must also cover a shot after steaming: without the check, the boiler's empty space reads as "no puck" (D-089) |
@@ -885,7 +885,7 @@ flowchart LR
 | P5.9 | Earth continuity and insulation check **before first power** |
 | P5.10 | **Cold leak test** at 11 bar for 10 min, with the heater disabled |
 | P5.11 | First power with the heater disconnected, through the bench console: I/O checks, rockers, LEDs, pump, solenoid |
-| P5.12 | **Exercise every safety layer**, one at a time, observed in the bench console. Heater disconnected until step 7: (1) forced panic and forced hang → all outputs off, F10 · (2) TC unplugged (F03) · (3) pressure sensor unplugged (F11) · (4) speed cap (L-24), then pump stall (F08) · (5) over-pressure (F06), then the relief-valve self-test on the cold, installed machine (P2.8) · (6) dry tank (F07) · (7) over-temperature via a test build with a lowered threshold (F01) · (8) stuck SSR (F04), TC implausible (F02), heater not heating (F05), injected in test mode |
+| P5.12 | **Exercise every safety layer**, one at a time, observed in the bench console. Heater disconnected until step 7: (1) forced panic and forced hang → all outputs off, F10 · (2) TC unplugged (F03) · (3) pressure sensor unplugged (F11) · (4) speed cap (L-24), then pump stall (F08) · (5) over-pressure (F06), then the relief-valve self-test on the cold, installed machine (P2.8) · (6) dry tank (F07) · (7) over-temperature via a test build with a lowered threshold (F01) · (8) stuck SSR (F04), TC implausible (F02), injected in test mode |
 | P5.13 | Supervised first heat-up; tune the temperature loop on the real boiler |
 | P5.14 | **Puck-temperature calibration** with the basket probe (separate bead TC on TC channel 2 temporarily) |
 | P5.15 | First shots; dial in the default profile; record in the shot log; pre-infusion and profile variants (from P4.8, D-075); final pressure and flow loop tuning |
@@ -1360,6 +1360,7 @@ All decisions accepted 2026-12-08 unless noted. This index is authoritative. A d
 | D-076 | **Status LEDs: three red, on/off** (owner decision, 2026-12-13; [record](docs/decisions/D-076.md)) behind the power, brew and steam rocker windows, replacing the stock lamps. Patterns follow the stock lamps (D-073), with one deviation: Standby = slow power blink. Faults: blink count of the fault number on all three; F04 fast continuous blink. No WS2812B or level shifter in v1; RGB is a backlog item | D-030 (RGB addressable) |
 | D-092 | **Crash handling** (owner decision, 2026-12-18): the watchdog (L-18) starts before any output is enabled and is fed only after a full safety step; a panic resets at once; both latch F10 at boot. The panic message, or the last step started before a hang, survives the reset in RAM and is then stored and reported | — |
 | D-101 | **When the heating and dry-run checks apply** (owner decision, 2026-12-18; [record](docs/decisions/D-101.md)): L-09 and L-12 only while the boiler should clearly warm up, and not while steam explains the missing rise; L-13 only where an open group is ruled out (fill check, or a shot with a recognized puck). L-26 ends a flush by volume until V-27 is measured. Hot water gets no volume limit for now, only L-15: the owner checks the tank before every use, and V-27 settles it on the rig | L-09, L-12 and L-13 in every state |
+| D-102 | **No separate check for a dead heater** (owner decision, 2026-12-18): a dead heater, a loose TC and a stuck TC all look like a reading that ignores the heat, and wherever the boiler should clearly warm up, L-09 acts long before L-12's 90 s. F02 covers all three and means "check the fuse, the cutout and the thermocouple" | L-12 and F05; the L-12 part of D-101 |
 
 ### Control and behavior
 
@@ -1461,6 +1462,7 @@ Executed in P0.1 (2026-12-10) and accepted by the owner (2026-12-12). The full m
 
 | Version | Date | Change |
 |---|---|---|
+| 1.39.0 | 2026-12-18 | D-102: L-12 and F05 retired; L-09 and F02 cover a dead heater. §5.2, §5.3, P1.9, P5.12. Current status. |
 | 1.38.0 | 2026-12-18 | D-101: L-09, L-12 and L-13 apply only where a healthy machine can't trip them (measured in the simulator). New L-26: flush volume, from D-089. §3.6 flushing row. Hot water stays on L-15 alone until V-27, which now also tests pump effort and current. Stop-at-weight prediction moved from P1.9 to P8.9. P1.9 written. One open decision: L-12. P1.11 scenario count. Current status. |
 | 1.37.0 | 2026-12-18 | P1.8 written and in the simulator. D-099: phase exits, and hot water until V-10 (queue settled). D-100: steam starting values. V-29: where the group and wand draw from. P1.12 must cover a shot after steaming. P1.11 scenario count. Current status. |
 | 1.36.0 | 2026-12-18 | P1.7 done; its row now describes phases as a pair of ceilings. D-098: built-in profiles, flush values, and the rocker ends a shot. §3.7 and P1.11: outdated P1.10 and scenario-count notes corrected. Current status. |
