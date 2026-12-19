@@ -278,6 +278,38 @@ Placeholder boiler and knob. The knob's steam flow was **chosen** so that 45 s g
 
 ---
 
+## Detectors (P1.9)
+
+**Status:** implemented 2026-12-18. When each one applies is D-101; the limits are in `ROADMAP.md` §5.2.
+
+| Check | Where | Parameters |
+|---|---|---|
+| L-09 heating check | `crates/control/src/heat/check.rs` | `heater_power`, `heat_capacity` and `loss` of the steam controller above |
+| L-13 dry run in a shot, L-26 flush volume | `crates/control/src/pour/` | Pump model (P4.6) |
+| L-11 stuck SSR, L-14 pump stall | `crates/control/src/safety/` | none |
+
+### Simulation results (provisional, 2026-12-18)
+
+Placeholder boiler and knob. The temperature is the real boiler water, which the broken sensor doesn't show.
+
+| What breaks | Fault | Latched after | Hottest boiler |
+|---|---|---|---|
+| TC comes loose at brew temperature | F02 | 15 s | 110 °C |
+| TC comes loose in steam, knob closed | F02 | 15–17 s | 158 °C |
+| TC freezes 20 s into warm-up | F02 | 8 s | 57 °C |
+| TC freezes just as steam gets ready | F02 | 22 s | 162 °C |
+| TC freezes at brew temperature | none | — | 101 °C |
+| Heater dead, cold start | F02 | 16 s | — |
+| Heater dead while steaming | F02 | 58 s | — |
+| Tank runs empty 20 s into a shot | F07 | 15 s | — |
+| Pump stalls 20 s into a shot | F08 | 0.5 s | — |
+
+- **Close to the limit:** 162 °C is 3 °C below L-07 (over-temperature fault). A stronger heater or a lighter boiler than the placeholder would pass it, so P3.4 must repeat this table with the fitted model.
+- **Healthy margin:** with exactly 15 s of heat the TC lag alone hides about 40 % of the rise, against a limit of 50 %. A slower real sensor would trip it. P3.4 checks this first.
+- **After steam:** one flick flushes the boiler back to the brew band, just within L-26.
+
+---
+
 ## Model choices and alternatives (2026-12-18)
 
 **How to read this.** A *plant model* imitates the machine in the simulator. A *controller* runs on the machine. "Later" means a planned upgrade: the order, and what each one waits for, is in `ROADMAP.md` §12.2 (D-097).
