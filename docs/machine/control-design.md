@@ -310,6 +310,37 @@ Placeholder boiler and knob. The temperature is the real boiler water, which the
 
 ---
 
+## Boiler filling (P1.12)
+
+**Status:** implemented 2026-12-18. The rules are D-103: ready means at temperature **and** full. `crates/control/src/fill/` judges whether the boiler is full, the state machine fills in `Adjusting`, `crates/control/src/pour/` runs the pump and L-13.
+
+**Idea:** the closed boiler is sealed and water doesn't compress. Pumping into a full boiler raises the pressure at once, so pressure clearly above steam pressure proves it's full. No pressure proves nothing, because every shot ends without any. So the machine remembers "full" and forgets it only in steam, hot water, Standby and faults.
+
+### Starting values, tuned in P5.16
+
+| Value | Start | How to derive |
+|---|---|---|
+| Full | 1 bar above steam pressure | Above the sensor's noise and zero error; lower means less stress on the seals |
+| Top-up due | below 0.5 bar | Below "full", so one top-up doesn't cause the next |
+| Time without water before a top-up | 10 min | From the measured leak: each top-up should be a few mL |
+| Pump while filling | 3 mL/s, at most 3 bar | Same as a flush. Slow enough to stop close to "full" |
+
+### Simulation results (provisional, 2026-12-18)
+
+| Situation | Result |
+|---|---|
+| Cold start, boiler full | Pump runs 0.2 s, then heats |
+| 45 s of steaming, then cooling without a flush | 18 mL missing. The fill takes 7.5 s and cools the boiler to 86.5 °C; ready 17 s after the fill started, at 94 °C |
+| 45 s of steaming, then a cooling flush | The flush already fills it; ready at once |
+| Leak of 3.6 / 18 / 72 mL/h | Measured as 1.9 / 15 / 67 mL/h |
+| Tank empty at power-on | F07 within 16 s, before any heat |
+
+- **The leak reads low,** because a top-up stops when the pressure is back and the last part of a leak isn't replaced yet. Good for seeing a change, not for an exact figure.
+- **The brew band is stricter while filling.** It normally tolerates a 5 s dip. With cold water going in, that lit the brew LED with the boiler at 86.5 °C. Now the dip counts at once.
+- **Not covered:** the boiler TC lags by ≈ 3 s. A fill too short for it to notice (≈ 12 mL or less) can end with the boiler up to ≈ 3 °C colder than it reads, for a few seconds. P5.16 checks it on the machine.
+
+---
+
 ## Model choices and alternatives (2026-12-18)
 
 **How to read this.** A *plant model* imitates the machine in the simulator. A *controller* runs on the machine. "Later" means a planned upgrade: the order, and what each one waits for, is in `ROADMAP.md` §12.2 (D-097).
