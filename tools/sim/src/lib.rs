@@ -30,7 +30,7 @@
 use control::fill::{self, Fill, FillTracker, Leak};
 use control::flow;
 use control::heat::{self, Heat};
-use control::limits::STEAM_TARGET_DEFAULT;
+use control::limits::{PUMP_SPEED_CAP, STEAM_TARGET_DEFAULT};
 use control::machine::{Inputs, Machine};
 use control::pour::{self, Pour};
 use control::profile::{self, Profile};
@@ -102,7 +102,8 @@ pub struct Record {
     pub command: Command,
     /// Faults latched after the step.
     pub latched: FaultSet,
-    /// The boiler TC reading the step used.
+    /// The boiler TC reading the step used (`TcFault::Open` hides it from the
+    /// machine).
     pub boiler_tc: Celsius,
     /// The real boiler water temperature, no sensor in between.
     pub boiler: Celsius,
@@ -139,8 +140,12 @@ pub struct Broken {
     pub boiler_tc: Option<TcFault>,
     /// The heater gets no power: blown fuse, tripped cutout, open element.
     pub heater_dead: bool,
+    /// The heater stays on whatever the command: the SSR failed closed.
+    pub ssr_stuck: bool,
     /// The pump doesn't turn.
     pub pump_stalled: bool,
+    /// The pump runs at full speed whatever the command.
+    pub pump_runaway: bool,
     /// The tank is empty.
     pub tank_empty: bool,
     /// Water lost through a bad seal.
@@ -152,14 +157,16 @@ impl Default for Broken {
         Self {
             boiler_tc: None,
             heater_dead: false,
+            ssr_stuck: false,
             pump_stalled: false,
+            pump_runaway: false,
             tank_empty: false,
             leak: MlPerSec::new(0.0),
         }
     }
 }
 
-/// How the boiler TC fails while still giving a reading.
+/// How the boiler TC fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TcFault {
     /// Out of its port: it cools to room temperature, as slowly as it
@@ -167,6 +174,8 @@ pub enum TcFault {
     Loose,
     /// Stuck on its last reading.
     Frozen,
+    /// Broken wire: no reading at all (L-10).
+    Open,
 }
 
 /// One simulated machine.
@@ -243,7 +252,8 @@ impl Sim {
     /// command.
     pub fn step(&mut self) -> Record {
         self.tc = match self.broken.boiler_tc {
-            None => self.boiler.boiler_tc(),
+            // The junction itself still follows the boiler.
+            None | Some(TcFault::Open) => self.boiler.boiler_tc(),
             Some(TcFault::Frozen) => self.tc,
             Some(TcFault::Loose) => {
                 let part = PERIOD.as_secs_f32() / self.boiler_params.boiler_tc_lag.as_secs_f32();
@@ -251,6 +261,7 @@ impl Sim {
             }
         };
         let boiler_tc = quantized(self.tc);
+        let reading = (self.broken.boiler_tc != Some(TcFault::Open)).then_some(boiler_tc);
         let pressure = self.hydraulics.pressure();
         let speed = self.hydraulics.speed();
         let flow = flow::estimate(&self.water_params.pump, Some(speed), Some(pressure));
@@ -259,7 +270,7 @@ impl Sim {
             &fill::Inputs {
                 state: self.machine.state(),
                 filling: self.machine.filling(),
-                boiler_tc: Some(boiler_tc),
+                boiler_tc: reading,
                 pressure: Some(pressure),
                 flow,
             },
@@ -271,7 +282,7 @@ impl Sim {
                 state: self.machine.state(),
                 setpoint: self.setpoint,
                 steam_target: STEAM_TARGET_DEFAULT,
-                boiler_tc: Some(boiler_tc),
+                boiler_tc: reading,
                 pressure: Some(pressure),
                 flow,
                 inlet: ROOM,
@@ -300,7 +311,7 @@ impl Sim {
             self.now,
             &Inputs {
                 readings: Readings {
-                    boiler: Some(boiler_tc),
+                    boiler: reading,
                     pressure: Some(pressure),
                     // The last edge is forgotten once the pump stands still,
                     // which reads the same as an old one.
@@ -331,7 +342,9 @@ impl Sim {
             &self.boiler_params,
             PERIOD,
             &boiler::Drive {
-                heater: if self.command.heater() && !self.broken.heater_dead {
+                heater: if self.broken.ssr_stuck
+                    || self.command.heater() && !self.broken.heater_dead
+                {
                     HEATER_POWER
                 } else {
                     Watts::new(0.0)
@@ -349,6 +362,8 @@ impl Sim {
             &hydraulics::Drive {
                 pump: if self.broken.pump_stalled {
                     Rpm::new(0.0)
+                } else if self.broken.pump_runaway {
+                    PUMP_SPEED_CAP
                 } else {
                     self.command.pump()
                 },
